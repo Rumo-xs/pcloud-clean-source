@@ -1,39 +1,38 @@
 # pcloud-clean-source
 
-> 脱敏后的求职作品集源码仓 —— 原项目是一个把 AI 装进用户侧的多端媒体平台。
+> 脱敏后的求职作品集源码仓 —— 原项目是一个多端个人媒体平台。
 
-## 一句话
+## 这个软件能做什么
 
-`pcloud` 解决的是"用户如何消费 AI 能力"：把语音识别、机器翻译、语音合成、智能刮削、AI 校对和实时画质增强做成一套可在 PC 与手机上运行的产品，而不是停留在实验脚本里。
+`pcloud` 是一套自己用的媒体中心，网页和手机都能访问。它做的都是很实际的事：
 
-## AI 能力亮点
-
-| 能力 | 做了什么 | 可核验结果 |
-|---|---|---|
-| 智能刮削 | 用模型结构化解析替代人工比对与站点抓取，输出不符合约定就重新解析并打标记 | 同批 8 个文件从 **0/8 成功**变为 **8/8 成功、7.4 秒**；906 条记录复查，59 条失效项全部恢复 |
-| 语音转写与校对 | 本地 FunASR / Whisper 识别打底，云端服务兜底，再由模型按段落改写纠错 | 单章 **30–60 秒**完成，替代人工逐句听写 |
-| 多厂商翻译 | 百度 / 火山 / 有道 / DeepSeek / 通义 / GLM / 豆包 / GPT-4o-mini 等统一接入，失败自动降级 | 一家不可用自动切换，用户无感 |
-| 实时画质增强 | PC 独显跑 WebGPU 超分，编码后推流，手机端不承担 AI 算力 | 2Hz 采样增量小于 0.3ms/帧@1080p，局域网端到端 **50–100ms** |
-| 资源约束下的工程取舍 | 针对 6GB 显存设备关闭零拷贝并做节流 | 显存 **847→484 MB（-43%）**，GPU 利用率 9%→34% |
+- **看书和漫画**：导入小说 / 漫画，自动分章，记录看到哪里，下次打开接着读。
+- **看视频和追剧**：管理本地视频，自动生成播放列表，支持轮播与进度书签。
+- **字幕不折腾**：自动给视频找字幕，没找到的可以翻译，多语言统一在一个界面里切换。
+- **听书**：把文字稿转成语音，或把音频转写成文字并自动校对，读完一章不用再逐句听。
+- **整理媒体库**：把一堆乱命名的文件自动识别成"书名 / 作者 / 封面 / 简介"，省掉手工补录。
+- **多端一致**：电脑浏览器和手机 App 都能用，手机在同一网络下自动找到服务，不用手输地址。
+- **弱设备也能看高清**：把吃算力的画质增强放在电脑上算，手机只负责接收和播放，不发热。
+- **自己掌控数据**：所有媒体、进度和配置都存在本地，不依赖外部服务。
 
 ## 目录导航
 
-- `backend/` —— Flask 服务、AI 引擎、任务调度、WebRTC 推流与超分模块
-- `frontend/web/` —— 运行时页面与脚本（小说 / 漫画阅读、字幕、播放器）
+- `backend/` —— 服务端、阅读 / 视频 / 字幕 / 语音等能力模块
+- `frontend/web/` —— 网页界面与脚本
 - `frontend_src/` —— TypeScript 事实源与构建门禁
 - `docs/` —— 架构说明与实测报告
 - `scripts/`、`build_tools/` —— 启动脚本、打包与构建工具
-- `mobile/SmediaMobile/lib/` —— Flutter WebView 客户端，UDP 广播自动发现
+- `mobile/SmediaMobile/lib/` —— 手机客户端
 
 ## 快速浏览
 
-不含任何业务数据和第三方凭据，clone 后可直接阅读源码与文档。若要看 AI 能力的实现入口：
+本仓库不含任何业务数据和第三方凭据，clone 后可直接阅读。建议入口：
 
-- 多厂商翻译：`backend/core/core/engine/translator_provider.py`
-- 语音识别：`backend/core/core/engine/asr_engine.py`
+- 媒体整理：`backend/core/core/guaxiao/smart_scraper.py`
+- 语音转写：`backend/core/core/engine/asr_engine.py`
 - AI 校对：`backend/api/mtxt/services/ai_proofread_service.py`
-- 智能刮削：`backend/core/core/guaxiao/smart_scraper.py`
-- 超分推流：`backend/superres_stream/`、`backend/webrtc_stream/`
+- 翻译接入：`backend/core/core/engine/translator_provider.py`
+- 画质增强：`backend/superres_stream/`、`backend/webrtc_stream/`
 
 ## 脱敏说明
 
