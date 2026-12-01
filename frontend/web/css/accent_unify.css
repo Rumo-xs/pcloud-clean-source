@@ -1,0 +1,35 @@
+/* ============================================================
+ * accent_unify.css — 统一强调色（只改颜色令牌，不动布局）
+ *
+ * 各独立模板（播放器 / 移动列表页 / 收藏页）在自己的 <style> 里硬编码了五花八门的
+ * --accent：#22d3ee（青）/ #6366f1、#4F46E5（紫）/ #5b9cf5 / #2f9be6 / #0891B2 …
+ * 导致同一套 UI 在首页是靛蓝、进播放器变青色。这里用 !important 统一覆盖，
+ * 让它们跟随 redesign.css 的配色（暗 #5B8CFF / 亮 #2F6BFF）。
+ *
+ * 用法：在独立模板 <head> 里、自身 <style> **之后**引入。
+ * ============================================================ */
+
+html,
+html.theme-dark {
+    --accent: #5B8CFF !important;
+    --accent2: #7BA2FF !important;
+    --accent-soft: rgba(91, 140, 255, 0.14) !important;
+    --accent-soft-strong: rgba(91, 140, 255, 0.26) !important;
+    --accent-glow: rgba(91, 140, 255, 0.38) !important;
+    --accent-rgb: 91, 140, 255 !important;
+}
+
+html.theme-light {
+    --accent: #2F6BFF !important;
+    --accent2: #5182FF !important;
+    --accent-soft: rgba(47, 107, 255, 0.10) !important;
+    --accent-soft-strong: rgba(47, 107, 255, 0.20) !important;
+    --accent-glow: rgba(47, 107, 255, 0.28) !important;
+    --accent-rgb: 47, 107, 255 !important;
+}
+
+/* 主题切换时颜色平滑过渡（只作用于颜色，不影响播放性能） */
+html.theme-switching,
+html.theme-switching body {
+    transition: background-color .28s ease, color .28s ease, border-color .28s ease;
+}

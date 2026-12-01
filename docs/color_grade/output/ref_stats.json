@@ -1,0 +1,227 @@
+[
+  {
+    "tag": "A",
+    "file": "www.98T.la@IMG_1240_watermarked.jpg",
+    "size": [
+      853,
+      1280
+    ],
+    "aspect": 0.666,
+    "L_pct": {
+      "p1": 2.37,
+      "p5": 2.7,
+      "p25": 8.23,
+      "p50": 24.05,
+      "p75": 40.17,
+      "p95": 67.6,
+      "p99": 78.95
+    },
+    "L_span_p5_p95": 64.9,
+    "L_std": 20.3,
+    "crushed_pct": 0.0,
+    "blown_pct": 0.0,
+    "channel_clip_pct": 0.0,
+    "shadow_lift": 2.4,
+    "sat_mean": 0.33,
+    "sat_p50": 0.3,
+    "sat_p90": 0.583,
+    "chroma_mean": 10.9,
+    "shadow_cast": [
+      1.9,
+      -6.5
+    ],
+    "highlight_cast": [
+      11.0,
+      12.5
+    ],
+    "local_contrast": 29.64,
+    "skin_ratio_pct": 27.8,
+    "skin_L": 49.6,
+    "skin_chroma": 16.4,
+    "skin_hue": 42.4,
+    "skin_sat": 0.306,
+    "skin_A": 10.6,
+    "skin_B": 11.2,
+    "skin_L_std": 15.6
+  },
+  {
+    "tag": "B",
+    "file": "www.98T.la@.jpg",
+    "size": [
+      1104,
+      1280
+    ],
+    "aspect": 0.863,
+    "L_pct": {
+      "p1": 4.51,
+      "p5": 6.67,
+      "p25": 36.07,
+      "p50": 56.67,
+      "p75": 70.14,
+      "p95": 85.79,
+      "p99": 91.35
+    },
+    "L_span_p5_p95": 79.1,
+    "L_std": 24.1,
+    "crushed_pct": 0.0,
+    "blown_pct": 0.0,
+    "channel_clip_pct": 0.14,
+    "shadow_lift": 5.1,
+    "sat_mean": 0.21,
+    "sat_p50": 0.184,
+    "sat_p90": 0.405,
+    "chroma_mean": 11.4,
+    "shadow_cast": [
+      4.4,
+      -7.1
+    ],
+    "highlight_cast": [
+      -0.1,
+      12.3
+    ],
+    "local_contrast": 34.47,
+    "skin_ratio_pct": 33.4,
+    "skin_L": 58.7,
+    "skin_chroma": 16.0,
+    "skin_hue": 57.2,
+    "skin_sat": 0.268,
+    "skin_A": 7.5,
+    "skin_B": 12.6,
+    "skin_L_std": 15.3
+  },
+  {
+    "tag": "C",
+    "file": "clipboard-2026-09-14T10-27-50-615Z-3683e806.jpg",
+    "size": [
+      960,
+      1280
+    ],
+    "aspect": 0.75,
+    "L_pct": {
+      "p1": 0.27,
+      "p5": 0.9,
+      "p25": 4.37,
+      "p50": 23.23,
+      "p75": 74.21,
+      "p95": 86.6,
+      "p99": 93.69
+    },
+    "L_span_p5_p95": 85.7,
+    "L_std": 34.3,
+    "crushed_pct": 9.32,
+    "blown_pct": 0.01,
+    "channel_clip_pct": 0.35,
+    "shadow_lift": 0.5,
+    "sat_mean": 0.162,
+    "sat_p50": 0.126,
+    "sat_p90": 0.297,
+    "chroma_mean": 5.6,
+    "shadow_cast": [
+      6.0,
+      2.1
+    ],
+    "highlight_cast": [
+      3.0,
+      8.7
+    ],
+    "local_contrast": 51.71,
+    "skin_ratio_pct": 36.4,
+    "skin_L": 71.1,
+    "skin_chroma": 10.3,
+    "skin_hue": 68.7,
+    "skin_sat": 0.165,
+    "skin_A": 4.3,
+    "skin_B": 8.6,
+    "skin_L_std": 15.1
+  },
+  {
+    "tag": "D",
+    "file": "www.98T.la@Screenshot_20260903_101243.jpg",
+    "size": [
+      1440,
+      2570
+    ],
+    "aspect": 0.56,
+    "L_pct": {
+      "p1": 5.7,
+      "p5": 15.16,
+      "p25": 26.72,
+      "p50": 35.59,
+      "p75": 63.7,
+      "p95": 80.85,
+      "p99": 85.99
+    },
+    "L_span_p5_p95": 65.7,
+    "L_std": 21.8,
+    "crushed_pct": 0.17,
+    "blown_pct": 0.0,
+    "channel_clip_pct": 0.03,
+    "shadow_lift": 8.8,
+    "sat_mean": 0.361,
+    "sat_p50": 0.262,
+    "sat_p90": 0.73,
+    "chroma_mean": 20.1,
+    "shadow_cast": [
+      22.5,
+      7.7
+    ],
+    "highlight_cast": [
+      7.2,
+      11.0
+    ],
+    "local_contrast": 31.33,
+    "skin_ratio_pct": 39.6,
+    "skin_L": 59.9,
+    "skin_chroma": 19.2,
+    "skin_hue": 51.0,
+    "skin_sat": 0.315,
+    "skin_A": 13.0,
+    "skin_B": 12.6,
+    "skin_L_std": 18.0
+  },
+  {
+    "tag": "E",
+    "file": "www.98T.la@IMG_0006.jpg",
+    "size": [
+      831,
+      1108
+    ],
+    "aspect": 0.75,
+    "L_pct": {
+      "p1": 3.09,
+      "p5": 6.62,
+      "p25": 21.1,
+      "p50": 43.87,
+      "p75": 65.32,
+      "p95": 88.38,
+      "p99": 96.7
+    },
+    "L_span_p5_p95": 81.8,
+    "L_std": 26.2,
+    "crushed_pct": 0.12,
+    "blown_pct": 0.05,
+    "channel_clip_pct": 2.52,
+    "shadow_lift": 4.3,
+    "sat_mean": 0.179,
+    "sat_p50": 0.153,
+    "sat_p90": 0.336,
+    "chroma_mean": 7.6,
+    "shadow_cast": [
+      6.5,
+      3.6
+    ],
+    "highlight_cast": [
+      5.9,
+      3.3
+    ],
+    "local_contrast": 38.17,
+    "skin_ratio_pct": 30.6,
+    "skin_L": 59.4,
+    "skin_chroma": 13.4,
+    "skin_hue": 45.8,
+    "skin_sat": 0.235,
+    "skin_A": 8.7,
+    "skin_B": 9.5,
+    "skin_L_std": 17.9
+  }
+]

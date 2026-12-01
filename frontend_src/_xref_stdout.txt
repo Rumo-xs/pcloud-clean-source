@@ -1,0 +1,50 @@
+﻿# STATIC_ASSETS 浜ゅ弶鏍稿鎶ュ憡
+
+> 鏂瑰悜锛?*姣忎竴椤?STATIC_ASSETS锛屾槸鍚︽湁妯℃澘浠ヨ８璺緞寮曠敤瀹冿紵**
+> 鐢熸垚锛歚frontend_src/static_assets_xref.py`锛堟案涔呭彲澶嶇幇锛?
+
+- STATIC_ASSETS 椤规暟锛?*12**
+- 妯℃澘鏂囦欢鏁帮細**57**
+- 妯℃澘寮曠敤鎬绘暟锛坰cript+link锛夛細**341**
+
+---
+
+## 1. 閫愰」鏍稿琛?
+
+| # | STATIC_ASSETS 椤?| 鏄惁琚ā鏉垮紩鐢?| 寮曠敤褰㈠紡 | 寮曠敤浣嶇疆 | 鍒ゅ畾 |
+|---|---|---|---|---|---|
+| 1 | `/` | 鍚?| - | - | 浠?SW 寮曠敤锛堟ā鏉挎棤寮曠敤锛?|
+| 2 | `/css/style.css` | 鏄?| **瑁歌矾寰劽?** | icon_theme_smoke_test.html:8 | **P0 楂樺嵄**锛堥缂撳瓨 鈭?瑁歌矾寰勶級 |
+| 3 | `/js/shortcuts.js` | 鏄?| **瑁歌矾寰劽?** | layout.html:56 | **P0 楂樺嵄**锛堥缂撳瓨 鈭?瑁歌矾寰勶級 |
+| 4 | `/js/main.js` | 鏄?| **瑁歌矾寰劽?** | layout.html:57 | **P0 楂樺嵄**锛堥缂撳瓨 鈭?瑁歌矾寰勶級 |
+| 5 | `/static/js/main.js` | 鍚?| - | - | 浠?SW 寮曠敤锛堟ā鏉挎棤寮曠敤锛?|
+| 6 | `/static/manifest.json` | 鏄?| **瑁歌矾寰劽?** | layout.html:8 | **P0 楂樺嵄**锛堥缂撳瓨 鈭?瑁歌矾寰勶級 |
+| 7 | `/static/icons/icon-192.png` | 鍚?| - | - | 浠?SW 寮曠敤锛堟ā鏉挎棤寮曠敤锛?|
+| 8 | `/static/icons/icon-512.png` | 鍚?| - | - | 浠?SW 寮曠敤锛堟ā鏉挎棤寮曠敤锛?|
+| 9 | `/static/default_book.jpg` | 鍚?| - | - | 浠?SW 寮曠敤锛堟ā鏉挎棤寮曠敤锛?|
+| 10 | `/static/default_video.jpg` | 鍚?| - | - | 浠?SW 寮曠敤锛堟ā鏉挎棤寮曠敤锛?|
+| 11 | `/lib/video-js.css` | 鏄?| **瑁歌矾寰劽?** | player.html:3, player_mobile.html:8, player_pc.html:3, player_swipe.html:8 | **P0 楂樺嵄**锛堥缂撳瓨 鈭?瑁歌矾寰勶級 |
+| 12 | `/lib/video.min.js` | 鏄?| **瑁歌矾寰劽?** | player.html:4, player_mobile.html:13, player_pc.html:4, player_swipe.html:12 | **P0 楂樺嵄**锛堥缂撳瓨 鈭?瑁歌矾寰勶級 |
+
+## 2. 缁撹锛氶缂撳瓨 鈭?瑁歌矾寰?浜ら泦
+
+浠ヤ笅 STATIC_ASSETS 椤?*鍚屾椂**婊¤冻銆岃 SW 棰勭紦瀛樸€嶄笌銆岃妯℃澘浠ヨ８璺緞寮曠敤銆? 鐪?P0锛?
+
+- `/css/style.css`
+- `/js/shortcuts.js`
+- `/js/main.js`
+- `/static/manifest.json`
+- `/lib/video-js.css`
+- `/lib/video.min.js`
+
+## 3. 寰呭姙锛歋TATIC_ASSETS 涓€屼粎 SW 寮曠敤銆佹ā鏉挎棤寮曠敤銆嶇殑鍐椾綑椤?
+
+涓嬪垪椤瑰湪妯℃澘涓畬鍏ㄦ壘涓嶅埌寮曠敤锛堝彲鑳戒负鍘嗗彶閬楃暀锛夛紝渚?Step2 鍐崇瓥锛?
+
+- `/`
+- `/static/js/main.js`
+- `/static/icons/icon-192.png`
+- `/static/icons/icon-512.png`
+- `/static/default_book.jpg`
+- `/static/default_video.jpg`
+

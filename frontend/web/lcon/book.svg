@@ -1,0 +1,46 @@
+<svg width="220" height="180" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="bkGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c6ff7" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="bkGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="110" cy="100" rx="90" ry="55" fill="url(#bkGlow)"/>
+  <!-- 后书 -->
+  <g transform="translate(120, 50)">
+    <rect x="0" y="0" width="60" height="90" rx="3" fill="url(#bkGrad2)" stroke="url(#bkGrad)" stroke-width="1.5" transform="rotate(8 30 45)"/>
+  </g>
+  <!-- 主书 -->
+  <g transform="translate(70, 55)">
+    <rect x="0" y="0" width="70" height="90" rx="4" fill="url(#bkGrad)" opacity="0.9"/>
+    <rect x="0" y="0" width="70" height="90" rx="4" fill="#0a0e14" opacity="0.3"/>
+    <!-- 书脊 -->
+    <rect x="0" y="0" width="6" height="90" fill="url(#bkGrad)"/>
+    <!-- 标题骨架 -->
+    <rect x="14" y="15" width="40" height="5" rx="2" fill="#fff" opacity="0.7"/>
+    <rect x="14" y="25" width="30" height="3" rx="1.5" fill="#fff" opacity="0.4"/>
+    <!-- 中部装饰 -->
+    <rect x="14" y="40" width="42" height="20" rx="3" fill="#22d3ee" opacity="0.3"/>
+    <circle cx="35" cy="50" r="5" fill="#fff" opacity="0.5"/>
+    <!-- 底部线条 -->
+    <rect x="14" y="70" width="38" height="3" rx="1.5" fill="#fff" opacity="0.4"/>
+    <rect x="14" y="78" width="30" height="3" rx="1.5" fill="#fff" opacity="0.4"/>
+  </g>
+  <!-- 书签 -->
+  <g transform="translate(115, 50)">
+    <path d="M0 0 L12 0 L12 25 L6 20 L0 25 Z" fill="#f0a040" opacity="0.85"/>
+  </g>
+  <!-- 装饰光点 -->
+  <circle cx="40" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="180" cy="60" r="2.5" fill="#3b82f6" opacity="0.5"/>
+  <circle cx="190" cy="150" r="2" fill="#7c6ff7" opacity="0.4"/>
+  <circle cx="30" cy="160" r="2" fill="#22d3ee" opacity="0.5"/>
+</svg>

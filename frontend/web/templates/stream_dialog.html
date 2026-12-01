@@ -1,0 +1,55 @@
+<!-- 流式识别弹窗模板 -->
+<style>
+.stream-dialog-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2400;display:none;align-items:center;justify-content:center}
+.stream-dialog-overlay.show{display:flex}
+.stream-dialog{background:var(--bg);border:1px solid var(--border);border-radius:10px;width:90%;max-width:640px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.stream-dialog-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border-radius:10px 10px 0 0;flex-shrink:0}
+.stream-dialog-head h3{margin:0;font-size:15px;color:var(--text);display:flex;align-items:center;gap:8px}
+.stream-dialog-head h3 img{width:18px;height:18px}
+.stream-dialog-status{font-size:12px;color:var(--text3);padding:2px 8px;background:var(--bg);border-radius:4px;border:1px solid var(--border)}
+.stream-dialog-status.running{color:#3b82f6;border-color:#3b82f6;background:rgba(59,130,246,.1)}
+.stream-dialog-status.done{color:#22c55e;border-color:#22c55e;background:rgba(34,197,94,.1)}
+.stream-dialog-status.error{color:#ef4444;border-color:#ef4444;background:rgba(239,68,68,.1)}
+.stream-dialog-status.stopped{color:#f59e0b;border-color:#f59e0b;background:rgba(245,158,11,.1)}
+
+.stream-dialog-body{flex:1;overflow-y:auto;padding:16px 18px;min-height:120px}
+.stream-text-area{width:100%;min-height:200px;padding:10px 12px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:"Microsoft YaHei",sans-serif;line-height:1.8;resize:vertical;outline:none}
+.stream-text-area:focus{border-color:var(--accent)}
+.stream-text-area[readonly]{background:var(--bg3);color:var(--text2)}
+.stream-progress{margin-top:8px;font-size:12px;color:var(--text3);display:flex;justify-content:space-between;align-items:center}
+.stream-progress-bar{flex:1;height:4px;background:var(--bg3);border-radius:2px;margin:0 12px;overflow:hidden}
+.stream-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s;width:0}
+
+.stream-dialog-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0;background:var(--bg2);border-radius:0 0 10px 10px}
+.stream-btn{padding:7px 14px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .2s;font-family:inherit}
+.stream-btn:hover{background:var(--bg3);border-color:var(--accent)}
+.stream-btn img{width:14px;height:14px}
+.stream-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stream-btn.primary:hover{background:var(--accent2)}
+.stream-btn.danger{color:#ef4444;border-color:#ef4444}
+.stream-btn.danger:hover{background:rgba(239,68,68,.1)}
+.stream-btn:disabled{opacity:.5;cursor:not-allowed}
+</style>
+
+<div class="stream-dialog-overlay" id="stream-dialog">
+    <div class="stream-dialog">
+        <div class="stream-dialog-head">
+            <h3><img src="/icons/ic_mic.svg" alt=""> <span id="stream-dialog-title">流式识别</span></h3>
+            <span class="stream-dialog-status" id="stream-status-badge">待开始</span>
+        </div>
+        <div class="stream-dialog-body">
+            <textarea class="stream-text-area" id="stream-text" readonly placeholder="识别结果将实时显示在此处..."></textarea>
+            <div class="stream-progress">
+                <span id="stream-segment-count">0 段</span>
+                <div class="stream-progress-bar"><div class="stream-progress-fill" id="stream-progress-fill"></div></div>
+                <span id="stream-time-range">--:-- / --:--</span>
+            </div>
+        </div>
+        <div class="stream-dialog-foot">
+            <button class="stream-btn" onclick="StreamDialog.close()" id="stream-btn-close">关闭</button>
+            <button class="stream-btn danger" onclick="StreamDialog.stop()" id="stream-btn-stop" style="display:none"><img src="/icons/ic_stop.svg" alt=""> 停止</button>
+            <button class="stream-btn" onclick="StreamDialog.toggleEdit()" id="stream-btn-edit" style="display:none"><img src="/icons/ic_edit.svg" alt=""> 编辑</button>
+            <button class="stream-btn primary" onclick="StreamDialog.save()" id="stream-btn-save" style="display:none"><img src="/icons/ic_check.svg" alt=""> 保存</button>
+        </div>
+    </div>
+</div>

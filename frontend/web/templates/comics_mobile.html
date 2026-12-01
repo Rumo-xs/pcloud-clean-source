@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+<script>
+/* 早期主题判定：这些模板的 <html> 曾硬编码 class="theme-dark"，导致切到亮色后进来又变深色。
+   必须在 <head> 最前执行，避免先画深色再翻白（闪一下）。 */
+(function () {
+    try {
+        var m = document.cookie.match(/(?:^|; )pcloud_theme=([^;]+)/);
+        var t = m ? decodeURIComponent(m[1])
+                  : (localStorage.getItem('pcloud:theme') || localStorage.getItem('theme') || 'dark');
+        if (t === 'system') {
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                ? 'dark' : 'light';
+        }
+        var h = document.documentElement;
+        h.classList.remove('theme-dark', 'theme-light');
+        h.classList.add(t === 'light' ? 'theme-light' : 'theme-dark');
+        h.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    } catch (e) { /* 隐私模式等，保持默认深色 */ }
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>漫画 - Smedia</title>
+    <link rel="icon" href="/icons/ic_comic.svg">
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/comics_mobile.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/mobile_nav.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <!-- 统一移动端设计层（最后加载，覆盖上面各页样式） -->
+    <link href="{{ asset('/css/mobile_ui.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/accent_unify.css') }}" rel="stylesheet">
+<link href="{{ asset('/css/redesign.css') }}" rel="stylesheet">
+</head>
+<body class="is-mobile-page">
+    <!-- 顶部栏 — 紧凑一行：标题 + 搜索 -->
+    <header class="cm-header">
+        <span class="cm-title"><img src="/icons/nav_comics.svg" alt="" style="width:18px;height:18px;">漫画</span>
+        <div class="cm-search-wrap">
+            <input type="text" class="cm-search" id="cm-search" placeholder="搜索漫画...">
+        </div>
+    </header>
+
+    <!-- 分类 + 筛选（合并一行） -->
+    <div class="cm-toolbar">
+        <div class="cm-tabs" id="cm-tabs"></div>
+        <div class="cm-filter">
+            <select id="cm-status">
+                <option value="">全部</option>
+                <option value="未读">未读</option>
+                <option value="在读">在读</option>
+                <option value="已读">已读</option>
+            </select>
+            <select id="cm-sort">
+                <option value="title">标题</option>
+                <option value="status">状态</option>
+                <option value="added">时间</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- 漫画网格 -->
+    <div class="cm-grid" id="cm-grid"></div>
+
+    <!-- 底部浮动按钮 -->
+    <button class="cm-fab" id="cm-fab">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+
+    <!-- 遮罩 -->
+    <div class="cm-mask" id="cm-mask"></div>
+
+    <!-- 底部操作菜单 -->
+    <div class="cm-sheet" id="cm-sheet">
+        <div class="cm-sheet-item" data-act="open"><img src="/icons/ic_book.svg" alt="" class="icon-md">打开阅读</div>
+        <div class="cm-sheet-item" data-act="edit"><img src="/icons/ic_edit.svg" alt="" class="icon-md">编辑状态</div>
+        <div class="cm-sheet-item" data-act="meta"><img src="/icons/ic_edit.svg" alt="" class="icon-md">编辑元数据</div>
+        <div class="cm-sheet-item" data-act="favorite"><img src="/icons/ic_star.svg" alt="" class="icon-md">收藏</div>
+        <div class="cm-sheet-item danger" data-act="remove"><img src="/icons/ic_delete.svg" alt="" class="icon-md">从书架移除</div>
+        <div class="cm-sheet-cancel" data-act="cancel">取消</div>
+    </div>
+
+    <!-- 添加漫画弹窗 -->
+    <div class="cm-modal-mask" id="cm-add-modal">
+        <div class="cm-modal">
+            <div class="cm-modal-head">
+                <span>添加漫画</span>
+                <button class="cm-modal-close" data-close="cm-add-modal">×</button>
+            </div>
+            <div class="cm-modal-body">
+                <input type="text" class="cm-input" id="cm-add-search" placeholder="搜索..." style="margin-bottom:10px;">
+                <div class="cm-field">
+                    <label class="cm-label">目标分类</label>
+                    <select class="cm-select" id="cm-add-category"></select>
+                </div>
+                <div class="cm-field">
+                    <label class="cm-label">阅读状态</label>
+                    <div class="cm-options" id="cm-add-status">
+                        <button class="cm-opt active" data-s="在读">在读</button>
+                        <button class="cm-opt" data-s="未读">未读</button>
+                        <button class="cm-opt" data-s="已读">已读</button>
+                    </div>
+                </div>
+                <div class="cm-add-list" id="cm-add-list"></div>
+            </div>
+            <div class="cm-modal-foot">
+                <button class="cm-btn cm-btn-cancel" data-close="cm-add-modal">取消</button>
+                <button class="cm-btn cm-btn-primary" id="cm-add-confirm">添加选中</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建分类弹窗 -->
+    <div class="cm-modal-mask" id="cm-cat-modal">
+        <div class="cm-modal">
+            <div class="cm-modal-head">
+                <span>创建分类</span>
+                <button class="cm-modal-close" data-close="cm-cat-modal">×</button>
+            </div>
+            <div class="cm-modal-body">
+                <div class="cm-field">
+                    <label class="cm-label">分类名称</label>
+                    <input type="text" class="cm-input" id="cm-cat-name" placeholder="请输入分类名称">
+                </div>
+            </div>
+            <div class="cm-modal-foot">
+                <button class="cm-btn cm-btn-cancel" data-close="cm-cat-modal">取消</button>
+                <button class="cm-btn cm-btn-primary" id="cm-cat-confirm">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑状态弹窗 -->
+    <div class="cm-modal-mask" id="cm-status-modal">
+        <div class="cm-modal">
+            <div class="cm-modal-head">
+                <span>编辑状态</span>
+                <button class="cm-modal-close" data-close="cm-status-modal">×</button>
+            </div>
+            <div class="cm-modal-body">
+                <div class="cm-field">
+                    <label class="cm-label">阅读状态</label>
+                    <div class="cm-options" id="cm-status-options">
+                        <button class="cm-opt" data-s="在读">在读</button>
+                        <button class="cm-opt" data-s="未读">未读</button>
+                        <button class="cm-opt" data-s="已读">已读</button>
+                    </div>
+                </div>
+            </div>
+            <div class="cm-modal-foot">
+                <button class="cm-btn cm-btn-cancel" data-close="cm-status-modal">取消</button>
+                <button class="cm-btn cm-btn-primary" id="cm-status-confirm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑元数据弹窗 -->
+    <div class="cm-modal-mask" id="cm-meta-modal">
+        <div class="cm-modal">
+            <div class="cm-modal-head">
+                <span>编辑元数据</span>
+                <button class="cm-modal-close" data-close="cm-meta-modal">×</button>
+            </div>
+            <div class="cm-modal-body">
+                <div class="cm-field"><label class="cm-label">标题</label><input type="text" class="cm-input" id="cm-meta-title"></div>
+                <div class="cm-field"><label class="cm-label">作者</label><input type="text" class="cm-input" id="cm-meta-author"></div>
+                <div class="cm-field"><label class="cm-label">年份</label><input type="text" class="cm-input" id="cm-meta-year"></div>
+                <div class="cm-field"><label class="cm-label">标签（逗号分隔）</label><input type="text" class="cm-input" id="cm-meta-tags"></div>
+                <div class="cm-field"><label class="cm-label">简介</label><textarea class="cm-input" id="cm-meta-desc" rows="3"></textarea></div>
+            </div>
+            <div class="cm-modal-foot">
+                <button class="cm-btn cm-btn-cancel" data-close="cm-meta-modal">取消</button>
+                <button class="cm-btn cm-btn-primary" id="cm-meta-confirm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ asset('/js/csrf_guard.js') }}"></script>
+    <script src="{{ asset('/js/utils.js') }}"></script>
+    <script src="{{ asset('/js/comics_mobile.js') }}"></script>
+
+    <!-- 底部导航：切换主界面 -->
+    {% include "_mobile_nav.html" %}
+</body>
+</html>

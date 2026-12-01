@@ -1,0 +1,257 @@
+========================================================================
+# GATE 1  tsc --noEmit (full project)
+$ cmd /c build_ts.bat --noEmit   (cwd=<APP_ROOT>\frontend_src)
+
+<APP_ROOT>\frontend_src>﻿@echo off 
+'﻿@echo' �����ڲ����ⲿ���Ҳ���ǿ����еĳ���
+���������ļ���
+
+<APP_ROOT>\frontend_src>REM ============================================================ 
+
+<APP_ROOT>\frontend_src>REM  build_ts.bat - pcloud 前端 TypeScript 编译脚本（纯 cmd，禁�?PowerShell�? 
+
+<APP_ROOT>\frontend_src>REM
+
+<APP_ROOT>\frontend_src>REM  用法�? 
+
+<APP_ROOT>\frontend_src>正常编译（产物落 frontend\web\js\�? 
+'正常编译（产物落' �����ڲ����ⲿ���Ҳ���ǿ����еĳ���
+���������ļ���
+
+<APP_ROOT>\frontend_src>t --noEmit     只做类型检查，不产出文�? 
+'t' �����ڲ����ⲿ���Ҳ���ǿ����еĳ���
+���������ļ���
+
+<APP_ROOT>\frontend_src>REM
+
+<APP_ROOT>\frontend_src>REM  契约（见 AGENTS.md 第六节）�? 
+
+<APP_ROOT>\frontend_src>�用 PowerShell，所有脚本必须是 .bat / .py 
+'�用' �����ڲ����ⲿ���Ҳ���ǿ����еĳ���
+���������ļ���
+
+<APP_ROOT>\frontend_src>REM    - 不依�?PATH（本�?PATH 里的 node 有转发器桩陷阱），显式用绝对路径 
+
+<APP_ROOT>\frontend_src>REM    - 编译后绝不自动重启服务（assets.py �?lru_cache，需用户手动重启�? 
+
+<APP_ROOT>\frontend_src>REM ============================================================ 
+
+<APP_ROOT>\frontend_src>setlocal
+
+<APP_ROOT>\frontend_src>chcp 65001  1>nul 
+
+<APP_ROOT>\frontend_src>REM ---------- 1. 定位 Node（探测两个已知绝对路径，取存在的第一个） ---------- 
+
+<APP_ROOT>\frontend_src>set "NODE_EXE=" 
+
+<APP_ROOT>\frontend_src>set "CAND1=<USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe" 
+
+<APP_ROOT>\frontend_src>set "CAND2=C:\Program Files\nodejs\node.exe" 
+
+<APP_ROOT>\frontend_src>if exist "<USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe" set "NODE_EXE=<USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe" 
+
+<APP_ROOT>\frontend_src>if not defined NODE_EXE if exist "C:\Program Files\nodejs\node.exe" set "NODE_EXE=C:\Program Files\nodejs\node.exe" 
+
+<APP_ROOT>\frontend_src>if not defined NODE_EXE (
+echo [ERROR] 未找到可用的 Node 可执行文件。已探测：  
+ echo         <USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe  
+ echo         C:\Program Files\nodejs\node.exe  
+ exit /b 1 
+) 
+
+<APP_ROOT>\frontend_src>echo [1/4] 使用 Node: <USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe 
+[1/4] 使用 Node: <USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe
+
+<APP_ROOT>\frontend_src>for /F "delims=" %v in ('"<USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe" --version') do echo       version: %v 
+
+<APP_ROOT>\frontend_src>echo       version: v22.22.2 
+      version: v22.22.2
+
+<APP_ROOT>\frontend_src>REM ---------- 2. 定位本地 tsc（不依赖 npx） ---------- 
+
+<APP_ROOT>\frontend_src>set "TSC_JS=<APP_ROOT>\frontend_src\node_modules\typescript\bin\tsc" 
+
+<APP_ROOT>\frontend_src>if not exist "<APP_ROOT>\frontend_src\node_modules\typescript\bin\tsc" (
+echo [ERROR] 未找到本地 tsc: <APP_ROOT>\frontend_src\node_modules\typescript\bin\tsc  
+ echo         请先在 <APP_ROOT>\frontend_src\ 下执行:  npm install  
+ exit /b 1 
+) 
+
+<APP_ROOT>\frontend_src>REM ---------- 3. 编译 ---------- 
+
+<APP_ROOT>\frontend_src>echo [2/4] 编译 frontend_src\ts 到 frontend\web\js ... 
+[2/4] 编译 frontend_src\ts 到 frontend\web\js ...
+
+<APP_ROOT>\frontend_src>"<USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe" "<APP_ROOT>\frontend_src\node_modules\typescript\bin\tsc" -p "<APP_ROOT>\frontend_src\tsconfig.json" --noEmit 
+
+<APP_ROOT>\frontend_src>if errorlevel 1 (
+echo. 
+ echo [ERROR] tsc 编译失败，已中止（未产出半成品，noEmitOnError: true）。  
+ exit /b 1 
+) 
+
+<APP_ROOT>\frontend_src>REM ---------- 4. 打印产物清单 + 重启提示 ---------- 
+
+<APP_ROOT>\frontend_src>echo [3/4] 编译成功，产物清单（frontend\web\js\ 顶层 *.js）： 
+[3/4] 编译成功，产物清单（frontend\web\js\ 顶层 *.js）：
+
+<APP_ROOT>\frontend_src>dir /b "<APP_ROOT>\frontend_src\..\frontend\web\js\*.js" 
+adaptive_filter.js
+admin_dashboard.js
+admin_dashboard_inline.js
+admin_engines_inline.js
+aihub.js
+ai_proofread.js
+ai_settings.js
+audio_fx.js
+aurora_interactive.js
+books.js
+books_inline.js
+books_manage.js
+books_mobile.js
+books_waiwu.js
+book_batch.js
+book_clean_rules.js
+cili_inline.js
+client_caps.js
+comics_inline.js
+comics_mobile.js
+comic_reader_inline.js
+csrf_guard.js
+favorites_inline.js
+file.js
+file_inline.js
+file_selector.js
+filter.js
+filter_presets_data.js
+floating_player.js
+gallery.js
+gallery_inline.js
+gallery_mobile.js
+guaxiao.js
+hotword_manage.js
+i18n.js
+image_viewer.js
+keymap.js
+knowledge_base.js
+layout_inline.js
+loading.js
+login_inline.js
+main.js
+mtxt_audio_fx.js
+mtxt_mobile_reader.js
+mtxt_reader.js
+mtxt_reader_settings.js
+mtxt_workshop.js
+music_inline.js
+player.js
+player_inline.js
+player_mobile_inline.js
+player_mobile_xg_inline.js
+player_pc_inline.js
+player_pc_xg_inline.js
+player_source_inline.js
+player_source_m_inline.js
+player_swipe_inline.js
+player_swipe_xg_inline.js
+player_xg_inline.js
+plugin_settings.js
+reader.js
+reader_tts.js
+reader_video_split.js
+recent_inline.js
+series_inline.js
+settings_inline.js
+share_list_inline.js
+share_verify_inline.js
+shortcuts.js
+source_aes.js
+source_episodes.js
+subtitle_manage.js
+superres_settings.js
+torrent_manage.js
+transcode.js
+utils.js
+video.js
+video_frames_thumbnail.js
+video_inline.js
+video_mobile_inline.js
+video_pc_inline.js
+video_source.js
+vivo_caps.js
+webrtc_player.js
+xgplayer_helper.js
+xgplayer_helper_source.js
+
+<APP_ROOT>\frontend_src>echo [4/4] 完成。 
+[4/4] 完成。
+
+<APP_ROOT>\frontend_src>echo.
+
+
+<APP_ROOT>\frontend_src>echo [OK] TS 编译完成。若服务在运行，请手动执行 python manage.py restart 
+[OK] TS 编译完成。若服务在运行，请手动执行 python manage.py restart
+
+<APP_ROOT>\frontend_src>echo       （静态资源版本号带 lru_cache，需重启才生效） 
+      （静态资源版本号带 lru_cache，需重启才生效）
+
+<APP_ROOT>\frontend_src>echo.
+
+
+<APP_ROOT>\frontend_src>endlocal
+
+<APP_ROOT>\frontend_src>exit /b 0
+[exit code] = 0
+
+========================================================================
+# GATE 2  node --check frontend/web/js/gallery.js
+$ <USER_HOME>\.workbuddy\binaries\node\versions\22.22.2-3\node.exe --check <APP_ROOT>\frontend\web\js\gallery.js   (cwd=<APP_ROOT>)
+
+[exit code] = 0
+
+========================================================================
+# GATE 3  verify_tokens.py (baseline vs artifact)
+$ <APP_ROOT>\.venv\Scripts\python.exe <APP_ROOT>\frontend_src\verify_tokens.py <APP_ROOT>\deliverables\software-company\ts-migration-baseline\pre-migration-originals\_orig_gallery.js <APP_ROOT>\frontend\web\js\gallery.js   (cwd=<APP_ROOT>)
+equal=True
+baseline_tokens=91 candidate_tokens=91
+diff_count_shown=0
+[exit code] = 0
+
+========================================================================
+# GATE 4  asset_version('js/gallery.js') vs sha256
+$ <APP_ROOT>\.venv\Scripts\python.exe -c import hashlib,sys;sys.path.insert(0,r'<APP_ROOT>');from backend.core.base.assets import asset_version,asset_url;p=r'<APP_ROOT>\frontend\web\js\gallery.js';import os;b=open(p,'rb').read();print('asset_version =',asset_version('js/gallery.js'));print('asset_url     =',asset_url('js/gallery.js'));print('sha256[:8]    =',hashlib.sha256(b).hexdigest()[:8]);print('bytes         =',len(b))   (cwd=<APP_ROOT>)
+asset_version = f44d8fde
+asset_url     = /js/gallery.js?v=f44d8fde
+sha256[:8]    = f44d8fde
+bytes         = 1845
+[exit code] = 0
+
+========================================================================
+# GATE 5  Flask test_client GET /js/gallery.js
+$ <APP_ROOT>\.venv\Scripts\python.exe -c import sys;sys.path.insert(0,r'<APP_ROOT>');from backend.entry.web_main import create_app;a=create_app();c=a.test_client();r=c.get('/js/gallery.js');b=r.get_data();raw=open(r'<APP_ROOT>\frontend\web\js\gallery.js','rb').read();print('status =',r.status_code);print('resp_bytes =',len(b),'artifact_bytes =',len(raw));print('byte_equal =',b==raw)   (cwd=<APP_ROOT>)
+2026-10-01 04:25:39 [INFO] web_main: ============================================================
+2026-10-01 04:25:39 [INFO] web_main:   私有云媒体管理系统 v1.0
+2026-10-01 04:25:39 [INFO] web_main:   日志文件: <APP_ROOT>\data\log\app.log
+2026-10-01 04:25:39 [INFO] web_main:   工作目录: <APP_ROOT>
+2026-10-01 04:25:39 [INFO] web_main: ============================================================
+2026-10-01 04:25:39 [INFO] web_main: 日志系统初始化完成
+2026-10-01 04:25:40 [INFO] hardware_info: 检测到 NVIDIA GPU: NVIDIA GeForce RTX 3060 Laptop GPU, 显存: 6144MB
+2026-10-01 04:25:56 [INFO] src.core.task.hls_manager: [HLS] 检测到NVIDIA GPU，已启用硬件加速
+2026-10-01 04:25:56 [INFO] transcode: 加载了 302 个转码任务记录，其中 0 个待执行
+2026-10-01 04:25:56 [INFO] transcode: 转码工作线程 TranscodeWorker-0 启动
+2026-10-01 04:25:56 [INFO] transcode: 转码管理器初始化完成，并发数: 1, GPU: True
+2026-10-01 04:25:59 [INFO] src.core.task.hls_manager: [HLS] 检测到NVIDIA GPU，已启用硬件加速
+2026-10-01 04:25:59 [INFO] web_main: 📨 [未登录] GET /js/gallery.js
+2026-10-01 04:25:59 [INFO] web_main: 📩 [未登录] GET /js/gallery.js → 200
+status = 200
+resp_bytes = 1845 artifact_bytes = 1845
+byte_equal = True
+[exit code] = 0
+
+========================================================================
+# GATE N  no hardcoded /js/ or /static/js/ path literal (non-?v=)
+$ <APP_ROOT>\.venv\Scripts\python.exe -c import re;t=open(r'<APP_ROOT>\frontend\web\js\gallery.js',encoding='utf-8').read();h=re.findall(r'''[\'"`](/js/[^\'"`\s]*)[\'"`]''',t)+re.findall(r'''[\'"`](/static/js/[^\'"`\s]*)[\'"`]''',t);bad=[x for x in h if '?v=' not in x];print('hardcoded =',h);print('without ?v= =',bad);print('VERDICT =','FAIL' if bad else 'PASS')   (cwd=<APP_ROOT>)
+hardcoded = []
+without ?v= = []
+VERDICT = PASS
+[exit code] = 0

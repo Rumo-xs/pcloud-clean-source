@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.player_mobile_xg.json",
+  "compilerOptions": { "noEmitOnError": false }
+}

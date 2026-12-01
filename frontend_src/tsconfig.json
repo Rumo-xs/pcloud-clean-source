@@ -1,0 +1,59 @@
+{
+  "compilerOptions": {
+    /* ---------------- 产出目标 ----------------
+       ES2019：与 ES2017 相比只多「可选 catch 绑定 (catch {})」等少数特性。
+       必须用 ES2019 而不能用 ES2017 —— 否则 tsc 会把源码里的 `catch {}`
+       降级成 `catch (_a) {}`，插入合成变量 `_a`，破坏 token 级等价
+       （shortcuts.ts 的 loadSettings/saveSettings 就踩了这个坑）。
+       ES2019 对当前目标浏览器/WebView 生态无风险。 */
+    "target": "ES2019",
+    "lib": ["DOM", "DOM.Iterable", "ES2019"],
+
+    /* ⚠️ 关键：module 必须是 "none"。
+       项目没有模块系统。文件数字口径（2025 复核实测，均指非 .min.js）：
+         · frontend/web/js 目录下全部 .js = 146 个；
+         · 再加 frontend/web/static/js/main.js 1 个 ⇒ frontend/web 下共 147 个；
+         · 其中顶层 import/export 仅 2 个，且全部落 frontend/web/js/theme/（ESM 孤例，见 exclude）。
+       js/filter 下加载顺序敏感（color 子目录必须排在 runtime 之前）。
+       一旦产出 ESM（import/export），浏览器无打包器会直接崩，且会破坏加载顺序。
+       "none" 会主动拦住误引 ESM 的迁移动作 —— 这是护城河，不要为了"更现代"绕过它。 */
+    "module": "none",
+
+    /* 源在 frontend_src/ts/，产物原地落 frontend/web/js/（模板引用路径不变） */
+    "rootDir": "ts",
+    "outDir": "../frontend/web/js",
+
+    /* ---------------- 存量兼容（渐进式 S1 阶段） ---------------- */
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "allowUmdGlobalAccess": true,
+
+    /* ---------------- 产出细节 ---------------- */
+    "declaration": false,
+    "sourceMap": false,
+    "inlineSourceMap": false,
+    "inlineSources": false,
+    "removeComments": false,
+    "noEmitOnError": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["ts/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "**/*.generated.d.ts",
+
+    /* 【范式例外·永久排除】theme/ 是 ESM 子系统（唯一 type="module" 入口，
+       layout.html:137），依赖图/加载时序/作用域模型均不属于"原生全局作用域脚本"家族。
+       module:"none" 对"依赖齐全的 ESM"不设防（会静默产出 CJS require），故必须主动排除。
+       原地 .js 由 tsc 保留不动（已实测 tsc 不清理 outDir）。
+       详见 deliverables/software-company/ts-migration-plan.md 例外登记 N-23。 */
+    "ts/theme/**"
+  ]
+}

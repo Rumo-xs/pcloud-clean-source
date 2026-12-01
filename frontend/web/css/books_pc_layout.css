@@ -1,0 +1,113 @@
+/* books_pc_layout.css — PC 书城统一信息架构 */
+@media (min-width: 769px) {
+    body:has(.books-page) .page-content { padding: 24px 28px 40px !important; }
+
+    .books-page {
+        min-height: 0;
+        background: var(--bg);
+    }
+    .books-page::before,
+    .books-page::after { display: none !important; }
+
+    .books-toolbar {
+        position: static !important;
+        top: auto !important;
+        margin: 0 0 18px;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+    .books-toolbar::after { display: none !important; }
+
+    .books-header {
+        gap: 16px;
+        padding: 0 0 16px;
+        border-bottom: 1px solid var(--border);
+    }
+    .books-header-left { gap: 16px; }
+    .books-title { font-size: 22px; letter-spacing: -.3px; }
+    .books-title img { width: 22px; height: 22px; filter: none; }
+
+    .books-mode-tabs {
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg3);
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+    .books-mode-tab {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 7px;
+        color: var(--text2);
+        font-size: 13px;
+    }
+    .books-mode-tab.active {
+        background: var(--bg2);
+        color: var(--text);
+        box-shadow: 0 1px 5px rgba(0,0,0,.12);
+    }
+
+    .books-header-right { gap: 8px; }
+    .books-search-input {
+        width: 300px;
+        max-width: 34vw;
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 10px;
+        background: var(--bg2);
+        font-size: 13px;
+    }
+    .books-search-input:focus { width: 300px; }
+    .books-action-btn {
+        min-height: 38px;
+        padding: 0 14px;
+        border-radius: 9px;
+        font-size: 13px;
+    }
+
+    .books-category-tabs {
+        gap: 6px;
+        padding: 0;
+    }
+    .books-category-tab {
+        min-height: 34px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+    .books-filter-bar {
+        gap: 12px;
+        padding: 10px 0 0;
+    }
+    .books-filter-select {
+        min-height: 34px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+    .books-content { padding: 0; background: transparent; }
+    .books-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 18px;
+    }
+    .books-empty-state { min-height: 220px; padding: 36px 16px; }
+    .books-pagination { padding: 22px 0 4px; }
+
+    /* 外部书院与本地书架严格互斥，避免退出外置模式后仍叠加两套界面。 */
+    #plugin-books-source-view { display: none !important; }
+    .books-page.plugin-books-source-mode #plugin-books-source-view { display: block !important; }
+    .books-page.plugin-books-source-mode #books-grid,
+    .books-page.plugin-books-source-mode #library-view,
+    .books-page.plugin-books-source-mode .books-pagination,
+    .books-page.plugin-books-source-mode #shelf-subbar,
+    .books-page.plugin-books-source-mode #library-subbar,
+    .books-page.plugin-books-source-mode .books-shelf-only,
+    .books-page.plugin-books-source-mode .books-search-input,
+    .books-page.plugin-books-source-mode #stats-bar { display: none !important; }
+}

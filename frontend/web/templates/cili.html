@@ -1,0 +1,501 @@
+{% extends "layout.html" %}
+{% block title %}磁力下载 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+.cili-page {
+    padding: 20px 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.cili-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.cili-header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+.cili-header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.cili-service-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+}
+.cili-service-badge.running {
+    background: rgba(63, 185, 80, 0.12);
+    color: var(--success);
+    border-color: rgba(63, 185, 80, 0.3);
+}
+.cili-service-badge.stopped {
+    background: rgba(248, 81, 73, 0.12);
+    color: var(--danger);
+    border-color: rgba(248, 81, 73, 0.3);
+}
+.cili-add-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+}
+.cili-add-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.cili-add-row input {
+    flex: 1;
+    min-width: 300px;
+    padding: 10px 14px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+}
+.cili-add-row input:focus {
+    border-color: var(--accent);
+}
+.cili-add-row input::placeholder {
+    color: var(--text3);
+}
+.cili-add-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+.cili-add-tab {
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.cili-add-tab:hover {
+    border-color: var(--accent);
+}
+.cili-add-tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+.cili-upload-box {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--glass);
+}
+.cili-upload-box:hover, .cili-upload-box.dragover {
+    border-color: var(--accent);
+    background: rgba(79, 157, 255, 0.08);
+}
+.cili-upload-box img {
+    width: 40px;
+    height: 40px;
+    opacity: 0.5;
+    margin-bottom: 10px;
+}
+.cili-upload-box .upload-hint {
+    font-size: 14px;
+    color: var(--text2);
+    margin-bottom: 4px;
+}
+.cili-upload-box .upload-hint2 {
+    font-size: 12px;
+    color: var(--text3);
+}
+.cili-upload-progress {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text3);
+}
+.cili-files-panel {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+}
+.cili-files-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+.cili-files-header label {
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.cili-files-list {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+.cili-file-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+}
+.cili-file-item:last-child { border-bottom: none; }
+.cili-file-item:hover { background: var(--glass-hover); }
+.cili-file-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.cili-file-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--glass);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+}
+.cili-file-info {
+    flex: 1;
+    min-width: 0;
+}
+.cili-file-name {
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cili-file-size {
+    font-size: 11px;
+    color: var(--text3);
+}
+.cili-files-options {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--text2);
+}
+.cili-files-options label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.cili-files-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+.cili-resolve-loading {
+    text-align: center;
+    padding: 30px;
+    color: var(--text3);
+    font-size: 13px;
+}
+.cili-resolve-loading .spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.cili-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.cili-filter {
+    display: flex;
+    gap: 6px;
+}
+.cili-filter-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.cili-filter-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+.cili-filter-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+.cili-list {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+.cili-task {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+}
+.cili-task:last-child {
+    border-bottom: none;
+}
+.cili-task:hover {
+    background: var(--glass-hover);
+}
+.cili-task-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--glass);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.cili-task-icon img {
+    width: 22px;
+    height: 22px;
+    opacity: 0.8;
+}
+.cili-task-info {
+    flex: 1;
+    min-width: 0;
+}
+.cili-task-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 6px;
+}
+.cili-task-meta {
+    display: flex;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text3);
+    align-items: center;
+    flex-wrap: wrap;
+}
+.cili-task-security {
+    width: 32px;
+    text-align: center;
+    flex-shrink: 0;
+    font-size: 14px;
+}
+.cili-task-progress-wrap {
+    width: 160px;
+    flex-shrink: 0;
+}
+.cili-progress-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+.cili-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 0.3s;
+}
+.cili-progress-fill.done {
+    background: var(--success);
+}
+.cili-progress-fill.error {
+    background: var(--danger);
+}
+.cili-progress-fill.paused, .cili-progress-fill.pause {
+    background: var(--warning);
+}
+.cili-progress-text {
+    font-size: 11px;
+    color: var(--text3);
+    text-align: right;
+}
+.cili-task-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.cili-task-actions .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+}
+.cili-empty {
+    padding: 48px 20px;
+    text-align: center;
+    color: var(--text3);
+}
+.cili-empty img {
+    width: 56px;
+    height: 56px;
+    opacity: 0.4;
+    margin-bottom: 12px;
+}
+.cili-empty-text {
+    font-size: 14px;
+    margin-bottom: 6px;
+    color: var(--text2);
+}
+.cili-empty-hint {
+    font-size: 12px;
+}
+.cili-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.cili-status-dot.downloading, .cili-status-dot.running { background: var(--accent); }
+.cili-status-dot.paused, .cili-status-dot.pause { background: var(--warning); }
+.cili-status-dot.complete, .cili-status-dot.done { background: var(--success); }
+.cili-status-dot.error { background: var(--danger); }
+.cili-status-dot.waiting, .cili-status-dot.ready { background: var(--text3); }
+.cili-status-dot.added { background: var(--text3); }
+.cili-status-dot.stuck { background: var(--danger); animation: pulse 1.5s infinite; }
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+.cili-task.stuck {
+    background: rgba(248, 81, 73, 0.04);
+}
+.cili-stuck-hint {
+    font-size: 11px;
+    color: var(--danger);
+    margin-top: 2px;
+}
+@media (max-width: 768px) {
+    .cili-page { padding: 12px; }
+    .cili-task { flex-wrap: wrap; }
+    .cili-task-progress-wrap { width: 100%; order: 3; margin-top: 4px; }
+    .cili-task-actions { width: 100%; order: 4; justify-content: flex-end; margin-top: 4px; }
+    .cili-task-security { width: 100%; order: 2; text-align: left; margin-left: 54px; }
+}
+</style>
+
+<div class="cili-page">
+    <div class="cili-header">
+        <h1><img src="/icons/ic_download.svg" alt="" class="icon-lg"> 磁力下载</h1>
+        <div class="cili-header-actions">
+            <span class="cili-service-badge stopped" id="cili-service-badge">
+                <span class="cili-status-dot stopped" id="cili-status-dot"></span>
+                <span id="cili-status-text">未启动</span>
+            </span>
+            <button class="btn btn-secondary btn-sm" onclick="refreshCiliTasks()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+            <button class="btn btn-primary btn-sm" onclick="showCiliAddBox()" id="btn-add-task"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 新建任务</button>
+        </div>
+    </div>
+
+    <div class="cili-add-box" id="cili-add-box" style="display:none;">
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;"><img src="/icons/ic_link.svg" alt="" class="icon-sm"> 添加下载任务</div>
+        <div class="cili-add-tabs">
+            <button class="cili-add-tab active" onclick="switchCiliAddTab('magnet')" id="tab-magnet"><img src="/icons/ic_link.svg" alt="" class="icon-sm"> 磁力链接</button>
+            <button class="cili-add-tab" onclick="switchCiliAddTab('torrent')" id="tab-torrent"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 种子文件</button>
+        </div>
+        <div id="cili-magnet-panel">
+            <div class="cili-add-row">
+                <input type="text" id="cili-magnet-input" placeholder="粘贴磁力链接 (magnet:?xt=urn:btih:...)" onkeydown="if(event.key==='Enter')resolveMagnet()">
+                <button class="btn btn-primary" onclick="resolveMagnet()"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 解析</button>
+                <button class="btn btn-secondary" onclick="hideCiliAddBox()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"> 取消</button>
+            </div>
+        </div>
+        <div id="cili-torrent-panel" style="display:none;">
+            <div class="cili-upload-box" id="cili-upload-box" onclick="document.getElementById('cili-torrent-file').click()">
+                <img src="/icons/ic_upload.svg" alt="">
+                <div class="upload-hint">点击或拖拽 .torrent 文件到此处</div>
+                <div class="upload-hint2">支持 .torrent 格式，文件大小不限</div>
+                <input type="file" id="cili-torrent-file" accept=".torrent" style="display:none;" onchange="handleTorrentFile(this)">
+            </div>
+            <div class="cili-upload-progress" id="cili-upload-progress"></div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+                <button class="btn btn-primary" onclick="resolveTorrent()" id="btn-resolve-torrent"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 解析种子</button>
+                <button class="btn btn-secondary" onclick="hideCiliAddBox()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"> 取消</button>
+            </div>
+        </div>
+        <div id="cili-files-panel" class="cili-files-panel" style="display:none;"></div>
+    </div>
+
+    <div class="cili-toolbar">
+        <div class="cili-filter">
+            <button class="cili-filter-btn active" data-filter="" onclick="filterCiliTasks(this, '')">全部</button>
+            <button class="cili-filter-btn" data-filter="running" onclick="filterCiliTasks(this, 'running')">下载中</button>
+            <button class="cili-filter-btn" data-filter="pause" onclick="filterCiliTasks(this, 'pause')">已暂停</button>
+            <button class="cili-filter-btn" data-filter="done" onclick="filterCiliTasks(this, 'done')">已完成</button>
+            <button class="cili-filter-btn" data-filter="error" onclick="filterCiliTasks(this, 'error')">错误</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-sm btn-secondary" onclick="clearCiliCompleted()" title="清除已完成任务"><img src="/icons/ic_trash.svg" alt="" class="icon-sm"> 清除已完成</button>
+            <button class="btn btn-sm btn-ghost" onclick="toggleCiliService()" id="btn-service-toggle">启动服务</button>
+        </div>
+    </div>
+
+    <div class="cili-list" id="cili-task-list">
+        <div class="cili-empty">
+            <div><img src="/icons/ic_download.svg" alt=""></div>
+            <div class="cili-empty-text">暂无下载任务</div>
+            <div class="cili-empty-hint">点击「新建任务」添加磁力链接开始下载</div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/cili_inline.js') }}"></script>
+{% endblock %}

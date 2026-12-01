@@ -1,0 +1,4 @@
+js/main.js        sha256=d81b8a81d4eeba2695620ace245bc81324dd26ff4c6844fff24fb73d77f3fa3c size=3982
+static/js/main.js sha256=b78fa93a43f70275a06f1905fa49a2ca71768fcc17aaee88796d6c86dc57b062 size=3954
+identical = False
+first byte diff at offset 2818: 44 vs 41

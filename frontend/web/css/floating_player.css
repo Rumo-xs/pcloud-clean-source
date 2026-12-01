@@ -1,0 +1,533 @@
+#floating-player {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9999;
+    background: #000;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
+    transition: transform 0.3s ease, top 0.28s ease, bottom 0.28s ease;
+    transform: translateY(100%);
+    will-change: transform, top;
+}
+
+#floating-player.fp-visible {
+    transform: translateY(0);
+}
+
+#floating-player.fp-hidden {
+    transform: translateY(100%);
+    pointer-events: none;
+}
+
+body.has-floating-player {
+    padding-bottom: 0;
+}
+
+.fp-drag-bar {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.9);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.fp-drag-line {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.3);
+}
+
+.fp-video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    overflow: hidden;
+}
+
+.fp-video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+/* ===== 控件层 ===== */
+.fp-controls {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.fp-controls.fp-controls-hidden {
+    opacity: 0;
+}
+
+.fp-controls > * {
+    pointer-events: auto;
+}
+
+/* 顶部渐变遮罩 */
+.fp-top-gradient {
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+    height: 40px;
+    pointer-events: none;
+}
+
+/* 左侧工具按钮组 */
+.fp-left-tools {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    gap: 6px;
+    z-index: 4;
+}
+
+.fp-tool-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: background 0.2s, transform 0.15s;
+    padding: 0;
+}
+
+.fp-tool-btn:active {
+    background: rgba(0,0,0,0.8);
+    transform: scale(0.92);
+}
+
+.fp-tool-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* 右上角关闭按钮 */
+.fp-close-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: background 0.2s, transform 0.15s;
+    padding: 0;
+}
+
+.fp-close-btn:active {
+    background: rgba(0,0,0,0.8);
+    transform: scale(0.92);
+}
+
+.fp-close-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* 中央播放按钮 */
+.fp-center-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    border: 1.5px solid rgba(255,255,255,0.6);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+    padding-left: 2px;
+}
+
+.fp-center-play:active {
+    background: rgba(0,0,0,0.75);
+    transform: translate(-50%, -50%) scale(0.92);
+}
+
+/* 右下角返回按钮 */
+.fp-expand-btn {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: background 0.2s, transform 0.15s;
+}
+
+.fp-expand-btn:active {
+    background: rgba(0,0,0,0.8);
+    transform: scale(0.92);
+}
+
+.fp-expand-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* 底部进度条 */
+.fp-bottom-area {
+    position: relative;
+    background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+    padding: 16px 8px 4px;
+    pointer-events: none;
+}
+
+.fp-progress-bar {
+    height: 3px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.fp-progress-buffered {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    background: rgba(255,255,255,0.35);
+    border-radius: 2px;
+    transition: width 0.3s;
+}
+
+.fp-progress-played {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    background: var(--accent, #22d3ee);
+    border-radius: 2px;
+}
+
+.fp-progress-thumb {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.fp-progress-bar.fp-dragging .fp-progress-thumb,
+.fp-progress-bar:active .fp-progress-thumb {
+    opacity: 1;
+}
+
+.fp-title-bar {
+    margin-top: 4px;
+    pointer-events: none;
+}
+
+.fp-title {
+    font-size: 11px;
+    color: rgba(255,255,255,0.9);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+}
+
+.fp-time-info {
+    font-size: 10px;
+    color: rgba(255,255,255,0.7);
+    margin-top: 2px;
+}
+
+/* ===== 底部弹出面板（字幕/滤镜/音效） ===== */
+.fp-panel-mask {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 10000;
+    display: none;
+}
+
+.fp-panel-mask.show {
+    display: block;
+}
+
+.fp-panel {
+    position: fixed;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    max-height: 50vh;
+    background: rgba(15,20,29,0.97);
+    border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 12px;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.55);
+    z-index: 10001;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateY(30px);
+    opacity: 0;
+    transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.fp-panel.show {
+    display: flex;
+    transform: translateY(0);
+    opacity: 1;
+}
+
+.fp-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-shrink: 0;
+}
+
+.fp-panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #eef2f8;
+}
+
+.fp-panel-close {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: #8b93a7;
+    cursor: pointer;
+    border-radius: 7px;
+    font-size: 16px;
+}
+
+.fp-panel-close:active {
+    background: rgba(255,255,255,0.08);
+}
+
+.fp-panel-body {
+    padding: 8px 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1;
+}
+
+.fp-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: #eef2f8;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.fp-list-item:active {
+    background: rgba(255,255,255,0.06);
+}
+
+.fp-list-item.active {
+    background: rgba(34,211,238,0.12);
+    color: #22d3ee;
+}
+
+.fp-list-item + .fp-list-item {
+    margin-top: 2px;
+}
+
+.fp-list-item-check {
+    color: #22d3ee;
+    font-size: 14px;
+}
+
+.fp-empty-hint {
+    text-align: center;
+    color: #6b7280;
+    font-size: 12px;
+    padding: 20px;
+}
+
+/* 音效面板滑块 */
+.fp-slider-row {
+    margin-bottom: 10px;
+}
+
+.fp-slider-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #eef2f8;
+    margin-bottom: 4px;
+}
+
+.fp-slider-value {
+    color: #22d3ee;
+}
+
+.fp-slider {
+    width: 100%;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    outline: none;
+}
+
+.fp-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #22d3ee;
+    cursor: pointer;
+}
+
+.fp-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #22d3ee;
+    border: none;
+    cursor: pointer;
+}
+
+/* ===== 播放队列面板 ===== */
+.fp-panel.fp-queue-panel .fp-panel-body {
+    padding: 0;
+}
+
+.fp-queue-meta {
+    padding: 8px 12px;
+    font-size: 11px;
+    color: #8b93a7;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    flex-shrink: 0;
+}
+
+.fp-queue-list {
+    list-style: none;
+    margin: 0;
+    padding: 4px 6px;
+    -webkit-overflow-scrolling: touch;
+}
+
+.fp-queue-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px;
+    border-radius: 8px;
+    color: #eef2f8;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.fp-queue-item:active {
+    background: rgba(255,255,255,0.06);
+}
+
+.fp-queue-item.active {
+    background: rgba(34,211,238,0.12);
+    color: #22d3ee;
+}
+
+.fp-queue-item + .fp-queue-item {
+    margin-top: 2px;
+}
+
+.fp-queue-index {
+    flex-shrink: 0;
+    min-width: 24px;
+    text-align: center;
+    font-size: 11px;
+    color: #6b7280;
+    font-weight: 600;
+}
+
+.fp-queue-item.active .fp-queue-index {
+    color: #22d3ee;
+}
+
+.fp-queue-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fp-queue-playing {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    color: #22d3ee;
+}
+
+.fp-queue-playing .icon-sm {
+    width: 14px;
+    height: 14px;
+}
+
+.fp-queue-hint {
+    padding: 8px 12px 10px;
+    font-size: 10px;
+    color: #6b7280;
+    text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    flex-shrink: 0;
+}

@@ -1,0 +1,36 @@
+<svg width="220" height="200" viewBox="0 0 220 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="lockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="lockGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c6ff7" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="lockGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="110" cy="110" rx="90" ry="55" fill="url(#lockGlow)"/>
+  <!-- 盾牌背景 -->
+  <g transform="translate(110, 100)">
+    <path d="M0 -55 L40 -40 L40 10 Q40 40 0 55 Q-40 40 -40 10 L-40 -40 Z"
+          fill="url(#lockGrad2)" stroke="url(#lockGrad)" stroke-width="2"/>
+    <path d="M0 -55 L40 -40 L40 10 Q40 40 0 55 Q-40 40 -40 10 L-40 -40 Z" fill="#0a0e14" opacity="0.4"/>
+    <!-- 锁体 -->
+    <rect x="-18" y="0" width="36" height="28" rx="4" fill="url(#lockGrad)"/>
+    <rect x="-18" y="0" width="36" height="28" rx="4" fill="#0a0e14" opacity="0.3"/>
+    <!-- 锁孔 -->
+    <circle cx="0" cy="11" r="4" fill="url(#lockGrad)"/>
+    <rect x="-2" y="13" width="4" height="10" fill="url(#lockGrad)"/>
+    <!-- 锁挂 -->
+    <path d="M-12 0 L-12 -10 Q-12 -22 0 -22 Q12 -22 12 -10 L12 0" stroke="url(#lockGrad)" stroke-width="3" fill="none"/>
+  </g>
+  <!-- 装饰 -->
+  <circle cx="40" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="180" cy="60" r="2.5" fill="#3b82f6" opacity="0.5"/>
+  <circle cx="190" cy="150" r="2" fill="#7c6ff7" opacity="0.4"/>
+  <circle cx="30" cy="150" r="2" fill="#22d3ee" opacity="0.5"/>
+</svg>

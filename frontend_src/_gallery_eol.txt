@@ -1,0 +1,9 @@
+HEAD bytes=481  crlf_count=0
+disk bytes=493  crlf_count=0
+HEAD has CR: False
+disk has CR: False
+HEAD_lf == disk_lf : True
+disk line endings    : CRLF=0 LF_total=0
+
+gallery.js disk content (repr, first 620 chars):
+b"async function loadGallery() {\r\n    const res = await fetch('/api/gallery/list');\r\n    const images = await res.json();\r\n    const container = document.getElementById('gallery-container');\r\n    container.innerHTML = '';\r\n    images.forEach(img => {\r\n        const el = document.createElement('img');\r\n        el.src = `/api/gallery/image?path=${encodeURIComponent(img.path)}`;\r\n        el.style.width = '200px';\r\n        el.style.margin = '5px';\r\n        container.appendChild(el);\r\n    });\r\n}"

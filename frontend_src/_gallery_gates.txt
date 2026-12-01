@@ -1,0 +1,6 @@
+[Gate2] node --check -> exit=0
+[Gate4] sha256(gallery.js)[:8] = f44d8fde
+[Gate4] assets.py candidates = ['<APP_ROOT>\\backend\\core\\base\\assets.py']
+[GateN] hardcoded /js/ or /static/js/ path literals = []
+[GateN] of which WITHOUT ?v= = []
+[GateN] verdict = PASS

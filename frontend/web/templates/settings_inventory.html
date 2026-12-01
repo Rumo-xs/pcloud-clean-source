@@ -1,0 +1,552 @@
+{% extends "layout.html" %}
+{% from "settings_sidebar.html" import settings_sidebar %}
+
+{% block title %}统一库存管理 - 设置{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+    {{ settings_sidebar('inventory', asset) }}
+    
+    <div class="settings-content">
+        <h2>统一库存管理</h2>
+        <p class="text-muted">查看和管理所有媒体文件的统一索引，支持搜索、筛选和统计。</p>
+        
+        <!-- 统计卡片 -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-video"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="videoCount">-</div>
+                    <div class="stat-label">视频</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-book"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="bookCount">-</div>
+                    <div class="stat-label">书籍</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-music"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="audioCount">-</div>
+                    <div class="stat-label">音频</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-image"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="imageCount">-</div>
+                    <div class="stat-label">图片</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-file-alt"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="documentCount">-</div>
+                    <div class="stat-label">文档</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fas fa-compact-disc"></i></div>
+                <div class="stat-info">
+                    <div class="stat-value" id="comicCount">-</div>
+                    <div class="stat-label">漫画</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 总览信息 -->
+        <div class="overview-panel">
+            <div class="overview-item">
+                <span class="overview-label">文件总数：</span>
+                <span class="overview-value" id="totalFiles">-</span>
+            </div>
+            <div class="overview-item">
+                <span class="overview-label">存储占用：</span>
+                <span class="overview-value" id="totalSize">-</span>
+            </div>
+            <div class="overview-item">
+                <span class="overview-label">已刮削：</span>
+                <span class="overview-value" id="scrapedCount">-</span>
+            </div>
+        </div>
+        
+        <!-- 操作栏 -->
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <select id="domainFilter" class="form-select">
+                    <option value="">全部域</option>
+                    <option value="video">视频</option>
+                    <option value="book">书籍</option>
+                    <option value="audio">音频</option>
+                    <option value="image">图片</option>
+                    <option value="document">文档</option>
+                    <option value="comic">漫画</option>
+                    <option value="torrent">种子</option>
+                    <option value="subtitle">字幕</option>
+                    <option value="file">文件</option>
+                </select>
+                
+                <select id="formatFilter" class="form-select">
+                    <option value="">全部格式</option>
+                </select>
+                
+                <input type="text" id="searchInput" class="form-input" placeholder="搜索文件名/标题...">
+            </div>
+            
+            <div class="toolbar-right">
+                <button id="scanBtn" class="btn btn-primary">
+                    <i class="fas fa-sync-alt"></i> 扫描同步
+                </button>
+                <button id="exportBtn" class="btn btn-secondary">
+                    <i class="fas fa-download"></i> 导出
+                </button>
+            </div>
+        </div>
+        
+        <!-- 数据表格 -->
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>域</th>
+                        <th>文件名</th>
+                        <th>格式</th>
+                        <th>大小</th>
+                        <th>修改时间</th>
+                        <th>刮削状态</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryTableBody">
+                    <tr>
+                        <td colspan="7" class="loading-cell">加载中...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- 分页 -->
+        <div class="pagination" id="pagination">
+            <button class="page-btn" id="prevPage">上一页</button>
+            <span class="page-info">第 <span id="currentPage">1</span> / <span id="totalPages">1</span> 页</span>
+            <button class="page-btn" id="nextPage">下一页</button>
+        </div>
+    </div>
+</div>
+
+<style>
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.stat-card {
+    background: var(--card-bg);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.stat-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    background: var(--primary-color);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.stat-value {
+    font-size: 24px;
+    font-weight: bold;
+    color: var(--text-primary);
+}
+
+.stat-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.overview-panel {
+    background: var(--card-bg);
+    border-radius: 8px;
+    padding: 16px 24px;
+    margin-bottom: 24px;
+    display: flex;
+    gap: 32px;
+}
+
+.overview-item {
+    display: flex;
+    gap: 8px;
+}
+
+.overview-label {
+    color: var(--text-secondary);
+}
+
+.overview-value {
+    font-weight: bold;
+    color: var(--text-primary);
+}
+
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.toolbar-left {
+    display: flex;
+    gap: 12px;
+    flex: 1;
+}
+
+.form-select, .form-input {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 14px;
+}
+
+.form-input {
+    flex: 1;
+    min-width: 200px;
+}
+
+.table-container {
+    background: var(--card-bg);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table th {
+    background: var(--header-bg);
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-primary);
+    border-bottom: 2px solid var(--border-color);
+}
+
+.data-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-secondary);
+}
+
+.data-table tr:hover {
+    background: var(--hover-bg);
+}
+
+.loading-cell {
+    text-align: center;
+    padding: 32px;
+    color: var(--text-secondary);
+}
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+}
+
+.page-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.page-btn:hover:not(:disabled) {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.page-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.page-info {
+    color: var(--text-secondary);
+}
+
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.badge-scraped {
+    background: #10b981;
+    color: white;
+}
+
+.badge-unscraped {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px 8px;
+}
+
+.btn-icon:hover {
+    color: var(--danger-color);
+}
+</style>
+
+<script>
+(function() {
+    let currentPage = 1;
+    let totalPages = 1;
+    let currentDomain = '';
+    let currentFormat = '';
+    let searchKeyword = '';
+    
+    // 加载统计数据
+    function loadStats() {
+        fetch('/api/settings/inventory/stats')
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    console.error(data.error);
+                    return;
+                }
+                
+                document.getElementById('videoCount').textContent = data.domain_counts?.video || 0;
+                document.getElementById('bookCount').textContent = data.domain_counts?.book || 0;
+                document.getElementById('audioCount').textContent = data.domain_counts?.audio || 0;
+                document.getElementById('imageCount').textContent = data.domain_counts?.image || 0;
+                document.getElementById('documentCount').textContent = data.domain_counts?.document || 0;
+                document.getElementById('comicCount').textContent = data.domain_counts?.comic || 0;
+                
+                document.getElementById('totalFiles').textContent = data.total_files?.toLocaleString() || '0';
+                document.getElementById('totalSize').textContent = formatSize(data.total_size || 0);
+                document.getElementById('scrapedCount').textContent = (data.scraped_count || 0).toLocaleString();
+            })
+            .catch(err => console.error('加载统计失败:', err));
+    }
+    
+    // 加载列表
+    function loadList(page = 1) {
+        const params = new URLSearchParams({
+            page: page,
+            per_page: 50,
+        });
+        if (currentDomain) params.set('domain', currentDomain);
+        if (currentFormat) params.set('format', currentFormat);
+        if (searchKeyword) params.set('keyword', searchKeyword);
+        
+        document.getElementById('inventoryTableBody').innerHTML = 
+            '<tr><td colspan="7" class="loading-cell">加载中...</td></tr>';
+        
+        fetch(`/api/settings/inventory/list?${params}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('inventoryTableBody').innerHTML = 
+                        `<tr><td colspan="7" class="loading-cell">${data.error}</td></tr>`;
+                    return;
+                }
+                
+                renderTable(data.items || []);
+                currentPage = data.page || 1;
+                totalPages = data.pages || 1;
+                updatePagination();
+            })
+            .catch(err => {
+                console.error('加载列表失败:', err);
+                document.getElementById('inventoryTableBody').innerHTML = 
+                    '<tr><td colspan="7" class="loading-cell">加载失败</td></tr>';
+            });
+    }
+    
+    // 渲染表格
+    function renderTable(items) {
+        const tbody = document.getElementById('inventoryTableBody');
+        
+        if (!items || items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="loading-cell">暂无数据</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = items.map(item => `
+            <tr>
+                <td>${getDomainLabel(item.domain)}</td>
+                <td title="${item.rel_path || ''}">${truncate(item.name || item.rel_path || '-', 40)}</td>
+                <td>${item.format || '-'}</td>
+                <td>${formatSize(item.size || 0)}</td>
+                <td>${formatTime(item.mtime)}</td>
+                <td>${item.scraped ? '<span class="badge badge-scraped">已刮削</span>' : '<span class="badge badge-unscraped">未刮削</span>'}</td>
+                <td>
+                    <button class="btn-icon" onclick="deleteRecord('${item.domain}', '${encodeURIComponent(item.rel_path || '')}')" title="删除记录">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+    
+    // 更新分页
+    function updatePagination() {
+        document.getElementById('currentPage').textContent = currentPage;
+        document.getElementById('totalPages').textContent = totalPages;
+        document.getElementById('prevPage').disabled = currentPage <= 1;
+        document.getElementById('nextPage').disabled = currentPage >= totalPages;
+    }
+    
+    // 工具函数
+    function formatSize(bytes) {
+        if (!bytes) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        let i = 0;
+        let size = bytes;
+        while (size >= 1024 && i < units.length - 1) {
+            size /= 1024;
+            i++;
+        }
+        return `${size.toFixed(1)} ${units[i]}`;
+    }
+    
+    function formatTime(timestamp) {
+        if (!timestamp) return '-';
+        const date = new Date(timestamp * 1000);
+        return date.toLocaleString('zh-CN');
+    }
+    
+    function getDomainLabel(domain) {
+        const labels = {
+            video: '视频', book: '书籍', audio: '音频', image: '图片',
+            document: '文档', comic: '漫画', torrent: '种子', subtitle: '字幕', file: '文件'
+        };
+        return labels[domain] || domain;
+    }
+    
+    function truncate(str, maxLen) {
+        if (!str) return '-';
+        return str.length > maxLen ? str.substring(0, maxLen) + '...' : str;
+    }
+    
+    // 删除记录
+    window.deleteRecord = function(domain, relPath) {
+        if (!confirm('确定要删除这条库存记录吗？（不会删除实际文件）')) return;
+        
+        fetch('/api/settings/inventory/delete', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({domain, rel_path: decodeURIComponent(relPath)})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert('删除成功');
+                loadList(currentPage);
+                loadStats();
+            } else {
+                alert('删除失败: ' + (data.error || '未知错误'));
+            }
+        })
+        .catch(err => alert('请求失败: ' + err));
+    };
+    
+    // 事件绑定
+    document.getElementById('domainFilter').addEventListener('change', function() {
+        currentDomain = this.value;
+        currentPage = 1;
+        loadList(1);
+    });
+    
+    document.getElementById('formatFilter').addEventListener('change', function() {
+        currentFormat = this.value;
+        currentPage = 1;
+        loadList(1);
+    });
+    
+    document.getElementById('searchInput').addEventListener('input', function() {
+        searchKeyword = this.value.trim();
+        currentPage = 1;
+        loadList(1);
+    });
+    
+    document.getElementById('prevPage').addEventListener('click', function() {
+        if (currentPage > 1) loadList(currentPage - 1);
+    });
+    
+    document.getElementById('nextPage').addEventListener('click', function() {
+        if (currentPage < totalPages) loadList(currentPage + 1);
+    });
+    
+    document.getElementById('scanBtn').addEventListener('click', function() {
+        if (!confirm('开始扫描将遍历所有允许目录，可能需要几分钟。是否继续？')) return;
+        
+        this.disabled = true;
+        this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 扫描中...';
+        
+        fetch('/api/settings/inventory/scan', {method: 'POST'})
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`扫描完成！\n扫描: ${data.stats.scanned}\n写入: ${data.stats.inserted}\n错误: ${data.stats.errors}`);
+                    loadStats();
+                    loadList(1);
+                } else {
+                    alert('扫描失败: ' + (data.error || '未知错误'));
+                }
+            })
+            .catch(err => alert('请求失败: ' + err))
+            .finally(() => {
+                this.disabled = false;
+                this.innerHTML = '<i class="fas fa-sync-alt"></i> 扫描同步';
+            });
+    });
+    
+    document.getElementById('exportBtn').addEventListener('click', function() {
+        const params = new URLSearchParams({
+            domain: currentDomain,
+            format: currentFormat,
+            keyword: searchKeyword,
+        });
+        window.open(`/api/settings/inventory/export?${params}`, '_blank');
+    });
+    
+    // 初始化
+    loadStats();
+    loadList(1);
+})();
+</script>
+{% endblock %}

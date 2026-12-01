@@ -1,0 +1,37 @@
+<svg width="220" height="180" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nfGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="nfGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c6ff7" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="nfGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="110" cy="100" rx="90" ry="55" fill="url(#nfGlow)"/>
+  <!-- 404 数字 -->
+  <text x="110" y="110" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="64" font-weight="800" fill="url(#nfGrad)" text-anchor="middle" letter-spacing="-2">404</text>
+  <!-- 装饰星球 -->
+  <g transform="translate(170, 50)">
+    <circle cx="0" cy="0" r="18" fill="url(#nfGrad2)" stroke="url(#nfGrad)" stroke-width="1.5"/>
+    <ellipse cx="0" cy="0" rx="28" ry="6" stroke="url(#nfGrad)" stroke-width="1.5" fill="none" opacity="0.6" transform="rotate(-20)"/>
+    <circle cx="-5" cy="-3" r="2" fill="#0a0e14" opacity="0.4"/>
+    <circle cx="5" cy="5" r="3" fill="#0a0e14" opacity="0.3"/>
+  </g>
+  <!-- 飞行轨迹 -->
+  <path d="M40 130 Q80 100 110 130" stroke="url(#nfGrad)" stroke-width="1.5" stroke-dasharray="3 4" stroke-linecap="round" opacity="0.5" fill="none"/>
+  <!-- 小火箭 -->
+  <g transform="translate(35, 130)">
+    <path d="M0 0 L8 -4 L8 4 Z" fill="url(#nfGrad)"/>
+    <circle cx="3" cy="0" r="1.5" fill="#0a0e14"/>
+  </g>
+  <!-- 装饰光点 -->
+  <circle cx="40" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="190" cy="130" r="2.5" fill="#7c6ff7" opacity="0.5"/>
+  <circle cx="180" cy="160" r="2" fill="#22d3ee" opacity="0.4"/>
+</svg>

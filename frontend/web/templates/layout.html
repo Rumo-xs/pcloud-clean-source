@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html class="theme-light" lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smedia{% endblock %}</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☁️</text></svg>">
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#FFFFFF">
+    <!-- PWA 全屏：加入主屏后以 standalone 运行，无浏览器地址栏/工具栏。
+         iOS Safari 不读 manifest 的 display（且不支持任意元素 requestFullscreen），
+         必须靠 apple-mobile-web-app-capable 显式声明；Android 读 manifest 即可。
+         这类 meta 只在「添加到主屏幕」启动时生效，普通浏览器访问不受影响。 -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="私有云">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="csrf-token" content="{{ session.csrf_token }}">
+    <script>
+      // —— 防止主题切换闪烁：同步读取 cookie / storage 即设 class ——
+      // 同时同步 <meta name="theme-color">：Android 的地址栏/状态栏都按它染色。
+      // 原先写死 content="#FFFFFF"，深色主题下就变成「白色地址栏压在深色页面上」，
+      // 手机上看起来就是"背景颜色不对"。这里统一由 --bg 派生。
+      window.__pcloudThemeColor = function (theme) {
+        try {
+          var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+          if (!bg) bg = (theme === 'dark') ? '#0F1019' : '#FFFFFF'; // 镜像 dark.css / light.css 的 --bg
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', bg);
+        } catch (e) {}
+      };
+      (function(){
+        try {
+          var m = document.cookie.match(/(?:^|; )pcloud_theme=([^;]+)/);
+          var pref = m ? m[1]
+                      : (localStorage.getItem('pcloud:theme')
+                      || localStorage.getItem('theme')
+                      || 'light');
+          var theme = pref === 'system'
+            ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : pref;
+          document.documentElement.classList.remove('theme-dark','theme-light');
+          document.documentElement.classList.add('theme-' + theme);
+          window.__pcloudThemeColor(theme);
+        } catch(e) {}
+      })();
+    </script>
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/aurora_interactive.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/mobile.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="https://www.recaptcha.net/recaptcha/api.js" async defer></script>
+    <script src="{{ asset('/js/csrf_guard.js') }}"></script>
+    <script src="{{ asset('/js/ui_prompt.js') }}"></script>
+    <script src="{{ asset('/js/utils.js') }}"></script>
+    <script src="{{ asset('/js/shortcuts.js') }}"></script>
+    <script src="{{ asset('/js/main.js') }}" defer></script>
+    <link href="{{ asset('/css/mobile_nav.css') }}" rel="stylesheet">
+    {% block head_extra %}{% endblock %}
+    <link href="{{ asset('/css/theme/index.css') }}" rel="stylesheet">
+    {# 统一视觉层：收敛三套颜色来源为三级层次 + 动效。必须最后加载（覆盖式，不改布局） #}
+    <link href="{{ asset('/css/redesign.css') }}" rel="stylesheet">
+    {# v2：结构性重设计（顶栏/留白/分段控件/大横幅/卡片悬浮层），只覆盖形态不改 DOM #}
+    <link href="{{ asset('/css/redesign_v2.css') }}" rel="stylesheet">
+    {# v3：组件层（按钮 / 弹窗 / 表单 / 悬浮面板）统一 #}
+    <link href="{{ asset('/css/redesign_v3.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/app_pc_shell.css') }}" rel="stylesheet">
+    <script type="module" src="{{ asset('/js/theme/index.js') }}"></script>
+</head>
+<body class="{% if request.cookies.get('smedia_shell') == 'pc' %}app-shell-pc{% endif %}{% block body_class %}{% endblock %}">
+    <nav class="topnav">
+        <span class="nav-logo"><img src="/icons/ic_smedia.svg" alt="" class="nav-logo-mark"><span class="nav-logo-text">Smedia</span></span>
+        <div class="nav-search" id="nav-search">
+            <div class="search-box nav-search-box">
+                <span class="search-icon"><img src="/icons/ic_search.svg" alt="" style="width:14px;height:14px;opacity:0.55;display:block;"></span>
+                <input type="text" id="nav-search-input" placeholder="搜索..." onkeydown="if(event.key==='Enter')navSearch()">
+            </div>
+        </div>
+        <div class="nav-links" id="nav-links">
+            <a href="/video" class="nav-link" data-path="/video"><span class="nav-icon"><img src="/icons/nav_video.svg" alt="影视"></span>影视</a>
+            <a href="/series" class="nav-link" data-path="/series"><span class="nav-icon"><img src="/icons/nav_series.svg" alt="系列"></span>系列</a>
+            <a href="/gallery" class="nav-link" data-path="/gallery"><span class="nav-icon"><img src="/icons/nav_gallery.svg" alt="图库"></span>图库</a>
+            <a href="/books" class="nav-link" data-path="/books"><span class="nav-icon"><img src="/icons/nav_books.svg" alt="书城"></span>书城</a>
+            <a href="/comics" class="nav-link" data-path="/comics"><span class="nav-icon"><img src="/icons/nav_comics.svg" alt="漫画"></span>漫画</a>
+            <a href="/music" class="nav-link" data-path="/music"><span class="nav-icon"><img src="/icons/nav_music.svg" alt="音乐"></span>音乐</a>
+            <a href="/file" class="nav-link" data-path="/file"><span class="nav-icon"><img src="/icons/nav_files.svg" alt="文件"></span>文件</a>
+            <a href="/quarantine" class="nav-link" data-path="/quarantine" id="nav-quarantine" style="display:none;"><span class="nav-icon"><i class="fas fa-shield-virus"></i></span>隔离区</a>
+            <a href="/settings" class="nav-link" data-path="/settings"><span class="nav-icon"><img src="/icons/nav_settings.svg" alt="设置"></span>设置</a>
+            {% if session.get('role') == 'admin' %}<a href="/admin" class="nav-link" data-path="/admin"><span class="nav-icon"><img src="/icons/nav_admin.svg" alt="管理"></span>管理</a>{% endif %}
+        </div>
+        <div class="nav-right">
+            <button class="nav-btn" id="theme-toggle" onclick="toggleTheme()" title="切换主题"><img src="/icons/ic_moon.svg" class="icon-md" id="theme-toggle-icon" alt="切换主题"></button>
+            <span class="nav-user" id="nav-user">...</span>
+            <button class="nav-btn" onclick="logout()" title="退出"><img src="/icons/ic_logout.svg" class="icon-md" alt="退出登录"></button>
+            <button class="nav-btn nav-hamburger" id="nav-hamburger" onclick="toggleMobileNav()"><img src="/icons/ic_menu.svg" class="icon-md" id="nav-hamburger-icon" alt="菜单"></button>
+        </div>
+    </nav>
+
+    <!-- 宽屏 / PC 统一导航外壳；手机与独立移动模板不显示 -->
+    <aside class="app-pc-sidebar" aria-label="主导航">
+        <div class="app-pc-side-group">
+            <div class="app-pc-side-title">导航</div>
+            <a class="app-pc-nav-link" href="/video" data-path="/video"><img src="/icons/nav_video.svg" alt=""><span>影视</span></a>
+            <a class="app-pc-nav-link" href="/player/swipe" data-path="/player/swipe"><img src="/icons/nav_swipe.svg" alt=""><span>刷视频</span></a>
+            <a class="app-pc-nav-link" href="/series" data-path="/series"><img src="/icons/nav_series.svg" alt=""><span>系列</span></a>
+            <a class="app-pc-nav-link" href="/gallery" data-path="/gallery"><img src="/icons/nav_gallery.svg" alt=""><span>图库</span></a>
+        </div>
+        <div class="app-pc-side-group">
+            <div class="app-pc-side-title">媒体库</div>
+            <a class="app-pc-nav-link" href="/books" data-path="/books"><img src="/icons/nav_books.svg" alt=""><span>书城</span></a>
+            <a class="app-pc-nav-link" href="/music" data-path="/music"><img src="/icons/nav_music.svg" alt=""><span>音乐</span></a>
+            <a class="app-pc-nav-link" href="/file" data-path="/file"><img src="/icons/nav_files.svg" alt=""><span>文件</span></a>
+            <a class="app-pc-nav-link" href="/comics" data-path="/comics"><img src="/icons/nav_comics.svg" alt=""><span>漫画</span></a>
+        </div>
+        <div class="app-pc-side-group app-pc-side-bottom">
+            <a class="app-pc-nav-link" href="/settings" data-path="/settings"><img src="/icons/nav_settings.svg" alt=""><span>设置</span></a>
+            {% if session.get('role') == 'admin' %}<a class="app-pc-nav-link" href="/admin" data-path="/admin"><img src="/icons/nav_admin.svg" alt=""><span>管理</span></a>{% endif %}
+        </div>
+    </aside>
+
+    <header class="app-pc-topbar">
+        <a class="app-pc-brand" href="/video"><img src="/icons/ic_smedia.svg" alt=""><span>Smedia</span></a>
+        <div class="app-pc-context"><span id="app-pc-context">媒体中心</span></div>
+        <label class="app-pc-search" id="app-pc-global-search">
+            <img src="/icons/ic_search.svg" alt="">
+            <input type="text" id="app-pc-search-input" placeholder="搜索..." onkeydown="if(event.key==='Enter')navSearch()">
+        </label>
+        <div class="app-pc-actions">
+            <button class="app-pc-icon-btn" onclick="toggleTheme()" title="切换主题"><img src="/icons/ic_moon.svg" class="app-theme-moon" alt="切换主题"><img src="/icons/ic_sun.svg" class="app-theme-sun" alt="切换主题"></button>
+            <span class="app-pc-user" title="{{ session.get('username', '') }}">{{ session.get('username', '...') }}</span>
+            <button class="app-pc-icon-btn" onclick="logout()" title="退出登录"><img src="/icons/ic_logout.svg" alt="退出登录"></button>
+        </div>
+    </header>
+    <script>
+    (function () {
+        var path = location.pathname;
+        var navPath = path;
+        if (path.indexOf('/reader') === 0) navPath = '/books';
+        else if (path.indexOf('/comic-reader') === 0) navPath = '/comics';
+        var links = document.querySelectorAll('.app-pc-nav-link');
+        links.forEach(function (link) {
+            var target = link.getAttribute('data-path') || '';
+            if (target && (navPath === target || navPath.indexOf(target + '/') === 0)) {
+                link.classList.add('active');
+                link.setAttribute('aria-current', 'page');
+            }
+        });
+        var labels = [
+            ['/video', '影视库'], ['/player', '刷视频'], ['/series', '系列'],
+            ['/gallery', '图库'], ['/books', '书城'], ['/reader', '阅读器'],
+            ['/music', '音乐'], ['/file', '文件管理'], ['/comics', '漫画'],
+            ['/settings', '设置'], ['/admin', '管理']
+        ];
+        var context = document.getElementById('app-pc-context');
+        for (var i = 0; i < labels.length; i++) {
+            if (path === labels[i][0] || path.indexOf(labels[i][0] + '/') === 0) {
+                if (context) context.textContent = labels[i][1];
+                break;
+            }
+        }
+    })();
+    </script>
+
+    <div class="main-area"><div class="page-content">
+        {% block content %}{% endblock %}
+    </div></div>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <button class="lightbox-close" onclick="closeLightbox()"><img src="/icons/ic_close.svg" class="icon-md" alt="关闭"></button>
+        <button class="lightbox-nav prev" onclick="event.stopPropagation();lightboxNav(-1)">‹</button>
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+            <img id="lightbox-img" src="" alt="">
+        </div>
+        <button class="lightbox-nav next" onclick="event.stopPropagation();lightboxNav(1)">›</button>
+        <div class="lightbox-caption" id="lightbox-caption"></div>
+    </div>
+
+    <!-- 自定义弹窗 -->
+    <div class="custom-dialog-overlay" id="custom-dialog" onclick="closeDialog(null)">
+        <div class="custom-dialog-box" onclick="event.stopPropagation()">
+            <div class="custom-dialog-title" id="dialog-title"></div>
+            <div class="custom-dialog-body" id="dialog-body"></div>
+            <div class="custom-dialog-input-wrap" id="dialog-input-wrap" style="display:none;">
+                <input type="text" class="custom-dialog-input" id="dialog-input" onkeydown="if(event.key==='Enter')closeDialog('ok')">
+            </div>
+            <div class="custom-dialog-buttons" id="dialog-buttons"></div>
+        </div>
+    </div>
+
+    <!-- 全局 Loading -->
+    <div class="global-loading" id="global-loading"><div class="global-spinner"></div></div>
+
+    <!-- Aurora Tech 交互增强 -->
+    <script src="{{ asset('/js/aurora_interactive.js') }}" defer></script>
+
+    <!-- 悬浮窗播放器（移动端跨页面视频悬浮播放） -->
+    <link href="{{ asset('/css/floating_player.css') }}" rel="stylesheet">
+    <script src="{{ asset('/js/floating_player.js') }}" defer></script>
+
+    <script>
+    // ===== 主题切换（带平滑过渡） =====
+    function toggleTheme() {
+        var html = document.documentElement;
+        var isDark = html.classList.contains('theme-dark');
+        // 添加过渡类，切换完成后移除
+        html.style.transition = 'background-color 0.5s var(--ease), color 0.5s var(--ease)';
+        html.classList.toggle('theme-dark', !isDark);
+        html.classList.toggle('theme-light', isDark);
+        var next = isDark ? 'light' : 'dark';
+        localStorage.setItem('theme', next);
+        localStorage.setItem('pcloud:theme', next);
+        // 必须同时写 cookie：theme/theme-toggle.js 的 readPref() 优先读 pcloud_theme，
+        // 只写 localStorage 会让刷新后被旧 cookie 覆盖回去（切了亮色不解生效的元凶）
+        document.cookie = 'pcloud_theme=' + next + '; max-age=31536000; path=/; SameSite=Lax';
+        if (window.__pcloudThemeColor) window.__pcloudThemeColor(isDark ? 'light' : 'dark');
+        var btn = document.getElementById('theme-toggle');
+        var ico = document.getElementById('theme-toggle-icon');
+        if (ico) {
+            ico.src = isDark ? '/icons/ic_sun.svg' : '/icons/ic_moon.svg';
+            ico.alt = isDark ? '切换到日间模式' : '切换到深色模式';
+        }
+        if (btn) {
+            // 触发主题切换的呼吸光效
+            btn.style.boxShadow = '0 0 0 12px rgba(var(--accent-rgb),0.15)';
+            setTimeout(function() { btn.style.boxShadow = ''; }, 600);
+        }
+        // 触发全局通知
+        if (window.auroraToast) {
+            auroraToast(isDark ? '已切换到日间模式' : '已切换到深色模式', 'info', 1500);
+        }
+        setTimeout(function() { html.style.transition = ''; }, 600);
+    }
+    (function() {
+        // 与 theme-toggle.js 同一优先级：cookie > 新 storage > 旧 storage
+        var m = document.cookie.match(/(?:^|; )pcloud_theme=([^;]+)/);
+        var saved = m ? decodeURIComponent(m[1])
+                      : (localStorage.getItem('pcloud:theme') || localStorage.getItem('theme') || 'dark');
+        if (saved === 'system') {
+            saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark' : 'light';
+        }
+        if (saved === 'light') {
+            document.documentElement.classList.replace('theme-dark', 'theme-light');
+            var ico = document.getElementById('theme-toggle-icon');
+            if (ico) {
+                ico.src = '/icons/ic_sun.svg';
+                ico.alt = '切换到日间模式';
+            }
+        }
+    })();
+
+    // ===== 导航高亮 =====
+    (function() {
+        var path = window.location.pathname;
+        document.querySelectorAll('.nav-link').forEach(function(el) {
+            el.classList.toggle('active', el.dataset.path === path);
+        });
+    })();
+
+    // ===== 用户信息 =====
+    (function() {
+        fetch('/api/auth/current_user')
+            .then(function(r) {
+                if (!r.ok) {
+                    throw new Error('未登录');
+                }
+                return r.json();
+            })
+            .then(function(u) {
+                if (u && u.username) {
+                    document.getElementById('nav-user').textContent = u.username;
+                }
+                if (u && (u.role === 'admin' || u.is_admin === true || u.admin === true)) {
+                    var quarantineLink = document.getElementById('nav-quarantine');
+                    if (quarantineLink) quarantineLink.style.display = '';
+                }
+            })
+            .catch(function() {
+                document.getElementById('nav-user').textContent = '未登录';
+            });
+    })();
+    function logout() {
+        fetch('/api/auth/logout', {method:'POST'}).then(function() {
+            location.href = '/login';
+        });
+    }
+
+    // ===== 自定义弹窗 =====
+    var dialogCallback = null;
+    function showDialog(config) {
+        document.getElementById('dialog-title').textContent = config.title || '提示';
+        document.getElementById('dialog-body').textContent = config.message || '';
+        var inputWrap = document.getElementById('dialog-input-wrap');
+        var input = document.getElementById('dialog-input');
+        if (config.defaultValue !== undefined) {
+            inputWrap.style.display = 'block';
+            input.value = config.defaultValue || '';
+            input.placeholder = config.placeholder || '';
+            setTimeout(function(){ input.focus(); }, 100);
+        } else {
+            inputWrap.style.display = 'none';
+            input.value = '';
+        }
+        var btns = document.getElementById('dialog-buttons');
+        btns.innerHTML = '';
+        (config.buttons || [{label:'确定',value:null,className:'dialog-btn-ok'}]).forEach(function(b) {
+            var btn = document.createElement('button');
+            btn.className = 'dialog-btn ' + (b.className || 'dialog-btn-ok');
+            btn.textContent = b.label;
+            btn.onclick = function() { closeDialog(b.value); };
+            btns.appendChild(btn);
+        });
+        dialogCallback = config.callback || null;
+        document.getElementById('custom-dialog').style.display = 'flex';
+    }
+    function closeDialog(value) {
+        document.getElementById('custom-dialog').style.display = 'none';
+        var cb = dialogCallback; dialogCallback = null;
+        if (value !== null && cb) {
+            var inputVal = document.getElementById('dialog-input').value;
+            cb(value === 'ok' ? inputVal : value);
+        }
+    }
+    function showAlert(msg, title) {
+        showDialog({title:title||'提示',message:msg,buttons:[{label:'确定',value:null,className:'dialog-btn-ok'}]});
+    }
+    function showConfirm(msg, callback, title) {
+        showDialog({title:title||'确认',message:msg,buttons:[{label:'取消',value:null,className:'dialog-btn-cancel'},{label:'确定',value:true,className:'dialog-btn-ok'}],callback:function(v){if(v&&callback)callback();}});
+    }
+    function showPrompt(msg, callback, defaultValue, placeholder, title) {
+        showDialog({title:title||'输入',message:msg,defaultValue:defaultValue||'',placeholder:placeholder||'',buttons:[{label:'取消',value:null,className:'dialog-btn-cancel'},{label:'确定',value:'ok',className:'dialog-btn-ok'}],callback:callback});
+    }
+
+    // ===== Lightbox 函数由 image_viewer.js 提供 =====
+
+    // ===== 全局 Loading =====
+    function showGlobalLoading() { document.getElementById('global-loading').classList.add('active'); }
+    function hideGlobalLoading() { document.getElementById('global-loading').classList.remove('active'); }
+    window.showLoading = showGlobalLoading;
+    window.hideLoading = hideGlobalLoading;
+
+    // ===== 移动端导航 =====
+    function toggleMobileNav() {
+        var links = document.getElementById('nav-links');
+        var open = links.classList.contains('mobile-open');
+        links.classList.toggle('mobile-open');
+        var btn = document.getElementById('nav-hamburger');
+        var ico = document.getElementById('nav-hamburger-icon');
+        if (ico) {
+            ico.src = open ? '/icons/ic_menu.svg' : '/icons/ic_close.svg';
+            ico.alt = open ? '菜单' : '关闭';
+        }
+    }
+    document.addEventListener('click', function(e) {
+        var links = document.getElementById('nav-links');
+        if (links && links.classList.contains('mobile-open') && !e.target.closest('.topnav')) {
+            links.classList.remove('mobile-open');
+            var btn = document.getElementById('nav-hamburger');
+            var ico = document.getElementById('nav-hamburger-icon');
+            if (ico) { ico.src = '/icons/ic_menu.svg'; ico.alt = '菜单'; }
+        }
+    });
+
+    function navSearch() {
+        var input = document.getElementById('app-pc-search-input') || document.getElementById('nav-search-input');
+        if (!input) return;
+        var keyword = input.value.trim();
+        if (keyword) {
+            window.location.href = '/search?q=' + encodeURIComponent(keyword);
+        }
+    }
+
+    function recordRecentVisit(type, path, title, thumbnail, position, duration) {
+        try {
+            fetch('/api/recent/record', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: type,
+                    path: path,
+                    title: title || '',
+                    thumbnail: thumbnail || '',
+                    position: position || 0,
+                    duration: duration || 0
+                })
+            }).catch(function() {});
+        } catch (e) {}
+    }
+
+    // ===== 通用快捷键 =====
+    (function() {
+        if (window.shortcutManager) {
+            shortcutManager.register('global', 'escape', function() {
+                closeLightbox();
+                closeDialog(null);
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(function() {});
+                }
+            }, '关闭弹窗/退出全屏');
+
+            shortcutManager.register('global', 'ctrl+k', function() {
+                var input = document.getElementById('nav-search-input');
+                if (input) {
+                    input.focus();
+                    input.select();
+                }
+            }, '打开搜索框');
+
+            shortcutManager.register('global', 'ctrl+f', function() {
+                if (window.find) {
+                    window.find();
+                } else if (document.execCommand) {
+                    document.execCommand('Find');
+                }
+            }, '页面内搜索');
+
+            shortcutManager.register('global', 'ctrl+s', function() {
+                if (document.querySelector('.reader-content')) {
+                    var saved = localStorage.getItem('reading_progress_' + bookPath);
+                    showAlert('阅读进度已保存', '提示');
+                }
+            }, '保存');
+
+            shortcutManager.register('global', 'ctrl+shift+s', function() {
+                showAlert('另存为功能暂未实现', '提示');
+            }, '另存为');
+        }
+    })();
+    </script>
+
+    <!-- 移动端底部导航 -->
+    {% include "_mobile_nav.html" %}
+<script src="{{ asset('/js/image_viewer.js') }}"></script>
+<script src="{{ asset('/js/layout_inline.js') }}"></script>
+</body>
+</html>

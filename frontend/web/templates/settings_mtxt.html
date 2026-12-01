@@ -1,0 +1,126 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 有声小说加工坊 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- 有声小说加工坊 -->
+        <div class="settings-tab" id="tab-mtxt">
+            <h1 class="page-title"><img src="/icons/ic_doc.svg" alt="" class="icon-lg"> 有声小说加工坊</h1>
+            <p class="page-desc">将音频文件通过语音识别转写为带时间戳的超文本小说（.mtxt），支持阅读、校对、笔记</p>
+
+            <div class="settings-section">
+                <h2 class="section-title">功能入口</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">打开加工坊</div>
+                        <div class="setting-desc">提交识别任务、查看任务进度、浏览有声书库</div>
+                    </div>
+                    <div class="setting-control">
+                        <a href="/mtxt/workshop" class="btn btn-primary"><img src="/icons/ic_doc.svg" alt="" class="icon-sm"> 进入加工坊</a>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">有声书库</div>
+                        <div class="setting-desc">直接浏览已生成的有声小说并开始阅读</div>
+                    </div>
+                    <div class="setting-control">
+                        <a href="/mtxt/reader" class="btn btn-secondary"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 打开阅读器</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">使用说明</h2>
+                <div style="padding:0 12px;color:var(--text2);font-size:13px;line-height:1.9">
+                    <p>1. 在「加工坊」页面点击 <strong>新建任务</strong>，选择本地音频文件（支持 mp3/m4a/wav/flac 等）。</p>
+                    <p>2. 选择识别引擎：自动模式优先使用本地 FunASR，回退到 Whisper，最后才走云 API。</p>
+                    <p>3. 选择存储模式：ZIP+SQLite（推荐，文件小）、纯 SQLite+BLOB（单文件便于分享）。</p>
+                    <p>4. 任务在后台串行执行：转码 → VAD 静音切分 → 逐段识别 → 打包 .mtxt。</p>
+                    <p>5. 完成后在「有声书库」中点击 <strong>阅读</strong> 进入阅读器，支持上下分栏、音频同步、笔记、校对。</p>
+                    <p>6. 阅读器中右键句子可添加书签 / 片段收藏 / 高亮划线 / 批注 / 重新识别。</p>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">模型与依赖</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">本地 FunASR 模型</div>
+                        <div class="setting-desc">放置于 mods/funasr_models/Fun-ASR-Nano 目录即可被识别为可用</div>
+                    </div>
+                    <div class="setting-control" id="funasr-status" style="font-size:12px;color:var(--text3)">检测中...</div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">本地 Whisper 模型</div>
+                        <div class="setting-desc">放置于 mods/whisper_models/faster-whisper-{tiny|small|medium} 目录</div>
+                    </div>
+                    <div class="setting-control" id="whisper-status" style="font-size:12px;color:var(--text3)">检测中...</div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">FFmpeg / FFprobe</div>
+                        <div class="setting-desc">用于音频转码与片段裁剪，位于 external/bin 目录</div>
+                    </div>
+                    <div class="setting-control" id="ffmpeg-status" style="font-size:12px;color:var(--text3)">检测中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 加工坊依赖检测
+(function() {
+    function check(name, url, okText, failText) {
+        fetch(url).then(function(r) { return r.json(); }).then(function(data) {
+            var el = document.getElementById(name + '-status');
+            if (!el) return;
+            var ok = data.success && (data.available || data.exists || (data.engines && data.engines.indexOf(name.replace('funasr','funasr').replace('whisper','whisper')) >= 0));
+            el.innerHTML = ok
+                ? '<span style="color:#22c55e"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> ' + okText + '</span>'
+                : '<span style="color:var(--text3)"><img src="/icons/ic_error.svg" alt="" class="icon-sm"> ' + failText + '</span>';
+        }).catch(function() {
+            var el = document.getElementById(name + '-status');
+            if (el) el.innerHTML = '<span style="color:var(--text3)">未检测</span>';
+        });
+    }
+    // 引擎列表检测 FunASR / Whisper
+    fetch('/api/mtxt/engines').then(function(r) { return r.json(); }).then(function(data) {
+        if (!data.success) return;
+        var engines = data.engines || [];
+        var funasrEl = document.getElementById('funasr-status');
+        var whisperEl = document.getElementById('whisper-status');
+        if (funasrEl) {
+            funasrEl.innerHTML = engines.indexOf('funasr') >= 0
+                ? '<span style="color:#22c55e"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 已就绪</span>'
+                : '<span style="color:var(--text3)"><img src="/icons/ic_error.svg" alt="" class="icon-sm"> 未安装</span>';
+        }
+        if (whisperEl) {
+            whisperEl.innerHTML = engines.indexOf('whisper') >= 0
+                ? '<span style="color:#22c55e"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 已就绪</span>'
+                : '<span style="color:var(--text3)"><img src="/icons/ic_error.svg" alt="" class="icon-sm"> 未安装</span>';
+        }
+    }).catch(function() {});
+    // FFmpeg 检测通过 mtxt engines 接口回退：若返回 success 至少说明后端 OK
+    var ffEl = document.getElementById('ffmpeg-status');
+    if (ffEl) {
+        fetch('/api/mtxt/engines').then(function(r) { return r.json(); }).then(function(data) {
+            ffEl.innerHTML = data.success
+                ? '<span style="color:#22c55e"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 后端就绪</span>'
+                : '<span style="color:#ef4444"><img src="/icons/ic_error.svg" alt="" class="icon-sm"> 后端异常</span>';
+        }).catch(function() {
+            ffEl.innerHTML = '<span style="color:#ef4444">后端未响应</span>';
+        });
+    }
+})();
+</script>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+{% endblock %}

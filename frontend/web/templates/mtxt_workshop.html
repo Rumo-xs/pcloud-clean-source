@@ -1,0 +1,436 @@
+{% extends "layout.html" %}
+{% block title %}有声小说加工坊 - Smedia{% endblock %}
+{% block head_extra %}
+<script src="{{ asset('/js/file_selector.js') }}"></script>
+{% endblock %}
+{% block content %}
+<style>
+.mtxt-page{padding:20px;max-width:1280px;margin:0 auto}
+.mtxt-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.mtxt-header h1{display:flex;align-items:center;gap:10px;font-size:22px;color:var(--text);margin:0}
+.mtxt-header h1 .icon-lg{width:28px;height:28px}
+.mtxt-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap}
+.mtxt-tab{padding:10px 18px;cursor:pointer;color:var(--text3);font-size:14px;border-bottom:2px solid transparent;transition:all .2s;display:flex;align-items:center;gap:6px;background:none;border-left:none;border-right:none;border-top:none;font-family:inherit}
+.mtxt-tab:hover{color:var(--text)}
+.mtxt-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.mtxt-tab img{width:16px;height:16px}
+.mtxt-tab-panel{display:none}
+.mtxt-tab-panel.active{display:block}
+
+/* 表单卡片 */
+.mtxt-card{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.mtxt-card-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.mtxt-card-title img{width:18px;height:18px}
+.mtxt-form-row{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.mtxt-form-row label{font-size:13px;color:var(--text2);font-weight:500}
+.mtxt-form-row input,.mtxt-form-row select{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:13px;font-family:inherit}
+.mtxt-form-row input:focus,.mtxt-form-row select:focus{outline:none;border-color:var(--accent)}
+.mtxt-file-picker{display:flex;gap:8px;align-items:center}
+.mtxt-file-picker input{flex:1}
+.mtxt-btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mtxt-btn{padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);color:var(--text);font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .2s;font-family:inherit}
+.mtxt-btn:hover{background:var(--bg3);border-color:var(--accent)}
+.mtxt-btn img{width:14px;height:14px}
+.mtxt-btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mtxt-btn-primary:hover{background:var(--accent2);border-color:var(--accent2)}
+.mtxt-btn-danger{color:#ef4444;border-color:#ef4444}
+.mtxt-btn-danger:hover{background:rgba(239,68,68,.1)}
+.mtxt-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* 任务列表 */
+.mtxt-task-list{display:flex;flex-direction:column;gap:10px}
+.mtxt-task-item{background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.mtxt-task-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mtxt-task-title{font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.mtxt-task-title .title-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtxt-task-status{font-size:12px;padding:3px 10px;border-radius:10px;font-weight:500;white-space:nowrap}
+.mtxt-status-pending{background:rgba(156,163,175,.15);color:#9ca3af}
+.mtxt-status-running{background:rgba(91,156,245,.15);color:var(--accent)}
+.mtxt-status-done{background:rgba(34,197,94,.15);color:#22c55e}
+.mtxt-status-error{background:rgba(239,68,68,.15);color:#ef4444}
+.mtxt-status-canceled{background:rgba(156,163,175,.15);color:#6b7280}
+.mtxt-task-progress{display:flex;align-items:center;gap:10px}
+.mtxt-progress-bar{flex:1;height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.mtxt-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s;border-radius:3px}
+.mtxt-progress-text{font-size:12px;color:var(--text3);min-width:60px;text-align:right}
+.mtxt-task-meta{font-size:12px;color:var(--text3);display:flex;gap:14px;flex-wrap:wrap}
+.mtxt-task-meta span{display:inline-flex;align-items:center;gap:4px}
+.mtxt-task-actions{display:flex;gap:6px;flex-wrap:wrap}
+.mtxt-task-actions .mtxt-btn{padding:5px 10px;font-size:12px}
+
+/* 书库列表 */
+.mtxt-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.mtxt-lib-card{background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;transition:all .2s}
+.mtxt-lib-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.mtxt-lib-title{font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtxt-lib-meta{font-size:12px;color:var(--text3);display:flex;flex-direction:column;gap:3px}
+.mtxt-lib-meta span{display:inline-flex;gap:4px}
+.mtxt-lib-actions{display:flex;gap:6px;margin-top:4px}
+
+/* 文件选择弹窗 */
+.mtxt-file-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:none;align-items:center;justify-content:center}
+.mtxt-file-modal.show{display:flex}
+.mtxt-file-modal-box{background:rgba(44,44,46,0.88);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--border);border-radius:14px;width:80%;max-width:720px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,0.45)}
+html.theme-light .mtxt-file-modal-box{background:rgba(255,255,255,0.82)}
+.mtxt-file-modal-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--glass)}
+.mtxt-file-modal-head h3{font-size:15px;color:var(--text);margin:0;display:flex;align-items:center;gap:8px}
+.mtxt-file-modal-head h3 img{width:18px;height:18px}
+.mtxt-file-modal-body{flex:1;overflow-y:auto;padding:12px}
+.mtxt-file-search{width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:13px;margin-bottom:10px}
+.mtxt-file-list{display:flex;flex-direction:column;gap:4px}
+.mtxt-file-item{padding:10px 12px;border:1px solid transparent;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);transition:all .15s}
+.mtxt-file-item:hover{background:var(--bg2);border-color:var(--border)}
+.mtxt-file-item.selected{background:rgba(91,156,245,.1);border-color:var(--accent)}
+.mtxt-file-item img{width:16px;height:16px;flex-shrink:0}
+.mtxt-file-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtxt-file-item .size{color:var(--text3);font-size:11px;white-space:nowrap}
+.mtxt-file-modal-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+
+/* Toast */
+.mtxt-toast{position:fixed;top:20px;right:20px;padding:10px 16px;border-radius:8px;background:rgba(44,44,46,0.88);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid var(--border);color:var(--text);font-size:13px;z-index:3000;opacity:0;transform:translateX(20px);transition:all .3s;pointer-events:none}
+html.theme-light .mtxt-toast{background:rgba(255,255,255,0.82)}
+.mtxt-toast.show{opacity:1;transform:translateX(0)}
+.mtxt-toast-success{border-color:#22c55e;color:#22c55e}
+.mtxt-toast-error{border-color:#ef4444;color:#ef4444}
+
+.empty-tip{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px}
+.empty-tip img{width:48px;height:48px;opacity:.3;margin-bottom:10px}
+
+@media(max-width:768px){
+    .mtxt-page{padding:12px}
+    .mtxt-library-grid{grid-template-columns:1fr}
+    .mtxt-file-modal-box{width:92%}
+}
+</style>
+
+<div class="mtxt-page">
+    <div class="mtxt-header">
+        <h1><img src="/icons/ic_doc.svg" alt="" class="icon-lg"> 有声小说加工坊</h1>
+        <div class="mtxt-btn-row">
+            <button class="mtxt-btn" onclick="location.href='/settings'"><img src="/icons/ic_chevron_left.svg" alt=""> 返回设置</button>
+            <button class="mtxt-btn mtxt-btn-primary" onclick="switchMtxtTab('new')"><img src="/icons/ic_plus.svg" alt=""> 新建任务</button>
+        </div>
+    </div>
+
+    <div class="mtxt-tabs" id="mtxt-tabs">
+        <button v-for="t in tabs" :key="t.key" class="mtxt-tab" :class="{ active: activeTab === t.key }" :data-tab="t.key" v-on:click="switchTab(t.key)">
+            <img :src="'/icons/' + t.icon" alt="" class="icon-sm"> ${t.label}
+        </button>
+    </div>
+
+    <!-- 新建任务 -->
+    <div class="mtxt-tab-panel active" id="panel-new">
+        <div class="mtxt-card">
+            <div class="mtxt-card-title"><img src="/icons/ic_file.svg" alt=""> 选择音频文件</div>
+            <div class="mtxt-form-row">
+                <label>音频文件路径 *</label>
+                <div class="mtxt-file-picker">
+                    <input type="text" id="audio-path-input" placeholder="点击右侧按钮选择音频文件（mp3/m4a/wav/flac/aac 等）" readonly>
+                    <button class="mtxt-btn" onclick="openFilePicker()"><img src="/icons/ic_folder.svg" alt=""> 浏览</button>
+                </div>
+            </div>
+            <div class="mtxt-form-row">
+                <label>书名（可选，默认取文件名）</label>
+                <input type="text" id="book-title-input" placeholder="如：三体·黑暗森林">
+            </div>
+            <div class="mtxt-form-row">
+                <label>输出文件名（可选，不含扩展名）</label>
+                <input type="text" id="output-name-input" placeholder="如：三体·黑暗森林（默认与书名相同）">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                <div class="mtxt-form-row">
+                    <label>识别引擎</label>
+                    <select id="engine-select" onchange="onEngineChange()">
+                        <option value="auto" selected>自动（本地优先 → 云端兜底）</option>
+                        <!-- 完整引擎选项由后端统一引擎视图(/api/mtxt/engines)重建：
+                             本地funasr/whisper、云端ASR(共享,需配置才出现)、vivo插件(检测到才出现) -->
+                    </select>
+                </div>
+                <div class="mtxt-form-row">
+                    <label>识别语言</label>
+                    <select id="language-select">
+                        <option value="auto" selected>自动检测（由引擎自动识别源语种）</option>
+                        <option value="zh">中文</option>
+                        <option value="ja">日语</option>
+                        <option value="en">英语</option>
+                        <option value="ko">韩语</option>
+                        <option value="fr">法语</option>
+                        <option value="de">德语</option>
+                        <option value="ru">俄语</option>
+                        <option value="es">西班牙语</option>
+                        <option value="it">意大利语</option>
+                        <option value="pt">葡萄牙语</option>
+                        <option value="th">泰语</option>
+                        <option value="vi">越南语</option>
+                        <option value="ar">阿拉伯语</option>
+                        <option value="yue">粤语（Whisper）</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                <div class="mtxt-form-row">
+                    <label>存储模式</label>
+                    <select id="mode-select">
+                        <option value="1" selected>ZIP + SQLite（推荐，音频外引，文件小）</option>
+                        <option value="2">纯 SQLite + BLOB（单文件，便于分享）</option>
+                    </select>
+                </div>
+                <div class="mtxt-form-row">
+                    <label>输出目录（可选，默认用户 mtxt 目录）</label>
+                    <div class="mtxt-file-picker">
+                        <input type="text" id="output-dir-input" placeholder="留空使用默认目录" readonly>
+                        <button class="mtxt-btn" onclick="openOutputDirPicker()"><img src="/icons/ic_folder.svg" alt=""> 浏览</button>
+                        <button class="mtxt-btn" onclick="clearOutputDir()" title="清空"><img src="/icons/ic_close.svg" alt=""></button>
+                    </div>
+                </div>
+            </div>
+            <!-- 高级设置：段落划分 -->
+            <div class="mtxt-card" style="background:var(--bg2);padding:14px;margin-top:6px">
+                <div class="mtxt-card-title" style="font-size:13px;margin-bottom:10px;cursor:pointer;user-select:none" onclick="toggleAdvancedSettings()">
+                    <img src="/icons/ic_cog.svg" alt="" id="adv-icon" style="transition:transform .2s">
+                    高级设置
+                    <span style="margin-left:auto;font-size:11px;color:var(--text3);font-weight:400">点击展开/收起</span>
+                </div>
+                <div id="advanced-settings" style="display:none">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                        <div class="mtxt-form-row" style="margin-bottom:0">
+                            <label>段落静音阈值（毫秒，200-10000）</label>
+                            <input type="number" id="silence-threshold-input" min="200" max="10000" step="100" value="1500">
+                        </div>
+                        <div class="mtxt-form-row" style="margin-bottom:0">
+                            <label>段落最大句数（1-50）</label>
+                            <input type="number" id="max-sentences-input" min="1" max="50" step="1" value="5">
+                        </div>
+                    </div>
+                    <div style="font-size:11px;color:var(--text3);margin-top:6px;line-height:1.6">
+                        提示：相邻句子间静音 ≥ 阈值、或前句以句末标点结尾且静音 ≥ 500ms、或当前段句子数达上限时断段。
+                    </div>
+                    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+                            <input type="checkbox" id="auto-t2s-input" style="width:16px;height:16px;cursor:pointer">
+                            <span>识别后自动繁转简（需 OpenCC，适用于台版/港澳素材）</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="mtxt-btn-row">
+                <button class="mtxt-btn mtxt-btn-primary" id="submit-btn" onclick="submitTask()"><img src="/icons/ic_check2.svg" alt=""> 提交识别任务</button>
+                <button class="mtxt-btn" onclick="previewRecognize()"><img src="/icons/ic_play.svg" alt=""> 预览识别（前60秒）</button>
+            </div>
+        </div>
+
+        <!-- 预览结果 -->
+        <div class="mtxt-card" id="preview-card" style="display:none">
+            <div class="mtxt-card-title"><img src="/icons/ic_eye.svg" alt=""> 预览结果（前 60 秒）</div>
+            <div id="preview-content" style="font-size:13px;color:var(--text2);line-height:1.8;max-height:300px;overflow-y:auto"></div>
+        </div>
+    </div>
+
+    <!-- 整书转写 -->
+    <div class="mtxt-tab-panel" id="panel-books">
+        <div class="mtxt-card">
+            <div class="mtxt-card-title"><img src="/icons/ic_book.svg" alt=""> 有声书集 · 整书转写</div>
+            <div class="mtxt-form-row">
+                <label>顶层目录</label>
+                <div class="mtxt-file-picker">
+                    <input type="text" id="arsm-dir-input" placeholder="选择或粘贴有声书目录路径">
+                    <button class="mtxt-btn" onclick="openArsmDirPicker()"><img src="/icons/ic_folder.svg" alt=""> 浏览</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 120px;gap:14px">
+                <div class="mtxt-form-row">
+                    <label>识别引擎</label>
+                    <select id="arsm-engine-select"></select>
+                </div>
+                <div class="mtxt-form-row">
+                    <label>识别语言</label>
+                    <select id="arsm-language-select"></select>
+                </div>
+                <div class="mtxt-form-row">
+                    <label>集数</label>
+                    <input type="number" id="arsm-limit-input" value="0" min="0" max="9999" title="0 为全部">
+                </div>
+            </div>
+            <div class="mtxt-btn-row">
+                <button class="mtxt-btn" onclick="arsmScan()"><img src="/icons/ic_eye.svg" alt=""> 扫描</button>
+                <button class="mtxt-btn mtxt-btn-primary" id="arsm-create-btn" disabled onclick="arsmCreate()"><img src="/icons/ic_zap.svg" alt=""> 创建整书任务</button>
+            </div>
+            <div id="arsm-scan-result" style="display:none;margin-top:12px;padding:12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--text2);line-height:1.9"></div>
+        </div>
+
+        <div class="mtxt-card">
+            <div class="mtxt-card-title"><img src="/icons/ic_clipboard.svg" alt=""> 整书任务</div>
+            <div id="arsm-books-list"><div class="empty-tip"><img src="/icons/ic_book.svg" alt=""><div>暂无任务</div></div></div>
+        </div>
+    </div>
+
+    <!-- 任务列表 -->
+    <div class="mtxt-tab-panel" id="panel-tasks">
+        <!-- 任务队列并发配置 -->
+        <div class="mtxt-card" style="padding:14px 18px">
+            <div class="mtxt-card-title" style="margin-bottom:10px">
+                <img src="/icons/ic_cog.svg" alt=""> 任务队列并发设置
+                <span id="queue-stats-text" style="margin-left:auto;font-size:12px;color:var(--text3);font-weight:400"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <label style="font-size:13px;color:var(--text2)">并发数量</label>
+                <input type="number" id="concurrency-input" min="1" max="8" step="1" value="1" style="width:70px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;font-family:inherit">
+                <button class="mtxt-btn mtxt-btn-primary" style="padding:6px 14px;font-size:12px" onclick="saveConcurrency()"><img src="/icons/ic_check2.svg" alt=""> 应用</button>
+                <button class="mtxt-btn" id="queue-pause-btn" style="padding:6px 14px;font-size:12px;display:none" onclick="toggleQueuePause()"></button>
+                <span style="font-size:11px;color:var(--text3);line-height:1.5;flex:1;min-width:200px">
+                    同时执行多个识别任务。默认 1（串行）。增大可批量处理，但会占用更多 CPU/显存，请根据硬件酌情调整（1-8）。
+                </span>
+            </div>
+        </div>
+        <div class="mtxt-card">
+            <div class="mtxt-card-title">
+                <img src="/icons/ic_clipboard.svg" alt=""> 识别任务
+                <span style="margin-left:auto;display:flex;gap:8px">
+                    <button class="mtxt-btn" id="retry-all-failed-btn" style="display:none;padding:5px 10px;font-size:12px;color:#ef4444;border-color:#ef4444" onclick="retryAllFailed()"></button>
+                    <button class="mtxt-btn" style="padding:5px 10px;font-size:12px" onclick="loadTaskList()"><img src="/icons/ic_refresh.svg" alt=""> 刷新</button>
+                </span>
+            </div>
+            <div id="task-list" class="mtxt-task-list" style="max-height:62vh;overflow-y:auto;overscroll-behavior:contain"></div>
+        </div>
+    </div>
+
+    <!-- 有声书库 -->
+    <div class="mtxt-tab-panel" id="panel-library">
+        <div class="mtxt-card">
+            <div class="mtxt-card-title">
+                <img src="/icons/ic_book.svg" alt=""> 已生成的有声小说
+                <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+                    <button class="mtxt-btn" style="padding:5px 10px;font-size:12px" onclick="selectAllLibrary(!_libSelectAll)"><img src="/icons/ic_check2.svg" alt=""> <span id="lib-select-all-text">全选</span></button>
+                    <button class="mtxt-btn" style="padding:5px 10px;font-size:12px" onclick="loadLibrary()"><img src="/icons/ic_refresh.svg" alt=""> 刷新</button>
+                    <button class="mtxt-btn mtxt-btn-primary" style="padding:5px 10px;font-size:12px" onclick="batchAiProofread()"><img src="/icons/ic_cog.svg" alt=""> 批量AI校对</button>
+                </div>
+            </div>
+            <div id="batch-progress" style="display:none;margin-bottom:12px;padding:10px;background:var(--bg2);border-radius:8px;border:1px solid var(--border)">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <span id="batch-progress-text" style="font-size:13px;color:var(--text2)">准备中...</span>
+                    <span id="batch-progress-count" style="font-size:12px;color:var(--text3)">0/0</span>
+                </div>
+                <div class="mtxt-progress-bar"><div id="batch-progress-fill" class="mtxt-progress-fill" style="width:0%"></div></div>
+                <div id="batch-progress-log" style="margin-top:8px;font-size:12px;color:var(--text3);max-height:120px;overflow-y:auto;line-height:1.6"></div>
+            </div>
+            <div id="library-grid" class="mtxt-library-grid">
+                <div class="empty-tip"><img src="/icons/ic_book.svg" alt=""><div>书库空空如也，去新建一个任务吧</div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 热词管理 -->
+    <div class="mtxt-tab-panel" id="panel-hotword">
+        <div class="mtxt-card">
+            <div class="mtxt-card-title">
+                <img src="/icons/ic_tag.svg" alt=""> 热词管理
+                <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+                    <input type="text" id="hotword-search" placeholder="搜索热词..." style="padding:5px 10px;width:160px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text)" oninput="loadHotwords()">
+                    <select id="hotword-filter-cat" style="padding:5px 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text)" onchange="loadHotwords()">
+                        <option value="">全部分类</option>
+                        <option value="person">人名</option>
+                        <option value="place">地名</option>
+                        <option value="term">专业术语</option>
+                        <option value="particle">语气词</option>
+                        <option value="other">其他</option>
+                    </select>
+                    <button class="mtxt-btn" style="padding:5px 10px;font-size:12px" onclick="loadHotwords()"><img src="/icons/ic_refresh.svg" alt=""> 刷新</button>
+                    <button class="mtxt-btn mtxt-btn-primary" style="padding:5px 10px;font-size:12px" onclick="showHotwordEditor()"><img src="/icons/ic_plus.svg" alt=""> 添加热词</button>
+                </div>
+            </div>
+            <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;font-size:13px;color:var(--text3)" id="hotword-stats"></div>
+            <div id="hotword-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px"></div>
+        </div>
+    </div>
+
+    <!-- 知识库 -->
+    <div class="mtxt-tab-panel" id="panel-knowledge">
+        <div class="mtxt-card">
+            <div class="mtxt-card-title">
+                <img src="/icons/ic_database.svg" alt=""> 知识库（校对历史替换对）
+                <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+                    <input type="text" id="knowledge-search" placeholder="搜索替换对..." style="padding:5px 10px;width:160px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text)" oninput="loadKnowledge()">
+                    <button class="mtxt-btn" style="padding:5px 10px;font-size:12px" onclick="loadKnowledge()"><img src="/icons/ic_refresh.svg" alt=""> 刷新</button>
+                </div>
+            </div>
+            <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;font-size:13px;color:var(--text3)" id="knowledge-stats"></div>
+            <div style="margin-bottom:10px;padding:10px;background:var(--bg);border-radius:8px;font-size:12px;color:var(--text3);line-height:1.6">
+                <b>说明：</b>知识库自动记录校对时的「原词→新词」替换对。<b>低频替换对</b>（出现≤2次）作为识别后处理规则自动修正文本；<b>高频替换对</b>可点击「转热词」按钮加入热词库，在下次识别时提升该词权重。
+            </div>
+            <div id="knowledge-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 文件选择弹窗 -->
+<div class="mtxt-file-modal" id="file-modal" onclick="closeFilePicker(event)">
+    <div class="mtxt-file-modal-box" onclick="event.stopPropagation()">
+        <div class="mtxt-file-modal-head">
+            <h3><img src="/icons/ic_folder.svg" alt=""> 选择音频文件</h3>
+            <button class="mtxt-btn" onclick="closeFilePicker()"><img src="/icons/ic_close.svg" alt=""></button>
+        </div>
+        <div class="mtxt-file-modal-body">
+            <input type="text" class="mtxt-file-search" id="file-search" placeholder="搜索音频文件..." oninput="filterFileList()">
+            <div id="file-list" class="mtxt-file-list"></div>
+        </div>
+        <div class="mtxt-file-modal-foot">
+            <button class="mtxt-btn" onclick="closeFilePicker()">取消</button>
+            <button class="mtxt-btn mtxt-btn-primary" onclick="confirmFilePicker()"><img src="/icons/ic_check2.svg" alt=""> 确定</button>
+        </div>
+    </div>
+</div>
+
+<div class="mtxt-toast" id="mtxt-toast"></div>
+
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script src="{{ asset('/js/vivo_caps.js') }}"></script>
+<script src="{{ asset('/js/mtxt_workshop.js') }}"></script>
+<script src="{{ asset('/js/hotword_manage.js') }}"></script>
+<script src="{{ asset('/js/knowledge_base.js') }}"></script>
+<script>
+/* mtxt_workshop 页 Vue 挂载（置于业务 JS 之后，确保 switchMtxtTab 已定义再包装）。
+ * tabs 渲染与激活态交给 Vue（delimiters 用 ${ } 避开 Jinja 花括号），
+ * 内容区显隐/懒加载仍由 mtxt_workshop.js 的 switchMtxtTab 负责；
+ * mounted 时包装 window.switchMtxtTab，使外部 onclick（头部"新建任务"按钮）
+ * 触发后 Vue 高亮同步。仅接管侧边 tab 栏，路由/表单/弹窗保持原生。
+ */
+(function () {
+    var app = Vue.createApp({
+        delimiters: ['${', '}'],
+        data: function () {
+            return {
+                activeTab: 'new',
+                tabs: [
+                    { key: 'new', label: '新建任务', icon: 'ic_plus.svg' },
+                    { key: 'books', label: '整书转写', icon: 'ic_book.svg' },
+                    { key: 'tasks', label: '任务列表', icon: 'ic_clipboard.svg' },
+                    { key: 'library', label: '有声书库', icon: 'ic_book.svg' },
+                    { key: 'hotword', label: '热词管理', icon: 'ic_tag.svg' },
+                    { key: 'knowledge', label: '知识库', icon: 'ic_database.svg' }
+                ]
+            };
+        },
+        methods: {
+            switchTab: function (key) {
+                this.activeTab = key;
+                if (typeof window.switchMtxtTab === 'function') {
+                    window.switchMtxtTab(key);
+                }
+            }
+        },
+        mounted: function () {
+            var self = this;
+            if (typeof window.switchMtxtTab === 'function') {
+                var orig = window.switchMtxtTab;
+                window.switchMtxtTab = function (key) {
+                    self.activeTab = key;
+                    return orig(key);
+                };
+                window.switchMtxtTab(this.activeTab);
+            }
+        }
+    });
+    app.mount('#mtxt-tabs');
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0e14">
+    <title>播放 - Smedia</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☁️</text></svg>">
+    <!-- xgplayer 核心库 -->
+    <link href="{{ asset('/lib/xgplayer.min.css') }}" rel="stylesheet">
+    <script src="{{ asset('/lib/xgplayer.min.js') }}"></script>
+    <!-- HLS 已停用：xgplayer-hls / mpegts.js / hls.js 不再加载
+    <script src="{{ asset('/lib/xgplayer-hls.min.js') }}"></script>
+    <script src="{{ asset('/lib/mpegts.min.js') }}"></script>
+    <script src="{{ asset('/lib/hls.min.js') }}"></script>
+    -->
+    <!-- 项目通用样式与交互层 -->
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/aurora_interactive.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <script>
+    // 提前应用主题，避免闪烁
+    (function() {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'light') {
+            document.documentElement.classList.replace('theme-dark', 'theme-light');
+        }
+    })();
+    </script>
+    <style>
+        /* ===== Aurora Tech 设计令牌（深色主题） ===== */
+        html.theme-dark {
+            --bg: #0a0e14;
+            --bg2: #0f141d;
+            --card: #12161f;
+            --border: rgba(255,255,255,0.07);
+            --text: #eef2f8;
+            --text2: #8b93a7;
+            --accent: #22d3ee;
+            --accent-soft: rgba(34,211,238,0.12);
+            --danger: #f85149;
+            --success: #3ec77b;
+            --glass-bg: rgba(255,255,255,0.04);
+            --glass-bg-hover: rgba(255,255,255,0.08);
+            --desc-bg: rgba(255,255,255,0.03);
+            --spinner-track: rgba(255,255,255,0.06);
+
+        }
+
+        /* 浅色对应色板 —— 由 docs/theme_fix/fix_player_theme.py 生成，保持与深色同样的变量集 */
+        html.theme-light {
+    --bg: #F5F7FA;
+    --bg2: #FFFFFF;
+    --card: #FFFFFF;
+    --border: #E1E6EE;
+    --text: #0A0E27;
+    --text2: #5A6072;
+    --accent: #0891B2;
+    --accent-soft: rgba(34,211,238,0.12);
+    --danger: #D1242F;
+    --success: #2E9E5B;
+    --glass-bg: rgba(10,14,39,0.04);
+    --glass-bg-hover: rgba(10,14,39,0.08);
+    --desc-bg: rgba(10,14,39,0.03);
+    --spinner-track: rgba(10,14,39,0.06);
+        }
+        html.theme-light {
+            --bg: #f6f9fd;
+            --bg2: #ffffff;
+            --card: #ffffff;
+            --border: rgba(30,64,124,0.10);
+            --text: #16263f;
+            --text2: #4a5d7a;
+            --accent: #2f9be6;
+            --accent-soft: rgba(47,155,230,0.12);
+            --danger: #e5484d;
+            --success: #2bb86c;
+            --glass-bg: rgba(30,64,124,0.04);
+            --glass-bg-hover: rgba(30,64,124,0.08);
+            --desc-bg: rgba(30,64,124,0.03);
+            --spinner-track: rgba(30,64,124,0.1);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        html, body {
+            width:100%; overflow-x:hidden;
+            background:var(--bg); color:var(--text);
+            font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+        }
+        /* overflow-x:hidden 会把 body 变成滚动容器，导致 .mp-player 的 sticky 失效。
+           clip 不创建滚动容器（同样裁掉横向溢出），但只能用在 body 上：
+           html 的 overflow:clip 会直接禁止视口滚动 —— 页面就彻底滚不动了。 */
+        @supports (overflow-x: clip) {
+            body { overflow-x: clip; }
+        }
+        button { font-family:inherit; }
+        input { font-size:16px !important; }
+        /* 防止 iOS 长按选中 */
+        .mp-player, .mp-player * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
+        /* ===== 顶部播放器区域 =====
+           sticky 而非 fixed：播放器留在文档流里，滚动到顶部后自动吸附。
+           这样内容区不需要 JS 同步 margin-top，收缩时排版也不会跳。 */
+        .mp-player {
+            position: sticky; top: 0; z-index: 100;
+            background: #000;
+            width: 100%;
+            transition: background-color 0.26s ease;
+        }
+        /* 收起态：背景透明，让页面肤色透出来，只留一个圆角小窗 */
+        .mp-player.is-mini {
+            background: transparent;
+            /* 小窗两侧是透明区，若不放开命中测试，会把下面卡片的点击全吃掉
+               （看得见、点不动）。只让顶栏 / 视频 / 展开按钮可点。 */
+            pointer-events: none;
+            padding-bottom: 6px;
+        }
+        .mp-player.is-mini .mp-top-bar,
+        .mp-player.is-mini .mp-video-wrap,
+        .mp-player.is-mini .mp-mini-expand { pointer-events: auto; }
+        .mp-top-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 4px 12px;
+            padding-top: calc(4px + env(safe-area-inset-top, 0px));
+            background: rgba(15,20,29,0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #fff;
+            gap: 6px;
+            border-bottom: 1px solid var(--border);
+            transition: padding 0.26s ease;
+        }
+        .mp-back-btn {
+            width: 32px; height: 32px; min-width:40px; min-height:40px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--border);
+            color: #fff; font-size: 16px;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; padding: 0;
+            transition: all 0.2s;
+        }
+        .mp-back-btn:active { background: rgba(255,255,255,0.18); transform: scale(0.95); }
+        .mp-top-title {
+            flex: 1; margin: 0 6px; font-size: 13px; font-weight: 600;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .mp-top-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .mp-top-action-btn {
+            min-height: 40px; padding: 6px 10px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--border);
+            color: #fff; font-size: 11px; border-radius: 10px;
+            cursor: pointer; white-space: nowrap;
+            transition: all 0.2s;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .mp-top-action-btn:active { background: rgba(255,255,255,0.18); transform: scale(0.95); }
+        .mp-top-action-btn.active {
+            background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+        }
+
+        /* ===== 播放器容器 ===== */
+        .mp-video-wrap {
+            --video-ar: 1.7778;   /* 由 JS 按真实 videoWidth/videoHeight 覆写 */
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            overflow: hidden;
+            /* 视频区域内禁用浏览器手势：否则双击缩放、拖动时页面滚动会与
+               "拖动调进度/双击快进"打架（移动端播放器标准做法） */
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            transition: height 0.26s cubic-bezier(.4,0,.2,1),
+                        width 0.26s cubic-bezier(.4,0,.2,1),
+                        border-radius 0.26s ease;
+        }
+        .mp-video-wrap.vertical-video {
+            aspect-ratio: auto;
+            /* 竖版不再一口气吃掉 3/4 屏（原 75vh）：给下方内容留出可视面积 */
+            height: 56vh;      /* 不支持 dvh 的浏览器回退 */
+            height: 56dvh;     /* dvh：iOS 地址栏展开/收起时 vh 不变会导致底部被裁 */
+        }
+        /* ===== 收起态小窗（向下滚动后，参考 bilibili） ===== */
+        .mp-player.is-mini .mp-video-wrap {
+            /* 高度优先，宽度按真实宽高比换算；横屏再受 62vw 约束，
+               否则 16:9 视频缩完还有 92vw 宽，等于没缩。 */
+            --mini-h: min(32vh, calc(62vw / var(--video-ar)));
+            --mini-h: min(32dvh, calc(62vw / var(--video-ar)));
+            height: var(--mini-h);
+            width: calc(var(--mini-h) * var(--video-ar));
+            margin: 0 auto;
+            border-radius: 10px;
+            /* 内容会从两侧穿过去，描边 + 阴影把小窗从卡片背景里"抬"出来 */
+            border: 1px solid rgba(255,255,255,0.14);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.72);
+        }
+        #xg-player {
+            width: 100%; height: 100%;
+            background: #000;
+        }
+        #xg-player video { width: 100% !important; height: 100% !important; object-fit: contain; touch-action: none; }
+        /* xgplayer 容器铺满 */
+        #xg-player .xgplayer { width: 100% !important; height: 100% !important; }
+
+        /* ===== 播完自动连播浮层（原先只定义在旧 videojs 模板里，手机端一直没样式）===== */
+        .player-auto-play-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 100; pointer-events: auto;
+        }
+        .player-auto-play-content {
+            text-align: center; padding: 22px 26px;
+            background: rgba(20, 24, 32, 0.95);
+            border-radius: 14px;
+            border: 1px solid var(--border, rgba(255,255,255,.12));
+            max-width: 82vw;
+        }
+        .player-auto-play-icon { font-size: 34px; margin-bottom: 8px; }
+        .player-auto-play-title {
+            font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 6px;
+            max-width: 62vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .player-auto-play-countdown {
+            font-size: 30px; font-weight: 700; color: var(--accent, #4ea1ff); margin: 12px 0;
+        }
+        .player-auto-play-buttons { display: flex; gap: 10px; justify-content: center; }
+        .player-auto-play-btn {
+            padding: 9px 20px; border-radius: 8px; font-size: 14px; font-weight: 500;
+            cursor: pointer; border: none;
+        }
+        .player-auto-play-btn-cancel { background: rgba(255,255,255,.12); color: #fff; }
+        .player-auto-play-btn-skip { background: var(--accent, #4ea1ff); color: #fff; }
+
+        /* ===== 工具栏 ===== */
+        .mp-toolbar {
+            display: flex;
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            padding: 6px 4px;
+            gap: 0;
+            max-height: 80px;
+            overflow: hidden;
+            transition: max-height 0.26s cubic-bezier(.4,0,.2,1),
+                        opacity 0.18s ease,
+                        padding 0.26s ease;
+        }
+        /* 收起态没有工具栏的容身之处：点小窗放大后再操作 */
+        .mp-player.is-mini .mp-toolbar {
+            max-height: 0; opacity: 0;
+            padding-top: 0; padding-bottom: 0;
+            border-bottom-color: transparent;
+        }
+        .mp-player.is-mini .mp-top-bar {
+            padding-top: calc(2px + env(safe-area-inset-top, 0px));
+            padding-bottom: 2px;
+        }
+        .mp-player.is-mini .mp-back-btn {
+            width: 30px; height: 30px; min-width: 30px; min-height: 30px;
+        }
+        .mp-player.is-mini .mp-top-action-btn {
+            min-height: 30px; padding: 2px 8px; font-size: 10px;
+        }
+        .mp-player.is-mini .mp-top-title { font-size: 12px; }
+
+        /* 收起态右下角的"展开"按钮（点小窗直接恢复原尺寸） */
+        .mp-mini-expand {
+            display: none;
+            position: absolute; right: 8px; bottom: 8px; z-index: 40;
+            width: 34px; height: 34px;
+            align-items: center; justify-content: center;
+            padding: 0; border-radius: 9px;
+            border: 1px solid rgba(255,255,255,0.22);
+            background: rgba(0,0,0,0.55);
+            color: #fff; cursor: pointer;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .mp-mini-expand svg { width: 16px; height: 16px; }
+        .mp-mini-expand:active { transform: scale(0.94); }
+        .mp-player.is-mini .mp-mini-expand { display: flex; }
+
+        /* 全屏时尺寸交给播放器/浏览器，别被小窗规则框住 */
+        body.mp-fs .mp-video-wrap {
+            height: 100dvh !important; width: 100vw !important;
+            border-radius: 0 !important; margin: 0 !important;
+            box-shadow: none !important;
+        }
+        #xg-player:fullscreen { width: 100vw; height: 100dvh; border-radius: 0; }
+        .mp-tool-btn {
+            flex: 1;
+            min-height: 44px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 3px; padding: 6px 4px;
+            background: transparent; border: none;
+            color: var(--text2); font-size: 11px;
+            cursor: pointer; transition: all 0.2s;
+            border-radius: 10px;
+        }
+        .mp-tool-btn:active { background: var(--glass-bg-hover); transform: scale(0.97); }
+        .mp-tool-btn.active { color: var(--accent); background: var(--accent-soft); }
+        .mp-tool-btn svg { width: 18px; height: 18px; }
+
+        /* ===== 内容区域 ===== */
+        .mp-content {
+            padding: 12px;
+            padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+            /* 关掉滚动锚定：播放器收缩会改变文档高度，浏览器默认会反向补偿 scrollTop，
+               表现成"往下滑了 300px，内容只挪了 20px"（滑不动的错觉）。 */
+            overflow-anchor: none;
+        }
+        .mp-info-section {
+            background: var(--card);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 14px;
+            border: 1px solid var(--border);
+        }
+        .mp-video-title {
+            font-size: 17px; font-weight: 600; line-height: 1.5; margin-bottom: 10px;
+            word-break: break-word; color: var(--text);
+        }
+        .mp-stats {
+            display: flex; align-items: center; gap: 14px;
+            font-size: 12px; color: var(--text2); margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .mp-stats .stat-value { color: var(--text); font-weight: 600; }
+
+        /* ===== 元数据网格（横向排列） ===== */
+        .mp-meta-grid {
+            margin-bottom: 14px;
+            padding-top: 4px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 12px;
+        }
+        .mp-meta-row {
+            display: flex;
+            gap: 4px;
+            font-size: 12px;
+            line-height: 1.4;
+            align-items: center;
+        }
+        .mp-meta-label {
+            flex-shrink: 0;
+            color: var(--text2);
+            font-size: 11px;
+        }
+        .mp-meta-value {
+            color: var(--text);
+            word-break: break-word;
+        }
+        .mp-meta-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        /* 标签行和简介行占满整行 */
+        .mp-meta-row:has(.mp-meta-tags),
+        .mp-meta-desc {
+            flex-basis: 100%;
+        }
+        .mp-meta-tags .mp-tag-chip {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-radius: 10px;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+        .mp-meta-desc {
+            margin-top: 8px;
+            padding: 10px 12px;
+            background: var(--desc-bg);
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text);
+            max-height: 180px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .mp-action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .mp-act-btn {
+            flex: 1; min-width: 90px; min-height: 44px;
+            padding: 10px 14px;
+            background: var(--glass-bg);
+            border: 1px solid var(--border); border-radius: 12px;
+            color: var(--text2); font-size: 13px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            transition: all 0.2s;
+        }
+        .mp-act-btn:active { background: var(--glass-bg-hover); transform: scale(0.97); }
+        .mp-act-btn.active {
+            background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+        }
+        .mp-act-btn.danger.active {
+            background: rgba(248,81,73,0.12); border-color: var(--danger); color: var(--danger);
+        }
+
+        /* ===== 卡片分块 ===== */
+        .mp-section {
+            background: var(--card);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+        }
+        .mp-section-title {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 15px; font-weight: 600; margin-bottom: 12px;
+            color: var(--text);
+        }
+        .mp-section-title svg { width: 16px; height: 16px; color: var(--accent); margin-right: 6px; vertical-align: -3px; }
+        .mp-count { font-size: 12px; color: var(--text2); font-weight: normal; }
+        .mp-add-btn {
+            min-height: 32px; padding: 4px 12px;
+            font-size: 12px;
+            background: var(--accent-soft); color: var(--accent);
+            border: 1px solid rgba(34,211,238,0.3); border-radius: 8px;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .mp-add-btn:active { transform: scale(0.95); }
+
+        /* ===== 书签列表 ===== */
+        .mp-bookmark-list {
+            display: flex; flex-direction: column; gap: 4px;
+            max-height: 280px; overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .mp-bookmark-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; border-radius: 10px;
+            cursor: pointer; transition: all 0.2s;
+            font-size: 13px; color: var(--text2);
+            background: var(--glass-bg);
+            min-height: 44px;
+        }
+        .mp-bookmark-item:active { background: var(--glass-bg-hover); }
+        .mp-bookmark-item.active {
+            background: var(--accent-soft); color: var(--accent);
+        }
+        .mp-bookmark-time {
+            font-size: 12px; font-weight: 600; color: var(--text2);
+            min-width: 56px; flex-shrink: 0;
+            font-variant-numeric: tabular-nums;
+        }
+        .mp-bookmark-item.active .mp-bookmark-time { color: var(--accent); }
+        .mp-bookmark-name {
+            flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .mp-bookmark-delete, .mp-bookmark-edit {
+            width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 6px; font-size: 12px;
+            color: var(--text2); cursor: pointer; flex-shrink: 0;
+        }
+        .mp-bookmark-delete:active { background: rgba(248,81,73,0.15); color: var(--danger); }
+        .mp-bookmark-edit:active { background: rgba(78,161,255,0.15); color: var(--accent); }
+        .mp-bookmark-empty {
+            text-align: center; padding: 24px 12px;
+            color: var(--text2); font-size: 13px;
+        }
+        .mp-bookmark-add-row {
+            display: none; margin-top: 10px; gap: 6px; align-items: center;
+        }
+        .mp-bookmark-add-row.show { display: flex; }
+        .mp-bookmark-add-row input {
+            flex: 1; padding: 8px 12px;
+            border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg); color: var(--text);
+            font-size: 13px; outline: none;
+        }
+        .mp-bookmark-add-row input:focus { border-color: var(--accent); }
+
+        /* ===== 进度条书签标记（自动隐藏，跟随 xgplayer 控件） ===== */
+        .xg-bookmark-marker {
+            position: absolute; top: 50%;
+            width: 6px; height: 6px;
+            background: var(--accent); border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer; z-index: 8;
+            box-shadow: 0 0 0 2px rgba(34,211,238,0.25);
+            transition: opacity 0.35s ease, width 0.2s, height 0.2s;
+            opacity: 0;  /* 默认隐藏，与播放器控件同步 */
+            pointer-events: none;
+        }
+        /* xgplayer 控件显示时（不含 controls-auto-hide 类）显示标记 */
+        .xgplayer:not(.controls-auto-hide) .xg-bookmark-marker,
+        .xgplayer.xgplayer-mobile:not(.controls-auto-hide) .xg-bookmark-marker {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .xg-bookmark-marker.active {
+            width: 10px; height: 10px;
+            background: var(--accent);
+            box-shadow: 0 0 8px rgba(34,211,238,0.7);
+        }
+        /* 区间（章节）书签：色带表示覆盖范围（宽度由 JS 按 end 计算） */
+        .xg-bookmark-marker.range,
+        .xg-bookmark-marker.range.active {
+            width: auto;
+            height: 5px;
+            border-radius: 2px;
+            transform: translateY(-50%);
+            background: linear-gradient(90deg, rgba(34,211,238,0.85), rgba(34,211,238,0.25));
+        }
+        .mp-bookmark-kind {
+            font-size: 10px; line-height: 1;
+            padding: 2px 4px; border-radius: 3px;
+            background: rgba(34,211,238,0.15); color: var(--accent);
+            flex-shrink: 0;
+        }
+        .mp-bookmark-item.is-range .mp-bookmark-time { min-width: 108px; }
+        /* 标记浮窗（替代原生 title，自动隐藏） */
+        .xg-bm-tip {
+            position: absolute;
+            bottom: 18px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10,14,20,0.95);
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 12;
+            border: 1px solid var(--border);
+            opacity: 0;
+            transition: opacity 0.18s;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .xg-bm-tip.show { opacity: 1; }
+
+        /* ===== 紧凑浮动面板（固定屏幕底部，不挡播放器） ===== */
+        .mp-popover {
+            position: fixed;
+            left: 6px; right: 6px;
+            bottom: 6px;
+            max-height: 48vh;
+            background: var(--bg2);
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.55);
+            z-index: 200;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateY(30px);
+            opacity: 0;
+            transition: transform 0.22s ease, opacity 0.22s ease;
+        }
+        .mp-popover.show {
+            display: flex;
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .mp-popover-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 7px 12px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .mp-popover-title {
+            font-size: 13px; font-weight: 600; color: var(--text);
+            display: flex; align-items: center; gap: 5px;
+        }
+        .mp-popover-title .xg-ui-icon { color: var(--accent); width: 14px; height: 14px; }
+        .mp-popover-close {
+            width: 28px; height: 28px;
+            display: flex; align-items: center; justify-content: center;
+            border: none; background: transparent;
+            color: var(--text2); cursor: pointer;
+            border-radius: 7px;
+        }
+        .mp-popover-close:active { background: var(--glass-bg-hover); }
+        .mp-popover-body {
+            padding: 8px 12px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            flex: 1;
+        }
+        .mp-popover-mask {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: transparent;  /* 不遮罩视频，仅用于点击外部关闭 */
+            z-index: 199;
+            display: none;
+        }
+        .mp-popover-mask.show { display: block; }
+
+        /* ===== 强制隐藏 xgplayer 自带 loading 与多余进度条 ===== */
+        .xgplayer .xgplayer-loading,
+        .xgplayer .xgplayer-enter,
+        .xgplayer .xgplayer-enter-spinner,
+        .xgplayer-isloading .xgplayer-loading,
+        #xg-player .xgplayer-loading,
+        #xg-player .xgplayer-enter-spinner {
+            display: none !important;
+        }
+        .xgplayer .xgplayer-progress.active + .xgplayer-progress,
+        .xgplayer .xgplayer-progress-preview {
+            display: none !important;
+        }
+
+        /* ===== 字幕面板 ===== */
+        .mp-subtitle-status {
+            display: none !important;
+        }
+        .mp-subtitle-status .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--text2); flex-shrink: 0;
+        }
+        .mp-subtitle-status.ready .dot { background: var(--success); }
+        .mp-subtitle-status.pending .dot { background: var(--accent); animation: pulse 1.2s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+        .mp-subtitle-progress {
+            height: 4px; background: var(--spinner-track);
+            border-radius: 2px; overflow: hidden; margin-top: 8px;
+        }
+        .mp-subtitle-progress > div {
+            height: 100%; width: 0%;
+            background: var(--accent); border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        /* ===== 手势提示（固定居中） ===== */
+        .gesture-hint {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.72);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-size: 14px; font-weight: 500;
+            z-index: 50; pointer-events: none;
+            opacity: 0; transition: opacity 0.2s ease;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .gesture-hint.show { opacity: 1; }
+        .gesture-hint .hint-icon { margin-right: 6px; }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); z-index: 9999;
+            display: none;
+            align-items: flex-end; justify-content: center;
+            padding: 0;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-panel {
+            background: var(--bg2);
+            width: 100%; max-width: 560px;
+            border-radius: 16px 16px 0 0;
+            border: 1px solid var(--border);
+            border-bottom: none;
+            max-height: 80vh; overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            animation: slideUp 0.25s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; background: var(--bg2); z-index: 2;
+        }
+        .modal-title { font-size: 15px; font-weight: 600; color: var(--text); }
+        .modal-close {
+            width: 32px; height: 32px;
+            border: none; background: var(--glass-bg);
+            color: var(--text2); border-radius: 8px;
+            cursor: pointer; font-size: 14px;
+        }
+        .modal-close:active { background: var(--glass-bg-hover); }
+        .modal-body { padding: 12px 16px 16px; }
+
+        /* ===== UI 图标（lucide 风格，与 PC 端统一） ===== */
+        .xg-ui-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+        .xg-ui-icon svg {
+            width: 100%;
+            height: 100%;
+            color: currentColor;
+        }
+        .xg-ui-icon.sm { width: 16px; height: 16px; }
+        .xg-ui-icon.accent { color: var(--accent); }
+        .xg-ui-icon.danger { color: var(--danger); }
+        .xg-ui-icon.warning { color: var(--warning); }
+        .xg-ui-icon.success { color: var(--success); }
+        .xg-ui-icon.muted { color: var(--text3); }
+        .sub-menu-item .xg-ui-icon { margin-right: 4px; }
+        .sub-menu-item {
+            padding: 9px 10px; border-radius: 8px;
+            color: var(--text); font-size: 13px;
+            cursor: pointer; transition: all 0.2s;
+            display: flex; align-items: center; gap: 8px;
+            min-height: 36px;
+        }
+        .sub-menu-item:active { background: var(--glass-bg); }
+        .sub-menu-item.active { background: var(--accent-soft); color: var(--accent); }
+        .sub-menu-item.disabled { opacity: 0.45; cursor: not-allowed; }
+        .sub-menu-item.danger { color: var(--danger); }
+        .sub-menu-divider {
+            height: 1px; background: var(--border); margin: 6px 0;
+        }
+        .sub-menu-hint {
+            padding: 8px 10px; font-size: 11px;
+            color: var(--text2); background: var(--glass-bg);
+            border-radius: 6px; margin-top: 6px;
+        }
+        .quality-badge {
+            margin-left: auto; font-size: 11px;
+            padding: 2px 6px; border-radius: 8px;
+            background: var(--glass-bg); color: var(--text2);
+        }
+        .quality-badge.ready { background: var(--accent-soft); color: var(--accent); }
+
+        /* ===== 加载/错误占位 ===== */
+        .player-loading, .player-error {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center; color: #fff;
+            z-index: 5;
+        }
+
+        /* ===== 滤镜面板（与 PC 端视觉统一） ===== */
+        .mp-filter-tabs {
+            display: flex; gap: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 8px;
+        }
+        .mp-filter-tab {
+            flex: 1; padding: 7px 4px;
+            background: none; border: none;
+            color: var(--text2); font-size: 12px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .mp-filter-tab.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+        .mp-filter-pane { display: none; }
+        .mp-filter-pane.active { display: block; }
+        .mp-filter-row {
+            display: flex; align-items: center; gap: 8px;
+            margin-bottom: 6px; min-height: 34px;
+        }
+        .mp-filter-row label {
+            min-width: 38px; font-size: 12px;
+            color: var(--text2); flex-shrink: 0;
+        }
+        .mp-filter-row input[type="range"] {
+            flex: 1; accent-color: var(--accent);
+            height: 28px;
+        }
+        .mp-filter-val {
+            min-width: 32px; text-align: right;
+            font-size: 11px; color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+        .mp-filter-sub {
+            font-size: 11px; color: var(--text2);
+            margin: 6px 0 4px; font-weight: 600;
+        }
+        /* 高级调色（曲线 / HSL / LUT）复用 xg- 类，保证 advanced.js 通用 */
+        .xg-mini-btn {
+            padding: 5px 10px; font-size: 12px;
+            background: var(--bg3); color: var(--text);
+            border: 1px solid var(--border); border-radius: 6px;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .xg-mini-btn:hover { border-color: var(--accent); }
+        .xg-mini-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .xg-curve-channel { width: auto; min-width: 34px; padding: 4px 10px; }
+        .xg-curve-channel.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        #curve-editor-canvas {
+            width: 100%; height: 180px;
+            background: var(--bg); border: 1px solid var(--border);
+            border-radius: 6px; touch-action: none; cursor: crosshair;
+        }
+        .xg-lut-toggle-row {
+            display: flex; align-items: center; gap: 8px;
+            margin-bottom: 8px; font-size: 12px; color: var(--text2);
+        }
+        .xg-lut-toggle-row input[type="checkbox"] { accent-color: var(--accent); }
+        .xg-lut-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 10px; border: 1px solid var(--border);
+            border-radius: 6px; margin-bottom: 6px; cursor: pointer;
+        }
+        .xg-lut-item:hover { border-color: var(--accent); }
+        .xg-lut-name { flex: 1; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .xg-lut-size { font-size: 11px; color: var(--text3); flex-shrink: 0; }
+        /* 内置 LUT 面板 */
+        .builtin-lut-section {
+            margin-bottom: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .builtin-lut-section-header {
+            display: flex; align-items: center; gap: 6px;
+            padding: 8px 10px; background: var(--bg2);
+            cursor: pointer; font-size: 12px; color: var(--text);
+        }
+        .builtin-lut-section-header.collapsed .builtin-lut-section-chevron {
+            transform: rotate(-90deg);
+        }
+        .builtin-lut-section-chevron { transition: transform 0.2s; font-size: 10px; color: var(--text3); }
+        .builtin-lut-section-title { flex: 1; font-weight: 500; }
+        .builtin-lut-section-badge {
+            font-size: 10px; padding: 1px 6px; border-radius: 10px;
+            background: var(--accent); color: #fff;
+        }
+        .builtin-lut-section-body {
+            padding: 8px; max-height: 280px; overflow-y: auto;
+            transition: max-height 0.2s, padding 0.2s;
+        }
+        .builtin-lut-section-body.collapsed {
+            max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden;
+        }
+        .user-lut-section { margin-top: 6px; }
+        .builtin-lut-group { margin-bottom: 8px; }
+        .builtin-lut-group:last-child { margin-bottom: 0; }
+        .builtin-lut-group-title {
+            font-size: 11px; color: var(--text3); margin-bottom: 5px;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .builtin-lut-group-count {
+            font-size: 10px; padding: 0 5px; border-radius: 8px;
+            background: var(--bg3); color: var(--text3);
+        }
+        .builtin-lut-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+        }
+        .builtin-lut-item {
+            border: 1px solid var(--border); border-radius: 6px;
+            padding: 3px; cursor: pointer; background: var(--bg);
+            transition: all 0.15s;
+        }
+        .builtin-lut-item.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+        .builtin-lut-preview {
+            width: 100%; height: 28px; border-radius: 3px;
+            overflow: hidden; background: var(--bg3); margin-bottom: 3px;
+        }
+        .builtin-lut-item .builtin-lut-name {
+            display: block; font-size: 10px; color: var(--text2);
+            text-align: center; overflow: hidden; text-overflow: ellipsis;
+            white-space: nowrap; padding: 0 2px;
+        }
+        .builtin-lut-item.active .builtin-lut-name { color: var(--accent); }
+        .mp-fx-subtitle {
+            font-size: 12px; color: var(--text2);
+            margin: 8px 0 5px; font-weight: 600;
+        }
+        .mp-fx-geq-item {
+            display: flex; flex-direction: column;
+            align-items: center; gap: 2px;
+            text-align: center;
+        }
+        .mp-fx-geq-item input[type="range"] {
+            writing-mode: vertical-lr;
+            width: 18px; height: 60px;
+            accent-color: var(--accent);
+        }
+        .mp-fx-geq-val {
+            font-size: 9px; color: var(--accent);
+            font-variant-numeric: tabular-nums;
+            min-height: 12px;
+        }
+        .mp-fx-geq-label {
+            font-size: 9px; color: var(--text3);
+        }
+        .mp-fx-reverb-btn {
+            padding: 4px 2px;
+            font-size: 11px;
+        }
+        .player-spinner {
+            width: 36px; height: 36px;
+            border: 3px solid rgba(255,255,255,0.18);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            margin: 0 auto 10px;
+            animation: player-spin 0.8s linear infinite;
+        }
+        @keyframes player-spin { to { transform: rotate(360deg); } }
+        .player-error { font-size: 14px; padding: 20px; color: var(--danger); }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed; bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+            left: 50%; transform: translateX(-50%);
+            background: var(--card);
+            color: var(--text); padding: 10px 18px;
+            border-radius: 24px; font-size: 13px;
+            border: 1px solid var(--border);
+            z-index: 10000; opacity: 0;
+            /* 阻断 aurora_interactive.css 的 toast-in 动画（both 填充使 opacity 恒为 1） */
+            animation: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            pointer-events: none; max-width: 90%;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+        /* ===== 底部安全区 ===== */
+        .safe-area-bottom {
+            height: env(safe-area-inset-bottom, 0px);
+            background: var(--bg);
+        }
+    </style>
+    <link href="{{ asset('/css/accent_unify.css') }}" rel="stylesheet">
+</head>
+<body>
+
+<!-- ===== 顶部固定播放器区域 ===== -->
+<div class="mp-player" id="player-section">
+    <div class="mp-top-bar">
+        <button class="mp-back-btn" onclick="goBack()" aria-label="返回">←</button>
+        <span class="mp-top-title" id="player-name">加载中...</span>
+        <div class="mp-top-actions">
+            <button class="mp-top-action-btn" id="favorite-btn" onclick="toggleFavorite()">收藏</button>
+            <button class="mp-top-action-btn" onclick="toggleMenu()">菜单</button>
+        </div>
+    </div>
+    <div class="mp-video-wrap" id="video-wrap">
+        <div id="xg-player">
+            <div class="player-loading">
+                <div class="player-spinner"></div>
+                <div>加载中...</div>
+            </div>
+        </div>
+        <div class="gesture-hint" id="gesture-hint"></div>
+        <button class="mp-mini-expand" id="mini-expand" onclick="expandPlayer()" aria-label="展开播放器">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+    </div>
+    <div class="mp-toolbar">
+        <button class="mp-tool-btn" onclick="toggleQualityMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h18"/></svg>
+            <span>画质</span>
+        </button>
+        <button class="mp-tool-btn" onclick="toggleSubtitleMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h2M11 16h6"/></svg>
+            <span>字幕</span>
+        </button>
+        <button class="mp-tool-btn" id="tool-btn-filter" onclick="toggleFilterMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+            <span>滤镜</span>
+        </button>
+        <button class="mp-tool-btn" id="tool-btn-audio" onclick="toggleAudioMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <span>音效</span>
+        </button>
+        <button class="mp-tool-btn" id="bookmark-tool-btn" onclick="quickAddBookmark()" title="在当前时间打书签">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            <span>打标签</span>
+        </button>
+        <button class="mp-tool-btn" id="bookmark-list-btn" onclick="toggleBookmarkListPopover()" title="查看所有书签">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span>书签</span>
+        </button>
+        <button class="mp-tool-btn" onclick="enterFloatingMode()" title="悬浮窗播放">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3h3a2 2 0 0 1 2 2v3"/><path d="M3 9V5a2 2 0 0 1 2-2h3"/></svg>
+            <span>悬浮</span>
+        </button>
+        <button class="mp-tool-btn" onclick="toggleFullscreen()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4"/></svg>
+            <span>全屏</span>
+        </button>
+    </div>
+</div>
+
+<!-- ===== 可滚动内容区域 ===== -->
+<div class="mp-content" id="content-area">
+    <!-- 视频信息 -->
+    <div class="mp-info-section">
+        <h1 class="mp-video-title" id="video-title">加载中...</h1>
+        <div class="mp-stats">
+            <span><span class="stat-value" id="video-size">-</span> 大小</span>
+            <span><span class="stat-value" id="video-progress">0%</span> 已观看</span>
+            <span><span class="stat-value" id="video-duration">-</span> 时长</span>
+            <span><span class="stat-value" id="video-resolution">-</span> 分辨率</span>
+        </div>
+        <!-- 元数据区：媒体编号、主演、标签、简介 -->
+        <div class="mp-meta-grid" id="mp-meta-grid" style="display:none;">
+            <div class="mp-meta-row" id="mp-meta-code-row" style="display:none;">
+                <span class="mp-meta-label">媒体编号</span>
+                <span class="mp-meta-value" id="mp-meta-code"></span>
+            </div>
+            <div class="mp-meta-row" id="mp-meta-actors-row" style="display:none;">
+                <span class="mp-meta-label">主演</span>
+                <span class="mp-meta-value" id="mp-meta-actors"></span>
+            </div>
+            <div class="mp-meta-row" id="mp-meta-tags-row" style="display:none;">
+                <span class="mp-meta-label">标签</span>
+                <span class="mp-meta-value mp-meta-tags" id="mp-meta-tags"></span>
+            </div>
+            <div class="mp-meta-row" id="mp-meta-author-row" style="display:none;">
+                <span class="mp-meta-label">厂商</span>
+                <span class="mp-meta-value" id="mp-meta-author"></span>
+            </div>
+            <div class="mp-meta-row" id="mp-meta-format-row" style="display:none;">
+                <span class="mp-meta-label">格式</span>
+                <span class="mp-meta-value" id="mp-meta-format"></span>
+            </div>
+            <div class="mp-meta-row" id="mp-meta-bitrate-row" style="display:none;">
+                <span class="mp-meta-label">码率</span>
+                <span class="mp-meta-value" id="mp-meta-bitrate"></span>
+            </div>
+            <div class="mp-meta-row" id="mp-meta-fps-row" style="display:none;">
+                <span class="mp-meta-label">帧率</span>
+                <span class="mp-meta-value" id="mp-meta-fps"></span>
+            </div>
+            <div class="mp-meta-desc" id="mp-meta-desc" style="display:none;"></div>
+        </div>
+        <div class="mp-action-row">
+            <button class="mp-act-btn" id="action-bookmark" onclick="quickAddBookmark()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                添加书签
+            </button>
+            <button class="mp-act-btn" id="action-subtitle" onclick="toggleSubtitleMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4"/></svg>
+                字幕
+            </button>
+            <button class="mp-act-btn" id="action-favorite" onclick="toggleFavorite()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                收藏
+            </button>
+        </div>
+    </div>
+
+    <!-- 书签面板 -->
+    <div class="mp-section">
+        <div class="mp-section-title">
+            <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>章节书签</span>
+            <button class="mp-add-btn" onclick="showCreateBookmarkInput()">+ 添加</button>
+        </div>
+        <div class="mp-bookmark-list" id="bookmark-list">
+            <div class="mp-bookmark-empty">暂无书签，播放时点击"添加书签"标记重要节点</div>
+        </div>
+        <div class="mp-bookmark-add-row" id="add-bookmark-row">
+            <input type="text" id="bookmark-title-input" placeholder="输入书签名称（可留空）" maxlength="50">
+            <button class="mp-add-btn" onclick="confirmCreateBookmark()">确定</button>
+            <button class="mp-add-btn" onclick="hideCreateBookmarkInput()" style="background:var(--glass-bg);color:var(--text2);border-color:var(--border);">取消</button>
+        </div>
+    </div>
+
+    <!-- 字幕面板 -->
+    <div class="mp-section">
+        <div class="mp-section-title">
+            <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h2M11 16h6"/></svg>字幕</span>
+            <button class="mp-add-btn" onclick="toggleSubtitleMenu()">管理</button>
+        </div>
+        <div class="mp-subtitle-status" id="subtitle-status">
+            <span class="dot"></span>
+            <span id="subtitle-status-text">检查中...</span>
+        </div>
+        <div class="mp-subtitle-progress" id="subtitle-progress-wrap" style="display:none;">
+            <div id="subtitle-progress-bar"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 画质选择模态框 ===== -->
+<div class="modal-overlay" id="quality-menu-modal" onclick="closeQualityMenu(event)">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span class="modal-title">画质选择</span>
+            <button class="modal-close" onclick="closeQualityMenu()" style="display:flex;align-items:center;justify-content:center;"><span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+        </div>
+        <div class="modal-body" id="quality-menu-body">
+            <div id="quality-menu-list"></div>
+            <div class="sub-menu-hint" id="quality-menu-hint" style="display:none;">转码中，请稍候...</div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 字幕管理模态框 ===== -->
+<!-- ===== 字幕浮动面板 ===== -->
+<div class="mp-popover-mask" id="subtitle-popover-mask" onclick="closeSubtitleMenu()"></div>
+<div class="mp-popover" id="subtitle-menu-modal">
+    <div class="mp-popover-header">
+        <span class="mp-popover-title"><span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg></span>字幕管理</span>
+        <button class="mp-popover-close" onclick="closeSubtitleMenu()"><span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+    </div>
+    <div class="mp-popover-body">
+        <!-- 已加载字幕列表 -->
+        <div id="subtitle-list-area" style="margin-bottom:8px;"></div>
+        <div class="sub-menu-divider"></div>
+        <div class="sub-menu-item" onclick="pickLocalSubtitleFile()">
+            <span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/><path d="M12 10v6"/><path d="M9 13l3-3 3 3"/></svg></span><span>选择本地字幕文件</span>
+        </div>
+        <div class="sub-menu-item" onclick="showOnlineSubtitleSearch()">
+            <span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></span><span>联网搜索字幕</span>
+        </div>
+        <div class="sub-menu-item danger" id="subtitle-generate-btn" onclick="showAISubtitleDialog()">
+            <span class="xg-ui-icon accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg></span><span>申请 AI 生成字幕</span>
+        </div>
+        <div class="sub-menu-item" onclick="disableSubtitles()">
+            <span class="xg-ui-icon danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></span><span>关闭字幕</span>
+        </div>
+        <div class="sub-menu-item" onclick="refreshSubtitleStatus()">
+            <span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span><span>刷新字幕状态</span>
+        </div>
+        <div class="sub-menu-hint" id="subtitle-menu-hint" style="display:none;"></div>
+        <!-- AI 字幕语言选择对话框 -->
+        <div id="ai-subtitle-lang-dialog" style="display:none;margin-top:10px;padding:12px;background:var(--glass);border-radius:8px;border:1px solid var(--border);">
+            <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:8px;display:flex;align-items:center;gap:6px;"><span class="xg-ui-icon accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg></span>AI 字幕生成 - 选择原语言</div>
+            <div style="font-size:11px;color:var(--text3);margin-bottom:8px;">选择视频的原语言，或使用自动检测</div>
+            <div id="ai-sub-engine-wrap" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);align-items:center;">
+                <span style="font-size:12px;color:var(--text2)">识别引擎:</span>
+                <select id="ai-sub-engine" onchange="onXgSubEngineChange()" style="flex:1;min-width:150px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;">
+                    <option value="local">本地/云端 ASR</option>
+                    <option value="vivo">vivo 语音转写（外部应用插件）</option>
+                </select>
+                <div id="ai-sub-engine-hint" style="width:100%;font-size:11px;color:var(--text3);line-height:1.6;"></div>
+            </div>
+            <select id="ai-sub-source-lang" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;margin-bottom:10px;">
+                <option value="">🌐 自动检测</option>
+                <option value="ja">🇯🇵 日语</option>
+                <option value="zh">🇨🇳 中文</option>
+                <option value="en">🇺🇸 英语</option>
+                <option value="ko">🇰🇷 韩语</option>
+                <option value="ru">🇷🇺 俄语</option>
+                <option value="fr">🇫🇷 法语</option>
+                <option value="de">🇩🇪 德语</option>
+                <option value="es">🇪🇸 西班牙语</option>
+                <option value="it">🇮🇹 意大利语</option>
+                <option value="pt">🇵🇹 葡萄牙语</option>
+                <option value="th">🇹🇭 泰语</option>
+                <option value="vi">🇻🇳 越南语</option>
+                <option value="ar">🇸🇦 阿拉伯语</option>
+                <option value="hi">🇮🇳 印地语</option>
+            </select>
+            <div style="display:flex;gap:6px;justify-content:flex-end;">
+                <button class="mp-add-btn" onclick="hideAISubtitleDialog()" style="background:var(--glass-bg);color:var(--text2);border-color:var(--border);">取消</button>
+                <button class="mp-add-btn" onclick="confirmAISubtitleRequest()" style="background:var(--accent-soft);border-color:var(--accent);color:var(--accent);">开始生成</button>
+            </div>
+        </div>
+        <!-- 联网搜索字幕区 -->
+        <div id="online-subtitle-search-area" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input type="text" id="online-sub-input" placeholder="关键词（默认视频名）" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;outline:none;">
+                <button class="mp-add-btn" id="online-sub-search-btn" onclick="doOnlineSubtitleSearch()">搜索</button>
+                <button class="mp-add-btn" onclick="hideOnlineSubtitleSearch()" style="background:var(--glass-bg);color:var(--text2);border-color:var(--border);">取消</button>
+            </div>
+            <div id="online-sub-status" style="font-size:12px;color:var(--text3);margin-bottom:6px;"></div>
+            <div id="online-sub-result" style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <!-- AI 字幕进度 -->
+        <div id="subtitle-progress-area" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="font-size:13px;color:var(--text2);margin-bottom:6px;" id="subtitle-progress-text">字幕生成中...</div>
+            <div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden;">
+                <div id="subtitle-progress-fill" style="height:100%;width:0%;background:var(--accent);transition:width 0.3s;"></div>
+            </div>
+            <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+                <button class="mp-add-btn" onclick="cancelAISubtitleTask()" style="background:rgba(248,81,73,0.15);color:var(--danger);border-color:rgba(248,81,73,0.3);">取消任务</button>
+            </div>
+        </div>
+        <!-- 隐藏的本地字幕文件选择器 -->
+        <input type="file" id="local-subtitle-input" accept=".srt,.ass,.ssa,.vtt,.sub,.lrc" style="display:none;" onchange="onLocalSubtitlePicked(event)">
+        <!-- 字幕样式设置 -->
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span style="font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px;"><span class="xg-ui-icon accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>字幕样式</span>
+                <button class="mp-add-btn" onclick="resetSubtitleStyle()" style="background:var(--glass-bg);color:var(--text2);border-color:var(--border);">重置</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+                <label style="min-width:70px;color:var(--text3);">字号</label>
+                <input type="range" id="sub-style-size" min="12" max="48" value="18" step="1" oninput="applySubtitleStyle()" style="flex:1;accent-color:var(--accent);">
+                <span id="sub-style-size-val" style="min-width:40px;text-align:right;font-size:11px;color:var(--accent);">18px</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+                <label style="min-width:70px;color:var(--text3);">字体</label>
+                <select id="sub-style-font" oninput="applySubtitleStyle()" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;">
+                    <option value="inherit" selected>默认</option>
+                    <option value="'微软雅黑', sans-serif">微软雅黑</option>
+                    <option value="'黑体', sans-serif">黑体</option>
+                    <option value="'宋体', serif">宋体</option>
+                    <option value="'楷体', serif">楷体</option>
+                </select>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+                <label style="min-width:70px;color:var(--text3);">位置</label>
+                <input type="range" id="sub-style-position" min="0" max="100" value="92" step="1" oninput="applySubtitleStyle()" style="flex:1;accent-color:var(--accent);">
+                <span id="sub-style-position-val" style="min-width:40px;text-align:right;font-size:11px;color:var(--accent);">底部</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+                <label style="min-width:70px;color:var(--text3);">背景</label>
+                <input type="range" id="sub-style-bg" min="0" max="100" value="50" step="1" oninput="applySubtitleStyle()" style="flex:1;accent-color:var(--accent);">
+                <span id="sub-style-bg-val" style="min-width:40px;text-align:right;font-size:11px;color:var(--accent);">50%</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+                <label style="min-width:70px;color:var(--text3);">文字颜色</label>
+                <input type="color" id="sub-style-color" value="#ffffff" oninput="applySubtitleStyle()" style="width:36px;height:28px;border:none;background:transparent;cursor:pointer;">
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);">
+                <label style="min-width:70px;color:var(--text3);">描边</label>
+                <select id="sub-style-stroke" oninput="applySubtitleStyle()" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;">
+                    <option value="none">无</option>
+                    <option value="1px black" selected>细</option>
+                    <option value="2px black">中</option>
+                    <option value="3px black">粗</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 菜单模态框 ===== -->
+<div class="modal-overlay" id="menu-modal" onclick="closeMenu(event)">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span class="modal-title">菜单</span>
+            <button class="modal-close" onclick="closeMenu()" style="display:flex;align-items:center;justify-content:center;"><span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+        </div>
+        <div class="modal-body">
+            <div class="sub-menu-item" onclick="closeMenu();toggleQualityMenu();">
+                <span>画质切换</span>
+            </div>
+            <div class="sub-menu-item" onclick="closeMenu();toggleSubtitleMenu();">
+                <span>字幕管理</span>
+            </div>
+            <div class="sub-menu-item" onclick="closeMenu();toggleFilterMenu();">
+                <span>画面滤镜</span>
+            </div>
+            <div class="sub-menu-item" onclick="closeMenu();toggleAudioMenu();">
+                <span>音效设置</span>
+            </div>
+            <div class="sub-menu-item" onclick="closeMenu();quickAddBookmark();">
+                <span>添加书签</span>
+            </div>
+            <div class="sub-menu-item" onclick="closeMenu();toggleFavorite();">
+                <span id="menu-favorite-text">收藏</span>
+            </div>
+            <div class="sub-menu-item" onclick="closeMenu();toggleFullscreen();">
+                <span>全屏播放</span>
+            </div>
+            <div class="sub-menu-divider"></div>
+            <div class="sub-menu-item" onclick="closeMenu();location.href='/video';">
+                <span>返回视频列表</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 滤镜浮动面板 ===== -->
+<div class="mp-popover-mask" id="filter-popover-mask" onclick="closeFilterMenu()"></div>
+<div class="mp-popover" id="filter-menu-modal">
+    <div class="mp-popover-header">
+        <span class="mp-popover-title"><span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>画面滤镜</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);cursor:pointer;">
+                <input type="checkbox" id="filter-enabled" onchange="toggleFilterEnabled()">
+                <span>启用</span>
+            </label>
+            <button class="mp-popover-close" onclick="closeFilterMenu()"><span class="xg-ui-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+        </div>
+    </div>
+    <div class="mp-popover-body">
+        <div class="mp-filter-tabs" id="filter-tabs">
+            <button class="mp-filter-tab active" data-tab="basic" onclick="switchFilterTab('basic')">基础</button>
+            <button class="mp-filter-tab" data-tab="color" onclick="switchFilterTab('color')">色彩</button>
+            <button class="mp-filter-tab" data-tab="creative" onclick="switchFilterTab('creative')">创意</button>
+            <button class="mp-filter-tab" data-tab="balance" onclick="switchFilterTab('balance')">平衡</button>
+            <button class="mp-filter-tab" data-tab="curve" onclick="switchFilterTab('curve')">曲线</button>
+            <button class="mp-filter-tab" data-tab="hsl" onclick="switchFilterTab('hsl')">HSL</button>
+            <button class="mp-filter-tab" data-tab="lut" onclick="switchFilterTab('lut')">LUT</button>
+        </div>
+        <div class="mp-filter-pane active" id="tab-basic">
+            <div class="mp-filter-row"><label>素材类型</label><select id="f-inputColorSpace" onchange="updateFilterSelect('inputColorSpace', this.value)" style="flex:1;min-width:0;background:var(--bg2,#222);color:var(--text,#eee);border:1px solid var(--border,#333);border-radius:6px;padding:4px 6px;font-size:13px;"><option value="rec709">Rec.709 普通</option><option value="log">LOG 灰片</option><option value="hlg">HLG (HDR)</option><option value="hdr">HDR / PQ</option></select></div>
+            <div class="mp-filter-row"><label>还原强度</label><input type="range" id="f-cstStrength" min="0" max="100" value="100" step="1" oninput="updateFilterSlider('cstStrength', this.value)"><span class="mp-filter-val" id="f-cstStrength-val">100</span></div>
+            <div class="mp-filter-row"><label>曝光</label><input type="range" id="f-exposure" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-exposure-val">0</span></div>
+            <div class="mp-filter-row"><label>对比</label><input type="range" id="f-contrast" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-contrast-val">0</span></div>
+            <div class="mp-filter-row"><label>高光</label><input type="range" id="f-highlights" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-highlights-val">0</span></div>
+            <div class="mp-filter-row"><label>阴影</label><input type="range" id="f-shadows" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-shadows-val">0</span></div>
+        </div>
+        <div class="mp-filter-pane" id="tab-color">
+            <div class="mp-filter-row"><label>色温</label><input type="range" id="f-temperature" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-temperature-val">0</span></div>
+            <div class="mp-filter-row"><label>色调</label><input type="range" id="f-tint" min="-50" max="50" value="0" step="1"><span class="mp-filter-val" id="f-tint-val">0</span></div>
+            <div class="mp-filter-row"><label>饱和</label><input type="range" id="f-saturation" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-saturation-val">0</span></div>
+            <div class="mp-filter-row"><label>自然</label><input type="range" id="f-vibrance" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-vibrance-val">0</span></div>
+        </div>
+        <div class="mp-filter-pane" id="tab-creative">
+            <div class="mp-filter-row"><label>锐化</label><input type="range" id="f-sharpen" min="0" max="100" value="0" step="1"><span class="mp-filter-val" id="f-sharpen-val">0</span></div>
+            <div class="mp-filter-row"><label>锐化半径</label><input type="range" id="f-usmRadius" min="1" max="8" value="2" step="1"><span class="mp-filter-val" id="f-usmRadius-val">2</span></div>
+            <div class="mp-filter-row"><label>锐化阈值</label><input type="range" id="f-usmThreshold" min="0" max="100" value="10" step="1"><span class="mp-filter-val" id="f-usmThreshold-val">10</span></div>
+            <div class="mp-filter-row"><label>晕影</label><input type="range" id="f-vignette" min="0" max="100" value="0" step="1"><span class="mp-filter-val" id="f-vignette-val">0</span></div>
+            <div class="mp-filter-row"><label>颗粒</label><input type="range" id="f-grain" min="0" max="100" value="0" step="1"><span class="mp-filter-val" id="f-grain-val">0</span></div>
+        </div>
+        <div class="mp-filter-pane" id="tab-balance">
+            <div class="mp-filter-sub">阴影</div>
+            <div class="mp-filter-row"><label>红</label><input type="range" id="f-shadowR" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-shadowR-val">0</span></div>
+            <div class="mp-filter-row"><label>绿</label><input type="range" id="f-shadowG" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-shadowG-val">0</span></div>
+            <div class="mp-filter-row"><label>蓝</label><input type="range" id="f-shadowB" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-shadowB-val">0</span></div>
+            <div class="mp-filter-sub">高光</div>
+            <div class="mp-filter-row"><label>红</label><input type="range" id="f-highlightR" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-highlightR-val">0</span></div>
+            <div class="mp-filter-row"><label>绿</label><input type="range" id="f-highlightG" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-highlightG-val">0</span></div>
+            <div class="mp-filter-row"><label>蓝</label><input type="range" id="f-highlightB" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-highlightB-val">0</span></div>
+        </div>
+        <div class="mp-filter-pane" id="tab-curve">
+            <div class="xg-lut-toggle-row">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="f-curveEnabled" onchange="updateFilterToggle('curveEnabled', this.checked)">
+                    <span>启用 RGB 曲线</span>
+                </label>
+            </div>
+            <div class="mp-filter-row" style="gap:6px;flex-wrap:wrap;">
+                <button class="xg-mini-btn xg-curve-channel active" data-ch="a">主</button>
+                <button class="xg-mini-btn xg-curve-channel" data-ch="r">红</button>
+                <button class="xg-mini-btn xg-curve-channel" data-ch="g">绿</button>
+                <button class="xg-mini-btn xg-curve-channel" data-ch="b">蓝</button>
+                <button class="xg-mini-btn" id="curve-reset-btn">重置</button>
+            </div>
+            <canvas id="curve-editor-canvas" width="320" height="180"></canvas>
+            <div style="font-size:11px;color:var(--text3);margin-top:6px;">拖动控制点调整主/分通道映射（拖动即生效，仅作用于预览）</div>
+        </div>
+        <div class="mp-filter-pane" id="tab-hsl">
+            <div class="xg-lut-toggle-row">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="f-hslEnabled" onchange="updateFilterToggle('hslEnabled', this.checked)">
+                    <span>启用 HSL 二级调色</span>
+                </label>
+            </div>
+            <div class="mp-filter-row"><label>目标色相</label><input type="range" id="f-hslHue" min="0" max="360" value="0" step="1"><span class="mp-filter-val" id="f-hslHue-val">0°</span></div>
+            <div class="mp-filter-row"><label>色相容差</label><input type="range" id="f-hslHueRange" min="0" max="180" value="30" step="1"><span class="mp-filter-val" id="f-hslHueRange-val">30°</span></div>
+            <div class="mp-filter-row"><label>饱和度</label><input type="range" id="f-hslSat" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-hslSat-val">0</span></div>
+            <div class="mp-filter-row"><label>亮度</label><input type="range" id="f-hslLight" min="-100" max="100" value="0" step="1"><span class="mp-filter-val" id="f-hslLight-val">0</span></div>
+            <div class="mp-filter-row"><label>色相旋转</label><input type="range" id="f-hslHueRotate" min="-180" max="180" value="0" step="1"><span class="mp-filter-val" id="f-hslHueRotate-val">0°</span></div>
+            <div style="font-size:11px;color:var(--text3);margin-top:6px;">按色相范围选中区域单独调色</div>
+        </div>
+        <div class="mp-filter-pane" id="tab-lut">
+            <div class="xg-lut-toggle-row">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="f-lutEnabled" onchange="updateFilterToggle('lutEnabled', this.checked)">
+                    <span>启用 LUT</span>
+                </label>
+            </div>
+            <div class="mp-filter-row"><label>LUT 强度</label><input type="range" id="f-lutStrength" min="0" max="100" value="100" step="1"><span class="mp-filter-val" id="f-lutStrength-val">100</span></div>
+            <div class="builtin-lut-section">
+                <div class="builtin-lut-section-header" onclick="this.classList.toggle('collapsed');this.nextElementSibling.classList.toggle('collapsed');">
+                    <span class="builtin-lut-section-chevron">▾</span>
+                    <span class="builtin-lut-section-title">内置调色 LUT</span>
+                    <span class="builtin-lut-section-badge">43款</span>
+                </div>
+                <div class="builtin-lut-section-body">
+                    <div id="builtin-lut-list"></div>
+                </div>
+            </div>
+            <div class="user-lut-section">
+                <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
+                    <span style="font-size:11px;color:var(--text3);flex-shrink:0;">我的 LUT</span>
+                    <button class="xg-mini-btn" onclick="document.getElementById('lut-file-input').click()">导入 .cube</button>
+                </div>
+                <input type="file" id="lut-file-input" accept=".cube" hidden>
+                <div id="lut-list"></div>
+            </div>
+        </div>
+        <div id="filter-presets-bar" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <div style="margin-top:10px;display:flex;gap:6px;justify-content:space-between;">
+            <button class="mp-add-btn" onclick="openFilterMorePresets()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M12 3l-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/><path d="M5 3v4M3 5h4"/><path d="M19 17v4M17 19h4"/></svg> 更多预设</button>
+            <button class="mp-add-btn" onclick="resetFilters()">重置</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 更多滤镜预设弹窗 ===== -->
+<div class="more-presets-overlay" id="more-presets-overlay" onclick="closeFilterMorePresets(event)">
+    <div class="more-presets-panel" onclick="event.stopPropagation()">
+        <div class="more-presets-header">
+            <span class="more-presets-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/><path d="M5 3v4M3 5h4"/><path d="M19 17v4M17 19h4"/></svg> 更多滤镜预设</span>
+            <button class="more-presets-close" onclick="closeFilterMorePresets()">✕</button>
+        </div>
+        <div class="more-presets-body" id="more-presets-body"></div>
+    </div>
+</div>
+
+<!-- ===== 音效浮动面板 ===== -->
+<!-- ===== 音效设置弹窗（复用音乐播放器样式） ===== -->
+<div id="vfx-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target.id==='vfx-modal'){closeAudioMenu();}">
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;width:92%;max-width:420px;max-height:85vh;overflow-y:auto;color:var(--text);" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:2;">
+            <span style="font-size:14px;font-weight:600;">🔊 音效设置</span>
+            <button onclick="closeAudioMenu()" style="background:none;border:none;color:var(--text);font-size:18px;cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:14px 16px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                <button id="fx-bypass-btn" class="vfx-preset-btn" onclick="toggleFxBypass()" style="min-width:80px;">A/B 对比</button>
+                <span style="font-size:11px;color:var(--text3);">点击对比原声与处理后的音效</span>
+            </div>
+            <div style="margin-bottom:12px;">
+                <canvas id="fx-visualizer" width="320" height="50" style="width:100%;height:50px;border-radius:6px;background:var(--bg);border:1px solid var(--border);"></canvas>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <div style="font-size:12px;color:var(--text2);margin-bottom:6px;">音效预设</div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;">
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('none')">原始</button>
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('vocal')">人声</button>
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('bass')">低音</button>
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('clear')">清澈</button>
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('movie')">影院</button>
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('night')">夜间</button>
+                    <button class="vfx-preset-btn" onclick="applyAudioPreset('hall')">音乐厅</button>
+                    <button class="vfx-preset-btn" onclick="resetAudioFx()">重置</button>
+                </div>
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;"><span>低音 <span style="font-size:10px;color:var(--text3);">80Hz+200Hz</span></span><span id="fx-bass-val">0%</span></div>
+                <input type="range" id="fx-bass" min="0" max="100" value="0" style="width:100%;" oninput="updateFxParam('bass', this.value)" class="vfx-slider">
+            </div>
+            <div style="margin-bottom:10px;">
+                <div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;"><span>人声 <span style="font-size:10px;color:var(--text3);">500Hz+1.5kHz</span></span><span id="fx-vocal-val">0%</span></div>
+                <input type="range" id="fx-vocal" min="0" max="100" value="0" style="width:100%;" oninput="updateFxParam('vocal', this.value)" class="vfx-slider">
+            </div>
+            <div style="margin-bottom:10px;">
+                <div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;"><span>高音 <span style="font-size:10px;color:var(--text3);">4kHz+10kHz</span></span><span id="fx-treble-val">0%</span></div>
+                <input type="range" id="fx-treble" min="0" max="100" value="0" style="width:100%;" oninput="updateFxParam('treble', this.value)" class="vfx-slider">
+            </div>
+            <div style="margin-bottom:12px;">
+                <div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;"><span>声道平衡</span><span id="fx-balance-val">0</span></div>
+                <input type="range" id="fx-balance" min="-100" max="100" value="0" style="width:100%;" oninput="updateFxParam('balance', this.value)" class="vfx-slider">
+            </div>
+
+            <div style="font-size:12px;color:var(--text2);margin-bottom:5px;">十段均衡器（±12dB）</div>
+            <div id="fx-geq" style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin-bottom:12px;"></div>
+
+            <div style="font-size:12px;color:var(--text2);margin-bottom:5px;">卷积混响</div>
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:6px;">
+                <button class="vfx-preset-btn" onclick="setFxReverb('none', 0)">关闭</button>
+                <button class="vfx-preset-btn" onclick="setFxReverb('room', 0.2)">房间</button>
+                <button class="vfx-preset-btn" onclick="setFxReverb('cinema', 0.2)">影院</button>
+                <button class="vfx-preset-btn" onclick="setFxReverb('hall', 0.3)">大厅</button>
+                <button class="vfx-preset-btn" onclick="setFxReverb('plate', 0.25)">板式</button>
+            </div>
+            <div style="margin-bottom:8px;">
+                <div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;"><span>混响湿度</span><span id="fx-wet-val">0%</span></div>
+                <input type="range" id="fx-wet" min="0" max="100" value="0" style="width:100%;" oninput="updateFxWet(this.value)" class="vfx-slider">
+            </div>
+
+            <div style="font-size:10px;color:var(--text3);padding:5px 0;border-top:1px solid var(--border);">五段EQ+十段GEQ+压缩器+限幅器+卷积混响+Loudness补偿，设置自动保存</div>
+        </div>
+    </div>
+</div>
+<style>
+.vfx-preset-btn {
+    padding: 6px 8px;
+    background: var(--glass-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.vfx-preset-btn:active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+#vfx-modal input[type="range"].vfx-slider {
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--spinner-track);
+    border-radius: 2px;
+    outline: none;
+    margin-top: 5px;
+}
+#vfx-modal input[type="range"].vfx-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+}
+#vfx-modal input[type="range"].vfx-slider::-moz-range-thumb {
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+</style>
+
+<!-- ===== Toast 提示 ===== -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== xgplayer 辅助模块 ===== -->
+<script src="{{ asset('/js/csrf_guard.js') }}"></script>
+<script src="{{ asset('/js/utils.js') }}"></script>
+<script src="{{ asset('/js/webrtc_player.js') }}"></script>
+<script src="{{ asset('/js/client_caps.js') }}"></script>
+<script src="{{ asset('/js/xgplayer_helper.js') }}"></script>
+<!-- 滤镜模块（与 PC 端一致） -->
+<script src="{{ asset('/js/filter_presets_data.js') }}"></script>
+<script src="{{ asset('/js/filter.js') }}"></script>
+<script src="{{ asset('/js/adaptive_filter.js') }}"></script>
+<!-- 音效引擎 -->
+<script src="{{ asset('/js/audio_fx.js') }}"></script>
+<!-- 悬浮窗播放器 -->
+<link href="{{ asset('/css/floating_player.css') }}" rel="stylesheet">
+<script src="{{ asset('/js/floating_player.js') }}"></script>
+
+<script src="{{ asset('/js/vivo_caps.js') }}"></script>
+<script src="{{ asset('/js/player_mobile_xg_inline.js') }}"></script>
+
+</body>
+</html>

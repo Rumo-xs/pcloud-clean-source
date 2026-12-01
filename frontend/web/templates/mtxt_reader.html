@@ -1,0 +1,764 @@
+{% extends "layout.html" %}
+{% block title %}有声小说阅读器 - Smedia{% endblock %}
+{% block head_extra %}
+<script src="{{ asset('/js/keymap.js') }}"></script>
+<script src="{{ asset('/js/mtxt/stream_client.js') }}"></script>
+<script src="{{ asset('/js/mtxt/stream_dialog.js') }}"></script>
+{% endblock %}
+{% block content %}
+<style>
+/* ========== Mac-Style 阅读器 ========== */
+/* 阅读器外观变量（由 mtxt_reader_settings.js 动态覆盖） */
+:root{
+    --mtxt-bg:#ffffff;
+    --mtxt-text:#1d1d1f;
+    --mtxt-font:"Inter","SF Pro Text","-apple-system","BlinkMacSystemFont","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+    --mtxt-font-size:17px;
+    --mtxt-line-height:1.9;
+    --mtxt-para-spacing:12px;
+    --mtxt-padding-h:32px;
+}
+.mtxt-reader-app{display:flex;flex-direction:column;height:calc(100vh - 56px);width:100%;overflow:hidden;background:var(--bg);transition:padding-left .3s}
+/* 校对模式时给左侧操作栏腾出空间 */
+.mtxt-reader-app.proof-active{padding-left:340px}
+
+/* ====== Mac 风格标题栏 ====== */
+.mtxt-reader-toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;height:44px;background:rgba(44,44,46,0.78);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border-bottom:1px solid var(--border);flex-shrink:0;position:relative;z-index:100}
+html.theme-light .mtxt-reader-toolbar{background:rgba(255,255,255,0.72)}
+.mtxt-traffic-lights{display:flex;gap:7px;align-items:center;flex-shrink:0;margin-right:4px}
+.mtxt-traffic-dot{width:12px;height:12px;border-radius:50%;border:none;cursor:pointer;padding:0;transition:filter .15s;flex-shrink:0}
+.mtxt-traffic-dot:hover{filter:brightness(0.85)}
+.mtxt-traffic-dot.close{background:#fe5f57;border:1px solid rgba(0,0,0,0.1)}
+.mtxt-traffic-dot.minimize{background:#febc2e;border:1px solid rgba(0,0,0,0.1)}
+.mtxt-traffic-dot.zoom{background:#28c840;border:1px solid rgba(0,0,0,0.1)}
+.mtxt-toolbar-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;height:28px;border:none;border-radius:6px;background:transparent;color:var(--text2);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap;flex-shrink:0}
+.mtxt-toolbar-btn:hover{background:var(--glass-hover);color:var(--text)}
+.mtxt-toolbar-btn:active{background:var(--glass-strong)}
+.mtxt-toolbar-btn img{width:14px;height:14px;opacity:0.65}
+.mtxt-toolbar-btn.active{background:var(--accent-soft);color:var(--accent)}
+.mtxt-btn-primary{background:var(--accent);color:#fff !important;border-color:var(--accent) !important}
+.mtxt-btn-primary:hover{background:var(--accent2) !important}
+.mtxt-reader-toolbar .title{flex:1;font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px;letter-spacing:-0.01em;margin:0 8px}
+.mtxt-reader-toolbar .title img{width:14px;height:14px;opacity:0.5;flex-shrink:0}
+
+/* 主体：上下分栏 */
+.mtxt-reader-body{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.mtxt-reader-pane{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.mtxt-pane-up{flex:1 1 50%;min-height:80px}
+.mtxt-pane-down{flex:1 1 50%;min-height:80px;border-top:1px solid var(--border);background:var(--bg2)}
+
+/* 拖拽分隔条 — Mac 精致 */
+.mtxt-resizer{height:5px;background:transparent;cursor:row-resize;flex-shrink:0;position:relative;transition:background .2s}
+.mtxt-resizer:hover,.mtxt-resizer.dragging{background:rgba(0,122,255,0.15)}
+.mtxt-resizer::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32px;height:3px;background:var(--border-solid);border-radius:2px;transition:background .2s}
+.mtxt-resizer:hover::after,.mtxt-resizer.dragging::after{background:var(--accent)}
+
+/* 上半部分：阅读区 */
+.mtxt-reader-content{flex:1;overflow-y:auto;padding:24px var(--mtxt-padding-h);font-family:var(--mtxt-font);font-size:var(--mtxt-font-size);line-height:var(--mtxt-line-height);color:var(--mtxt-text);background:var(--mtxt-bg);user-select:text}
+.mtxt-sentence{display:inline;margin:0;padding:2px 0;border-radius:3px;cursor:pointer;transition:background .15s}
+.mtxt-sentence:hover{background:rgba(91,156,245,.1)}
+.mtxt-sentence.active{background:rgba(91,156,245,.25);box-shadow:0 0 0 1px var(--accent)}
+.mtxt-sentence.highlight{background:rgba(255,215,0,.15);border-bottom:2px solid #FFD700}
+.mtxt-sentence.highlight.active{background:rgba(255,215,0,.3)}
+.mtxt-sentence.proofread{color:#22c55e}
+.mtxt-sentence.diff-changed{background:rgba(34,197,94,.18);border-bottom:1px dashed #22c55e}
+.mtxt-sentence.bookmark::before{content:'🔖';color:#FFD700;margin-right:2px;font-size:13px}
+.mtxt-chapter-title{font-size:20px;font-weight:700;color:var(--text);margin:16px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border);scroll-margin-top:16px}
+.mtxt-chapter-body{margin-bottom:8px}
+.mtxt-para{margin:0 0 var(--mtxt-para-spacing);text-indent:2em;line-height:var(--mtxt-line-height)}
+.mtxt-para.no-indent{text-indent:0}
+
+/* 校对记忆命中：下划线红色 */
+.mtxt-mem-hit{border-bottom:2px solid #ef4444;cursor:pointer;background:rgba(239,68,68,.08)}
+.mtxt-mem-hit:hover{background:rgba(239,68,68,.18)}
+
+/* 校对模式：段落表格化 */
+.mtxt-reader-content.proof-mode .mtxt-para-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:14px;padding:6px 8px;border:1px solid transparent;border-radius:6px;transition:all .15s}
+.mtxt-reader-content.proof-mode .mtxt-para-row:hover{border-color:var(--border);background:var(--bg2)}
+.mtxt-reader-content.proof-mode .mtxt-para-row.selected{border-color:var(--accent);background:rgba(91,156,245,.08)}
+.mtxt-reader-content.proof-mode .mtxt-para-checkbox{flex-shrink:0;margin-top:6px;cursor:pointer;accent-color:var(--accent);width:16px;height:16px}
+.mtxt-reader-content.proof-mode .mtxt-para-content{flex:1;text-indent:2em}
+.mtxt-reader-content.proof-mode .mtxt-para{margin:0;text-indent:0}
+.mtxt-reader-content.proof-mode .mtxt-sentence{border-bottom:1px dashed transparent}
+.mtxt-reader-content.proof-mode .mtxt-sentence:hover{border-bottom-color:var(--accent)}
+
+/* ====== 播放器 ====== */
+.mtxt-player-pane{display:flex;flex-direction:column;overflow:hidden}
+.mtxt-player-header{padding:6px 14px;background:var(--glass);font-size:12px;color:var(--text3);display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--border);flex-shrink:0;font-weight:500}
+.mtxt-player-header img{width:12px;height:12px;opacity:0.4}
+.mtxt-player-body{flex:1;display:flex;flex-direction:column;padding:12px 14px;gap:10px;overflow-y:auto}
+.mtxt-player-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mtxt-play-btn{width:36px;height:36px;border-radius:50%;background:var(--accent);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s var(--ease);box-shadow:0 2px 8px var(--accent-glow)}
+.mtxt-play-btn:hover{transform:scale(1.1);box-shadow:0 4px 16px var(--accent-glow)}
+.mtxt-play-btn img{width:16px;height:16px;filter:brightness(10)}
+.mtxt-time{font-size:12px;color:var(--text3);font-family:'SF Mono','JetBrains Mono',Consolas,monospace;min-width:48px;text-align:center}
+.mtxt-progress-slider{flex:1;height:4px;background:var(--border);border-radius:2px;cursor:pointer;position:relative;min-width:100px;transition:height .15s}
+.mtxt-progress-slider:hover{height:6px}
+.mtxt-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .1s;position:relative}
+.mtxt-progress-fill::after{content:'';position:absolute;right:-5px;top:50%;transform:translateY(-50%);width:10px;height:10px;background:#fff;border:2px solid var(--accent);border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.3);opacity:0;transition:opacity .15s}
+.mtxt-progress-slider:hover .mtxt-progress-fill::after{opacity:1}
+.mtxt-speed-select{padding:3px 8px;border:1px solid var(--border);border-radius:5px;background:var(--glass);color:var(--text2);font-size:12px;font-family:inherit;cursor:pointer;transition:border-color .15s}
+.mtxt-speed-select:hover{border-color:var(--accent)}
+.mtxt-volume-row{display:flex;align-items:center;gap:6px}
+.mtxt-volume-row input[type=range]{width:72px;height:3px;accent-color:var(--accent);cursor:pointer}
+.mtxt-volume-row img{width:14px;height:14px;opacity:0.5;flex-shrink:0}
+
+/* Mac 风格滚动条 */
+.mtxt-reader-content::-webkit-scrollbar,.mtxt-proof-history-list::-webkit-scrollbar,.mtxt-proof-quick-list::-webkit-scrollbar,.mtxt-sidebar-body::-webkit-scrollbar,.mtxt-sheet-body::-webkit-scrollbar{width:6px}
+.mtxt-reader-content::-webkit-scrollbar-track,.mtxt-proof-history-list::-webkit-scrollbar-track,.mtxt-proof-quick-list::-webkit-scrollbar-track,.mtxt-sidebar-body::-webkit-scrollbar-track,.mtxt-sheet-body::-webkit-scrollbar-track{background:transparent}
+.mtxt-reader-content::-webkit-scrollbar-thumb,.mtxt-proof-history-list::-webkit-scrollbar-thumb,.mtxt-proof-quick-list::-webkit-scrollbar-thumb,.mtxt-sidebar-body::-webkit-scrollbar-thumb,.mtxt-sheet-body::-webkit-scrollbar-thumb{background:var(--border-solid);border-radius:3px}
+.mtxt-reader-content::-webkit-scrollbar-thumb:hover,.mtxt-proof-history-list::-webkit-scrollbar-thumb:hover,.mtxt-proof-quick-list::-webkit-scrollbar-thumb:hover,.mtxt-sidebar-body::-webkit-scrollbar-thumb:hover,.mtxt-sheet-body::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* 笔记侧栏（右）— Mac 磨砂玻璃 */
+.mtxt-sidebar{position:fixed;top:0;right:0;bottom:0;width:340px;background:rgba(44,44,46,0.82);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border-left:1px solid var(--border);z-index:1500;transform:translateX(100%);transition:transform .3s var(--ease);display:flex;flex-direction:column}
+html.theme-light .mtxt-sidebar{background:rgba(255,255,255,0.78)}
+.mtxt-sidebar.show{transform:translateX(0)}
+.mtxt-sidebar-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--glass)}
+.mtxt-sidebar-head h3{margin:0;font-size:15px;color:var(--text);display:flex;align-items:center;gap:8px}
+.mtxt-sidebar-head h3 img{width:18px;height:18px}
+.mtxt-sidebar-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.mtxt-sidebar-tab{flex:1;padding:8px 12px;text-align:center;font-size:13px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;background:none;border:none;border-left:none;border-right:none;border-top:none;font-family:inherit}
+.mtxt-sidebar-tab:hover{color:var(--text)}
+.mtxt-sidebar-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.mtxt-sidebar-body{flex:1;overflow-y:auto;padding:8px 12px}
+.mtxt-note-item{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;background:var(--glass);cursor:pointer;transition:all .15s}
+.mtxt-note-item:hover{border-color:var(--accent);background:var(--glass-hover)}
+.mtxt-note-time{font-size:12px;color:var(--text3);font-family:Consolas,Monaco,monospace;margin-bottom:4px}
+.mtxt-note-label{font-size:13px;color:var(--text)}
+.mtxt-note-actions{margin-top:6px;display:flex;gap:6px;opacity:0;transition:opacity .15s}
+.mtxt-note-item:hover .mtxt-note-actions{opacity:1}
+.mtxt-note-actions button{padding:3px 8px;font-size:11px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text3);cursor:pointer;font-family:inherit}
+.mtxt-note-actions button:hover{color:var(--text);border-color:var(--accent)}
+.mtxt-note-actions button.del{color:#ef4444;border-color:#ef4444}
+.mtxt-empty{text-align:center;padding:30px 12px;color:var(--text3);font-size:13px}
+.mtxt-empty img{width:36px;height:36px;opacity:.3;margin-bottom:8px}
+
+/* 校对侧栏（左）— Mac 磨砂玻璃 */
+.mtxt-proof-sidebar{position:fixed;top:0;left:0;bottom:0;width:340px;background:rgba(44,44,46,0.82);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border-right:1px solid var(--border);z-index:1500;transform:translateX(-100%);transition:transform .3s var(--ease);display:flex;flex-direction:column}
+html.theme-light .mtxt-proof-sidebar{background:rgba(255,255,255,0.78)}
+.mtxt-proof-sidebar.show{transform:translateX(0)}
+.mtxt-proof-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--glass);flex-shrink:0}
+.mtxt-proof-head h3{margin:0;font-size:15px;color:var(--text);display:flex;align-items:center;gap:8px}
+.mtxt-proof-head h3 img{width:18px;height:18px}
+.mtxt-proof-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mtxt-proof-actions .mtxt-toolbar-btn{padding:4px 8px;font-size:12px}
+.mtxt-proof-actions .mtxt-toolbar-btn img{width:12px;height:12px}
+
+/* 校对栏上半：历史 */
+.mtxt-proof-history-pane{flex:1 1 50%;display:flex;flex-direction:column;overflow:hidden;min-height:80px}
+.mtxt-proof-section-title{padding:8px 12px;font-size:12px;color:var(--text3);background:var(--glass);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-shrink:0}
+.mtxt-proof-section-title img{width:13px;height:13px}
+.mtxt-proof-section-title .count{margin-left:auto;color:var(--accent);font-weight:600}
+.mtxt-proof-history-list{flex:1;overflow-y:auto;padding:6px 8px;min-height:0}
+.mtxt-history-item{padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;background:var(--glass);font-size:12px;cursor:pointer;transition:all .15s}
+.mtxt-history-item:hover{border-color:var(--accent);background:var(--glass-hover)}
+.mtxt-history-item .hist-line{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}
+.mtxt-history-item .hist-para{color:var(--accent);font-weight:600;font-size:11px;flex-shrink:0}
+.mtxt-history-item .hist-time{color:var(--text3);font-family:Consolas,Monaco,monospace;font-size:10px;margin-left:auto;text-align:right}
+.mtxt-history-item .hist-diff{line-height:1.5;word-break:break-all}
+.mtxt-history-item .hist-detail{color:var(--text2);font-size:11px}
+.mtxt-history-item .diff-old{color:#ef4444;text-decoration:line-through;word-break:break-all}
+.mtxt-history-item .diff-arrow{margin:0 4px;color:var(--text3);font-size:11px}
+.mtxt-history-item .diff-new{color:#22c55e;word-break:break-all}
+
+/* 校对栏中部：快捷操作（合并/拆分按钮+全文替换入口） */
+.mtxt-proof-toolbar{padding:8px 12px;background:var(--glass);border-top:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;gap:4px;flex-wrap:wrap;align-items:center;flex-shrink:0}
+.mtxt-proof-toolbar .mtxt-toolbar-btn{padding:4px 8px;font-size:12px}
+.mtxt-proof-toolbar .mtxt-toolbar-btn img{width:12px;height:12px}
+.mtxt-proof-toolbar .kbd{font-size:10px;color:var(--text3);padding:1px 4px;background:var(--bg);border:1px solid var(--border);border-radius:3px;font-family:Consolas,Monaco,monospace}
+
+/* 校对栏下半：AI 校对详情区 */
+.mtxt-proof-quick-pane{flex:1 1 30%;display:flex;flex-direction:column;overflow:hidden;min-height:60px}
+.mtxt-proof-quick-list{flex:1;overflow-y:auto;padding:6px 8px;font-size:12px;color:var(--text3)}
+.mtxt-proof-quick-empty{text-align:center;padding:20px 8px;color:var(--text3);font-size:12px}
+
+/* AI 校对批次进度条 — Mac 风格 */
+.mtxt-ai-progress{padding:6px 10px 8px;border-top:1px solid var(--border);background:var(--glass)}
+.mtxt-ai-progress-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:4px}
+.mtxt-ai-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),#22c55e);width:0%;transition:width .4s var(--ease-out);border-radius:2px}
+.mtxt-ai-progress-text{font-size:11px;color:var(--text2);text-align:center;line-height:1.4}
+.mtxt-ai-progress-text .err{color:#ef4444}
+
+/* AI 校对详情项 */
+.mtxt-ai-detail-head{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11px;color:var(--text3)}
+.mtxt-ai-detail-head .ai-pid{color:var(--accent);font-family:Consolas,monospace;font-weight:600}
+.mtxt-ai-detail-head .ai-err-num{margin-left:auto;color:#ef4444;font-weight:600}
+.mtxt-ai-detail-item{padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;background:var(--glass);transition:all .15s}
+.mtxt-ai-detail-item.applied{opacity:.5;border-color:var(--border)}
+.mtxt-ai-detail-item.ignored{opacity:.4;border-style:dashed}
+.mtxt-ai-diff-line{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;margin-bottom:4px;line-height:1.5;word-break:break-all}
+.mtxt-ai-diff-line .ai-old{color:#ef4444;text-decoration:line-through}
+.mtxt-ai-diff-line .ai-arrow{color:var(--text3);font-size:11px}
+.mtxt-ai-diff-line .ai-new{color:#22c55e;font-weight:600}
+.mtxt-ai-reason{font-size:11px;color:var(--text3);margin-bottom:6px;padding-left:4px;border-left:2px solid var(--border)}
+.mtxt-ai-item-actions{display:flex;gap:4px;justify-content:flex-end}
+.mtxt-ai-btn{padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:11px;cursor:pointer;font-family:inherit;transition:all .15s}
+.mtxt-ai-btn:hover{border-color:var(--accent);background:rgba(91,156,245,.1)}
+.mtxt-ai-btn.accept{color:#22c55e;border-color:#22c55e}
+.mtxt-ai-btn.accept:hover{background:rgba(34,197,94,.15)}
+.mtxt-ai-btn.ignore{color:var(--text3)}
+.mtxt-ai-btn.ignore:hover{border-color:var(--text3)}
+
+/* 校对历史：AI 标记 */
+.mtxt-history-item .hist-source-tag{display:inline-block;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:600;margin-left:4px;vertical-align:middle}
+.mtxt-history-item .hist-source-ai{background:rgba(91,156,245,.18);color:var(--accent);border:1px solid var(--accent)}
+.mtxt-history-item .hist-source-manual{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid #22c55e}
+.mtxt-history-item .hist-actions{display:flex;gap:4px;margin-top:6px;justify-content:flex-end}
+.mtxt-history-item .hist-act-btn{padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:3px;background:var(--bg);color:var(--text3);cursor:pointer;font-family:inherit}
+.mtxt-history-item .hist-act-btn:hover{border-color:var(--accent);color:var(--text)}
+.mtxt-history-item .hist-act-btn.undo{color:#ef4444;border-color:#ef4444}
+.mtxt-history-item .hist-act-btn.undo:hover{background:rgba(239,68,68,.1)}
+
+/* 校对栏底部：统计信息 */
+.mtxt-proof-stats{padding:10px 14px;background:var(--glass);border-top:1px solid var(--border);font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex-shrink:0}
+.mtxt-proof-stats .stat-item{display:inline-flex;align-items:center;gap:4px}
+.mtxt-proof-stats .stat-item img{width:12px;height:12px}
+.mtxt-proof-stats .stat-num{color:var(--accent);font-weight:600;font-family:Consolas,Monaco,monospace}
+
+/* 上下文菜单 — Mac 风格 */
+.mtxt-ctx-menu{position:fixed;background:rgba(44,44,46,0.88);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:2000;box-shadow:0 8px 32px rgba(0,0,0,0.4);display:none;min-width:160px}
+html.theme-light .mtxt-ctx-menu{background:rgba(255,255,255,0.80)}
+.mtxt-ctx-menu.show{display:block}
+.mtxt-ctx-item{padding:8px 12px;font-size:13px;color:var(--text);cursor:pointer;border-radius:4px;display:flex;align-items:center;gap:8px}
+.mtxt-ctx-item:hover{background:var(--bg3)}
+.mtxt-ctx-item img{width:14px;height:14px}
+.mtxt-ctx-sep{height:1px;background:var(--border);margin:4px 0}
+
+/* 校对：句子编辑弹窗 — Mac 风格 */
+.mtxt-edit-pop{position:fixed;background:rgba(44,44,46,0.90);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--accent);border-radius:10px;padding:12px;z-index:2100;box-shadow:0 8px 32px rgba(0,0,0,0.4);display:none;min-width:320px;max-width:480px}
+html.theme-light .mtxt-edit-pop{background:rgba(255,255,255,0.82)}
+.mtxt-edit-pop.show{display:block}
+.mtxt-edit-pop textarea{width:100%;min-height:60px;padding:6px 8px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;font-size:13px;font-family:inherit;resize:vertical}
+.mtxt-edit-pop-actions{display:flex;gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap}
+.mtxt-edit-pop-orig{font-size:11px;color:var(--text3);margin-bottom:6px;padding:4px 6px;background:var(--bg);border-radius:4px;border-left:2px solid var(--text3);word-break:break-all}
+
+/* 校对：记忆命中悬浮浮窗 — Mac 风格 */
+.mtxt-mem-popup{position:fixed;background:rgba(44,44,46,0.90);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid #ef4444;border-radius:10px;padding:10px;z-index:2200;box-shadow:0 8px 32px rgba(0,0,0,0.4);display:none;min-width:200px;max-width:320px}
+html.theme-light .mtxt-mem-popup{background:rgba(255,255,255,0.82)}
+.mtxt-mem-popup.show{display:block}
+.mtxt-mem-popup-title{font-size:11px;color:#ef4444;margin-bottom:6px;display:flex;align-items:center;gap:4px}
+.mtxt-mem-popup-title img{width:12px;height:12px}
+.mtxt-mem-popup-options{display:flex;flex-direction:column;gap:4px}
+.mtxt-mem-opt{padding:5px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;cursor:pointer;transition:all .15s;text-align:left;font-family:inherit}
+.mtxt-mem-opt:hover{border-color:var(--accent);background:rgba(91,156,245,.1)}
+.mtxt-mem-opt .opt-word{color:var(--accent);font-weight:600}
+.mtxt-mem-popup-foot{font-size:10px;color:var(--text3);margin-top:6px;text-align:right}
+
+/* 全文搜索替换弹窗 — Mac 风格 */
+.mtxt-replace-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2300;display:none;align-items:center;justify-content:center}
+.mtxt-replace-modal.show{display:flex}
+.mtxt-replace-box{background:rgba(44,44,46,0.88);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--border);border-radius:14px;width:90%;max-width:520px;display:flex;flex-direction:column;max-height:80vh;box-shadow:0 16px 48px rgba(0,0,0,0.45)}
+html.theme-light .mtxt-replace-box{background:rgba(255,255,255,0.82)}
+.mtxt-replace-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.mtxt-replace-head h3{margin:0;font-size:15px;color:var(--text);display:flex;align-items:center;gap:8px}
+.mtxt-replace-head h3 img{width:18px;height:18px}
+.mtxt-replace-body{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.mtxt-replace-row{display:flex;flex-direction:column;gap:4px}
+.mtxt-replace-row label{font-size:12px;color:var(--text3)}
+.mtxt-replace-row input{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);color:var(--text);font-size:13px;font-family:inherit}
+.mtxt-replace-row input:focus{outline:none;border-color:var(--accent)}
+.mtxt-replace-opts{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text2)}
+.mtxt-replace-opts label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.mtxt-replace-opts input[type=checkbox]{accent-color:var(--accent)}
+.mtxt-replace-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mtxt-replace-foot .info{font-size:12px;color:var(--text3)}
+.mtxt-replace-foot .actions{display:flex;gap:6px}
+
+/* 校对：并排对比弹窗 — Mac 风格 */
+.mtxt-compare-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2400;display:none;align-items:center;justify-content:center}
+.mtxt-compare-modal.show{display:flex}
+.mtxt-compare-box{background:rgba(44,44,46,0.88);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--border);border-radius:14px;width:92%;max-width:920px;display:flex;flex-direction:column;max-height:88vh;box-shadow:0 16px 48px rgba(0,0,0,0.45)}
+html.theme-light .mtxt-compare-box{background:rgba(255,255,255,0.82)}
+.mtxt-compare-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.mtxt-compare-head h3{margin:0;font-size:15px;color:var(--text);display:flex;align-items:center;gap:8px}
+.mtxt-compare-head h3 img{width:18px;height:18px}
+.mtxt-compare-body{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:0}
+.mtxt-compare-col{padding:12px 16px;overflow:auto;font-size:13px;line-height:1.8;color:var(--text);font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+.mtxt-compare-col.left{border-right:1px solid var(--border);background:var(--bg2)}
+.mtxt-compare-col.right{background:var(--bg)}
+.mtxt-compare-col h4{margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border);font-size:13px;color:var(--text3);display:flex;align-items:center;gap:6px;position:sticky;top:0;background:inherit}
+.mtxt-compare-col h4 img{width:14px;height:14px}
+.mtxt-compare-sent{padding:4px 0;border-bottom:1px dashed var(--border)}
+.mtxt-compare-sent.changed{background:rgba(34,197,94,.08)}
+.mtxt-compare-sent .ord{color:var(--text3);font-size:11px;font-family:Consolas,Monaco,monospace;margin-right:6px}
+.mtxt-compare-sent .old{color:#ef4444;text-decoration:line-through}
+.mtxt-compare-sent .new{color:#22c55e}
+
+/* ===== 底部半屏设置面板（阅读设置 + 音效设置共用）— Mac 磨砂玻璃 ===== */
+.mtxt-bottom-sheet{position:fixed;left:0;right:0;bottom:0;transform:translateY(100%);transition:transform .35s var(--ease-out);background:rgba(44,44,46,0.88);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border-top:1px solid var(--border);border-radius:16px 16px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,0.35);z-index:2000;max-height:70vh;display:flex;flex-direction:column}
+html.theme-light .mtxt-bottom-sheet{background:rgba(255,255,255,0.82)}
+.mtxt-bottom-sheet.show{transform:translateY(0)}
+.mtxt-sheet-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0}
+.mtxt-sheet-header h3{font-size:15px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px;margin:0}
+.mtxt-sheet-header h3 img{width:18px;height:18px}
+.mtxt-sheet-body{overflow-y:auto;padding:16px 18px 24px;flex:1}
+.mtxt-sheet-mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1999;opacity:0;pointer-events:none;transition:opacity .3s}
+.mtxt-sheet-mask.show{opacity:1;pointer-events:auto}
+
+/* 设置项通用 */
+.mtxt-setting-row{margin-bottom:18px}
+.mtxt-setting-row > label{display:block;font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:500}
+.mtxt-setting-row .mtxt-setting-value{font-size:12px;color:var(--accent);margin-left:6px;font-weight:600}
+
+/* 主题色按钮组 */
+.mtxt-theme-group{display:flex;gap:10px;flex-wrap:wrap}
+.mtxt-theme-btn{width:40px;height:40px;border-radius:50%;border:2px solid var(--border);cursor:pointer;transition:all .2s;position:relative}
+.mtxt-theme-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(91,156,245,.3)}
+.mtxt-theme-btn.active::after{content:'✓';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--accent);font-size:16px;font-weight:bold}
+
+/* 颜色选择器 */
+.mtxt-color-row{display:flex;align-items:center;gap:10px}
+.mtxt-color-row input[type="color"]{width:44px;height:32px;border:1px solid var(--border);border-radius:6px;cursor:pointer;background:var(--bg)}
+.mtxt-color-row span{font-size:12px;color:var(--text3)}
+
+/* select / range */
+.mtxt-setting-row select{width:100%;padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:inherit}
+.mtxt-setting-row input[type="range"]{width:100%;accent-color:var(--accent);cursor:pointer}
+
+/* toggle 开关 */
+.mtxt-toggle{position:relative;width:40px;height:22px;background:var(--border);border-radius:11px;cursor:pointer;transition:background .2s;flex-shrink:0}
+.mtxt-toggle.on{background:var(--accent)}
+.mtxt-toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .2s}
+.mtxt-toggle.on::after{transform:translateX(18px)}
+.mtxt-toggle-row{display:flex;align-items:center;justify-content:space-between}
+
+/* 音效预设按钮组 */
+.mtxt-fx-preset-group{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mtxt-fx-preset-btn{padding:10px 8px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;cursor:pointer;transition:all .2s;text-align:center;font-family:inherit}
+.mtxt-fx-preset-btn:hover{border-color:var(--accent);background:var(--bg3)}
+.mtxt-fx-preset-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mtxt-fx-preset-btn .desc{display:block;font-size:10px;color:var(--text3);margin-top:2px}
+.mtxt-fx-preset-btn.active .desc{color:rgba(255,255,255,.7)}
+
+/* 声道切换 */
+.mtxt-channel-group{display:flex;gap:8px}
+.mtxt-channel-btn{flex:1;padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;cursor:pointer;transition:all .2s;text-align:center;font-family:inherit}
+.mtxt-channel-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+@media(max-width:768px){
+    .mtxt-reader-content{padding:14px 16px;font-size:16px}
+    .mtxt-sidebar{width:100%}
+    .mtxt-proof-sidebar{width:100%}
+    .mtxt-reader-app.proof-active{padding-left:0}
+    .mtxt-toolbar-btn span{display:none}
+    /* 手机端磨砂玻璃效果 — 使用桌面端变量统一 */
+    .mtxt-reader-toolbar{background:rgba(44,44,46,0.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);}
+    html.theme-light .mtxt-reader-toolbar{background:rgba(255,255,255,0.75)}
+    .mtxt-bottom-sheet{background:rgba(44,44,46,0.90);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);}
+    html.theme-light .mtxt-bottom-sheet{background:rgba(255,255,255,0.82)}
+    .mtxt-modal{background:rgba(44,44,46,0.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);}
+    html.theme-light .mtxt-modal{background:rgba(255,255,255,0.85)}
+    .mtxt-compare-body{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+    .mtxt-compare-col.left{border-right:none;border-bottom:1px solid var(--border)}
+    .mtxt-bottom-sheet{max-height:75vh}
+    .mtxt-fx-preset-group{grid-template-columns:repeat(2,1fr)}
+}
+/* 书库快速切换弹窗 — Mac 风格 */
+.mtxt-modal-overlay{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.25s}
+.mtxt-modal-overlay.show{opacity:1;pointer-events:auto}
+.mtxt-modal{background:rgba(44,44,46,0.88);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 48px rgba(0,0,0,0.45)}
+html.theme-light .mtxt-modal{background:rgba(255,255,255,0.82)}
+.mtxt-modal .library-quick-item:hover{background:var(--glass-hover)}
+</style>
+
+<div class="mtxt-reader-app" id="reader-app">
+    <!-- 工具栏 -->
+    <div class="mtxt-reader-toolbar">
+        <div class="mtxt-traffic-lights">
+            <div class="mtxt-traffic-dot close" onclick="mtxtReaderBack()" title="关闭"></div>
+            <div class="mtxt-traffic-dot minimize" onclick="openMtxtWorkshop()" title="加工坊"></div>
+            <div class="mtxt-traffic-dot zoom" onclick="openLibraryQuick()" title="书库"></div>
+        </div>
+        <div class="title" id="reader-title"><img src="/icons/ic_book.svg" alt=""> <span id="title-text">加载中...</span></div>
+        <div id="book-nav" style="display:none;margin-left:6px;align-items:center;gap:2px">
+            <button class="mtxt-toolbar-btn" id="book-first-btn" title="第一集">|‹</button>
+            <button class="mtxt-toolbar-btn" id="prev-ep-btn" title="上一集">‹</button>
+            <span id="ep-label" style="font-size:12px;color:var(--text2);white-space:nowrap;min-width:52px;text-align:center"></span>
+            <button class="mtxt-toolbar-btn" id="next-ep-btn" title="下一集">›</button>
+            <button class="mtxt-toolbar-btn" id="book-last-btn" title="最后一集">›|</button>
+        </div>
+        <button class="mtxt-toolbar-btn" id="proof-btn" onclick="toggleProofMode()"><img src="/icons/ic_edit.svg" alt=""> <span>校对</span></button>
+        <button class="mtxt-toolbar-btn" id="ai-proof-btn" onclick="startAiProofread()" title="使用 AI 对当前章节进行智能校对"><img src="/icons/ic_edit2.svg" alt=""> <span>AI校对</span></button>
+        <button class="mtxt-toolbar-btn" id="sidebar-btn" onclick="toggleSidebar()"><img src="/icons/ic_bookmark.svg" alt=""> <span>笔记</span></button>
+        <button class="mtxt-toolbar-btn" id="reader-settings-btn" onclick="window.MtxtReaderSettings && window.MtxtReaderSettings.toggle()" title="阅读设置"><img src="/icons/ic_settings.svg" alt=""> <span>设置</span></button>
+        <button class="mtxt-toolbar-btn" id="audio-fx-btn" onclick="window.MtxtAudioFx && window.MtxtAudioFx.togglePanel()" title="音效设置"><img src="/icons/ic_volume_high.svg" alt=""> <span>音效</span></button>
+    </div>
+
+    <!-- 主体：上下分栏 -->
+    <div class="mtxt-reader-body">
+        <!-- 上半：阅读区 -->
+        <div class="mtxt-reader-pane mtxt-pane-up" id="pane-up">
+            <div class="mtxt-reader-content" id="reader-content">
+                <div style="text-align:center;color:var(--text3);padding:40px">加载中...</div>
+            </div>
+        </div>
+
+        <!-- 拖拽分隔条 -->
+        <div class="mtxt-resizer" id="resizer"></div>
+
+        <!-- 下半：播放器 -->
+        <div class="mtxt-reader-pane mtxt-pane-down">
+            <div class="mtxt-player-pane">
+                <div class="mtxt-player-header">
+                    <img src="/icons/ic_waveform.svg" alt="">
+                    <span>音频播放器</span>
+                    <span style="margin-left:auto;color:var(--text3);font-size:12px" id="track-info"></span>
+                </div>
+                <div class="mtxt-player-body">
+                    <div class="mtxt-player-controls">
+                        <button class="mtxt-play-btn" id="play-btn" onclick="togglePlay()"><img src="/icons/ic_play.svg" alt="" id="play-icon"></button>
+                        <span class="mtxt-time" id="current-time">0:00</span>
+                        <div class="mtxt-progress-slider" id="progress-slider" onclick="seekTo(event)">
+                            <div class="mtxt-progress-fill" id="progress-fill" style="width:0%"></div>
+                        </div>
+                        <span class="mtxt-time" id="total-time">0:00</span>
+                        <select class="mtxt-speed-select" id="speed-select" onchange="setPlaySpeed(this.value)">
+                            <option value="0.75">0.75×</option>
+                            <option value="1" selected>1×</option>
+                            <option value="1.25">1.25×</option>
+                            <option value="1.5">1.5×</option>
+                            <option value="2">2×</option>
+                        </select>
+                        <div class="mtxt-volume-row">
+                            <img src="/icons/ic_volume_high.svg" alt="" style="width:14px;height:14px">
+                            <input type="range" min="0" max="100" value="100" id="volume-slider" onchange="setVolume(this.value)">
+                        </div>
+                        <button class="mtxt-toolbar-btn" onclick="seekRel(-5000)"><img src="/icons/ic_chevron_left.svg" alt=""> 5s</button>
+                        <button class="mtxt-toolbar-btn" onclick="seekRel(5000)">5s <img src="/icons/ic_chevron_right.svg" alt=""></button>
+                    </div>
+                    <audio id="audio-el" preload="metadata"></audio>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 校对侧栏（左） -->
+<div class="mtxt-proof-sidebar" id="proof-sidebar">
+    <div class="mtxt-proof-head">
+        <h3><img src="/icons/ic_edit.svg" alt=""> 校对</h3>
+        <div class="mtxt-proof-actions">
+            <button class="mtxt-toolbar-btn" onclick="proofT2sSentence()" title="繁简转换当前句"><img src="/icons/ic_globe.svg" alt=""> 繁简</button>
+            <button class="mtxt-toolbar-btn" onclick="openReplaceModal()" title="全文搜索替换"><img src="/icons/ic_search.svg" alt=""> 替换</button>
+            <button class="mtxt-toolbar-btn" onclick="openCompareModal()" title="校对前后对比"><img src="/icons/fm_compare.svg" alt=""> 对比</button>
+            <button class="mtxt-toolbar-btn" onclick="toggleProofMode()"><img src="/icons/ic_close.svg" alt=""></button>
+        </div>
+    </div>
+
+    <!-- 上半：校对历史 -->
+    <div class="mtxt-proof-history-pane">
+        <div class="mtxt-proof-section-title">
+            <img src="/icons/ic_clock.svg" alt=""> 校对历史
+            <span class="count" id="history-count">0</span>
+        </div>
+        <div class="mtxt-proof-history-list" id="proof-history-list">
+            <div class="mtxt-empty"><img src="/icons/ic_clock.svg" alt=""><div>暂无校对记录</div></div>
+        </div>
+    </div>
+
+    <!-- 中部：快捷工具栏 -->
+    <div class="mtxt-proof-toolbar">
+        <button class="mtxt-toolbar-btn" onclick="mergeSelectedParagraphs()" title="合并选中段落（需勾选两段相邻段落）">
+            <img src="/icons/ic_plus.svg" alt=""> 合并 <span class="kbd">Ctrl+D</span>
+        </button>
+        <button class="mtxt-toolbar-btn" onclick="splitAtCursor()" title="在光标位置拆分段落">
+            <img src="/icons/ic_minus.svg" alt=""> 拆分 <span class="kbd">Ctrl+Shift+D</span>
+        </button>
+        <button class="mtxt-toolbar-btn" onclick="resegmentCurrentChapter()" title="按静音+标点重划分当前章节段落">
+            <img src="/icons/ic_refresh.svg" alt=""> 重划分
+        </button>
+        <button class="mtxt-toolbar-btn" onclick="proofUndo()" title="撤销最近一次改动">
+            <img src="/icons/ic_chevron_left.svg" alt=""> 撤销 <span class="kbd">Ctrl+Z</span>
+        </button>
+        <button class="mtxt-toolbar-btn" onclick="proofSave()" title="保存所有改动到 mtxt 文件">
+            <img src="/icons/ic_check2.svg" alt=""> 保存 <span class="kbd">Ctrl+S</span>
+        </button>
+        <button class="mtxt-toolbar-btn" onclick="window.reopenAiReviewDialog()" title="重新打开上次 AI 校对的对比弹窗，可撤销或编辑">
+            <img src="/icons/ic_edit2.svg" alt=""> AI校对结果
+        </button>
+    </div>
+
+    <!-- 下半：AI 校对详情 -->
+    <div class="mtxt-proof-quick-pane">
+        <div class="mtxt-proof-section-title">
+            <img src="/icons/ic_edit2.svg" alt=""> AI 校对详情
+            <span class="count" id="ai-detail-count" style="color:var(--text3);font-weight:400">0</span>
+        </div>
+        <div class="mtxt-proof-quick-list" id="proof-quick-list">
+            <div class="mtxt-proof-quick-empty" id="ai-detail-empty">
+                <img src="/icons/ic_edit2.svg" alt="" style="width:28px;height:28px;opacity:.3;margin-bottom:6px">
+                <div>点击句子查看该段落的 AI 校对建议</div>
+                <div style="margin-top:4px;font-size:11px">或在工具栏点击「AI校对」生成建议</div>
+            </div>
+        </div>
+        <!-- AI 校对批次进度条（校对期间显示） -->
+        <div class="mtxt-ai-progress" id="ai-proof-progress" style="display:none">
+            <div class="mtxt-ai-progress-bar"><div class="mtxt-ai-progress-fill" id="ai-progress-fill"></div></div>
+            <div class="mtxt-ai-progress-text" id="ai-progress-text">准备中...</div>
+        </div>
+    </div>
+
+    <!-- 底部：统计信息 -->
+    <div class="mtxt-proof-stats" id="proof-stats">
+        <span class="stat-item"><img src="/icons/ic_doc.svg" alt=""> 字数 <span class="stat-num" id="stat-chars">0</span></span>
+        <span class="stat-item"><img src="/icons/ic_check2.svg" alt=""> 已校对 <span class="stat-num" id="stat-proofread">0</span></span>
+        <span class="stat-item"><img src="/icons/ic_list.svg" alt=""> 句子 <span class="stat-num" id="stat-sentences">0</span></span>
+        <span class="stat-item"><img src="/icons/ic_layout.svg" alt=""> 段落 <span class="stat-num" id="stat-paragraphs">0</span></span>
+    </div>
+</div>
+
+<!-- 笔记侧栏（右） -->
+<div class="mtxt-sidebar" id="sidebar">
+    <div class="mtxt-sidebar-head">
+        <h3><img src="/icons/ic_bookmark.svg" alt=""> 笔记</h3>
+        <button class="mtxt-toolbar-btn" onclick="toggleSidebar()"><img src="/icons/ic_close.svg" alt=""></button>
+    </div>
+    <div class="mtxt-sidebar-tabs" id="mtxt-note-tabs">
+        <button v-for="t in tabs" :key="t.key" class="mtxt-sidebar-tab" :class="{ active: activeTab === t.key }" :data-tab="t.key" v-on:click="switchTab(t.key)">${t.label}</button>
+    </div>
+    <div class="mtxt-sidebar-body" id="sidebar-body">
+        <div class="mtxt-empty"><img src="/icons/ic_bookmark.svg" alt=""><div>暂无书签</div></div>
+    </div>
+</div>
+
+<!-- 上下文菜单 -->
+<div class="mtxt-ctx-menu" id="ctx-menu">
+    <div class="mtxt-ctx-item" onclick="ctxAddBookmark()"><img src="/icons/ic_bookmark.svg" alt=""> 在此添加书签</div>
+    <div class="mtxt-ctx-item" onclick="ctxAddClip()"><img src="/icons/ic_star.svg" alt=""> 收藏该片段</div>
+    <div class="mtxt-ctx-item" onclick="ctxToggleHighlight()"><img src="/icons/ic_edit2.svg" alt=""> 高亮划线</div>
+    <div class="mtxt-ctx-sep"></div>
+    <div class="mtxt-ctx-item" onclick="ctxAddAnnotation()"><img src="/icons/ic_edit.svg" alt=""> 添加批注</div>
+    <div class="mtxt-ctx-item" onclick="ctxRecognizeAgain()"><img src="/icons/ic_refresh.svg" alt=""> 重新识别</div>
+    <div class="mtxt-ctx-item" onclick="ctxStreamRecognize()"><img src="/icons/ic_mic.svg" alt=""> 流式重识别</div>
+    <div class="mtxt-ctx-sep"></div>
+    <div class="mtxt-ctx-item" onclick="ctxProofEdit()"><img src="/icons/ic_edit.svg" alt=""> 校对该句</div>
+    <div class="mtxt-ctx-item" onclick="ctxT2sSentence()"><img src="/icons/ic_globe.svg" alt=""> 繁简转换</div>
+</div>
+
+<!-- 句子编辑弹窗（校对模式） -->
+<div class="mtxt-edit-pop" id="edit-pop">
+    <div class="mtxt-edit-pop-orig" id="edit-orig">原文：</div>
+    <textarea id="edit-text" placeholder="编辑句子文本..."></textarea>
+    <div class="mtxt-edit-pop-actions">
+        <button class="mtxt-toolbar-btn" onclick="closeEditPop()">取消</button>
+        <button class="mtxt-toolbar-btn" onclick="playCurrentEditingSentence()" title="播放本句音频方便校对"><img src="/icons/ic_play.svg" alt=""> 播放</button>
+        <button class="mtxt-toolbar-btn" onclick="ctxRecognizeAgain()">重新识别</button>
+        <button class="mtxt-toolbar-btn" onclick="proofT2sInEdit()" title="繁简转换编辑框文本"><img src="/icons/ic_globe.svg" alt=""> 繁简</button>
+        <button class="mtxt-toolbar-btn mtxt-btn-primary" onclick="saveSentenceEdit()">保存</button>
+    </div>
+</div>
+
+<!-- 校对记忆悬浮浮窗 -->
+<div class="mtxt-mem-popup" id="mem-popup">
+    <div class="mtxt-mem-popup-title"><img src="/icons/ic_warning.svg" alt=""> 此前校对记忆命中</div>
+    <div class="mtxt-mem-popup-options" id="mem-popup-options"></div>
+    <div class="mtxt-mem-popup-foot">点击选项快速替换</div>
+</div>
+
+<!-- 全文搜索替换弹窗 -->
+<div class="mtxt-replace-modal" id="replace-modal" onclick="closeReplaceModal(event)">
+    <div class="mtxt-replace-box" onclick="event.stopPropagation()">
+        <div class="mtxt-replace-head">
+            <h3><img src="/icons/ic_search.svg" alt=""> 全文搜索替换</h3>
+            <button class="mtxt-toolbar-btn" onclick="closeReplaceModal()"><img src="/icons/ic_close.svg" alt=""></button>
+        </div>
+        <div class="mtxt-replace-body">
+            <div class="mtxt-replace-row">
+                <label>查找</label>
+                <input type="text" id="replace-find" placeholder="输入要查找的文本">
+            </div>
+            <div class="mtxt-replace-row">
+                <label>替换为</label>
+                <input type="text" id="replace-replace" placeholder="输入替换文本">
+            </div>
+            <div class="mtxt-replace-opts">
+                <label><input type="checkbox" id="replace-regex"> 正则</label>
+                <label><input type="checkbox" id="replace-case" checked> 区分大小写</label>
+                <label><input type="checkbox" id="replace-current-chapter" checked> 仅当前章节</label>
+                <label><input type="checkbox" id="replace-memory" checked> 写入校对记忆</label>
+            </div>
+        </div>
+        <div class="mtxt-replace-foot">
+            <span class="info" id="replace-info">准备就绪</span>
+            <div class="actions">
+                <button class="mtxt-toolbar-btn" onclick="closeReplaceModal()">取消</button>
+                <button class="mtxt-toolbar-btn mtxt-btn-primary" onclick="executeReplaceAll()"><img src="/icons/ic_check2.svg" alt=""> 全部替换</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 并排对比弹窗 -->
+<div class="mtxt-compare-modal" id="compare-modal" onclick="closeCompareModal(event)">
+    <div class="mtxt-compare-box" onclick="event.stopPropagation()">
+        <div class="mtxt-compare-head">
+            <h3><img src="/icons/fm_compare.svg" alt=""> 校对前后对比</h3>
+            <button class="mtxt-toolbar-btn" onclick="closeCompareModal()"><img src="/icons/ic_close.svg" alt=""></button>
+        </div>
+        <div class="mtxt-compare-body">
+            <div class="mtxt-compare-col left">
+                <h4><img src="/icons/ic_doc.svg" alt=""> 校对前（原文）</h4>
+                <div id="compare-left"></div>
+            </div>
+            <div class="mtxt-compare-col right">
+                <h4><img src="/icons/ic_check2.svg" alt=""> 校对后</h4>
+                <div id="compare-right"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "stream_dialog.html" %}
+
+<!-- 阅读设置底部半屏面板 -->
+<div class="mtxt-sheet-mask" id="reader-settings-mask" onclick="window.MtxtReaderSettings && window.MtxtReaderSettings.hide()"></div>
+<div class="mtxt-bottom-sheet" id="reader-settings-sheet">
+    <div class="mtxt-sheet-header">
+        <h3><img src="/icons/ic_settings.svg" alt=""> 阅读设置</h3>
+        <button class="mtxt-toolbar-btn" onclick="window.MtxtReaderSettings.hide()"><img src="/icons/ic_close.svg" alt=""></button>
+    </div>
+    <div class="mtxt-sheet-body">
+        <div class="mtxt-setting-row">
+            <label>主题</label>
+            <div class="mtxt-theme-group" id="rs-theme-group">
+                <div class="mtxt-theme-btn" data-theme="white" style="background:#ffffff" title="极简白"></div>
+                <div class="mtxt-theme-btn" data-theme="eyecare" style="background:#cce8cf" title="护眼绿"></div>
+                <div class="mtxt-theme-btn" data-theme="parchment" style="background:#f4ecd8" title="羊皮纸"></div>
+                <div class="mtxt-theme-btn" data-theme="dark" style="background:#1a1a1a" title="夜间黑"></div>
+            </div>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>自定义背景色</label>
+            <div class="mtxt-color-row">
+                <input type="color" id="rs-custom-bg" value="#ffffff">
+                <span>背景颜色</span>
+            </div>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>自定义文字色</label>
+            <div class="mtxt-color-row">
+                <input type="color" id="rs-custom-text" value="#333333">
+                <span>文字颜色</span>
+            </div>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>字体</label>
+            <select id="rs-font-family">
+                <option value="Microsoft YaHei,PingFang SC,sans-serif">微软雅黑</option>
+                <option value="SimSun,serif">宋体</option>
+                <option value="SimHei,sans-serif">黑体</option>
+                <option value="KaiTi,serif">楷体</option>
+                <option value="FangSong,serif">仿宋</option>
+                <option value="Arial,sans-serif">Arial</option>
+                <option value="Times New Roman,serif">Times New Roman</option>
+            </select>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>字号<span class="mtxt-setting-value" id="rs-font-size-val">18px</span></label>
+            <input type="range" id="rs-font-size" min="14" max="32" step="1" value="18">
+        </div>
+        <div class="mtxt-setting-row">
+            <label>行高<span class="mtxt-setting-value" id="rs-line-height-val">1.8</span></label>
+            <input type="range" id="rs-line-height" min="1.4" max="2.8" step="0.1" value="1.8">
+        </div>
+        <div class="mtxt-setting-row">
+            <label>段落间距<span class="mtxt-setting-value" id="rs-para-spacing-val">24px</span></label>
+            <input type="range" id="rs-para-spacing" min="0" max="60" step="1" value="24">
+        </div>
+        <div class="mtxt-setting-row">
+            <label>水平边距<span class="mtxt-setting-value" id="rs-padding-h-val">32px</span></label>
+            <input type="range" id="rs-padding-h" min="8" max="80" step="1" value="32">
+        </div>
+        <div class="mtxt-setting-row mtxt-toggle-row">
+            <label style="margin:0">首行缩进</label>
+            <div class="mtxt-toggle" id="rs-indent-toggle"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 音效设置底部半屏面板 -->
+<div class="mtxt-sheet-mask" id="audio-fx-mask" onclick="window.MtxtAudioFx && window.MtxtAudioFx.hidePanel()"></div>
+<div class="mtxt-bottom-sheet" id="audio-fx-sheet">
+    <div class="mtxt-sheet-header">
+        <h3><img src="/icons/ic_volume_high.svg" alt=""> 音效设置</h3>
+        <button class="mtxt-toolbar-btn" onclick="window.MtxtAudioFx.hidePanel()"><img src="/icons/ic_close.svg" alt=""></button>
+    </div>
+    <div class="mtxt-sheet-body">
+        <div class="mtxt-setting-row mtxt-toggle-row">
+            <label style="margin:0">启用音效</label>
+            <div class="mtxt-toggle" id="fx-enabled-toggle"></div>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>声道输出</label>
+            <div class="mtxt-channel-group" id="fx-channel-group">
+                <div class="mtxt-channel-btn" data-channels="mono">单声道</div>
+                <div class="mtxt-channel-btn active" data-channels="stereo">双声道（立体声）</div>
+            </div>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>环绕音效预设</label>
+            <div class="mtxt-fx-preset-group" id="fx-preset-group">
+                <div class="mtxt-fx-preset-btn active" data-preset="standard">标准<span class="desc">原始声音</span></div>
+                <div class="mtxt-fx-preset-btn" data-preset="stereo-wide">立体宽广<span class="desc">扩展声场</span></div>
+                <div class="mtxt-fx-preset-btn" data-preset="surround">环绕声<span class="desc">全景包围</span></div>
+                <div class="mtxt-fx-preset-btn" data-preset="cinema">影院<span class="desc">沉浸低音</span></div>
+                <div class="mtxt-fx-preset-btn" data-preset="concert">演唱会<span class="desc">空间混响</span></div>
+                <div class="mtxt-fx-preset-btn" data-preset="vocal">人声增强<span class="desc">清晰对话</span></div>
+            </div>
+        </div>
+        <div class="mtxt-setting-row">
+            <label>音量增益<span class="mtxt-setting-value" id="fx-gain-val">100%</span></label>
+            <input type="range" id="fx-gain" min="0" max="200" step="1" value="100">
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/mtxt_reader.js') }}"></script>
+<script src="{{ asset('/js/ai_proofread.js') }}"></script>
+<script src="{{ asset('/js/mtxt_reader_settings.js') }}"></script>
+<script src="{{ asset('/js/mtxt_audio_fx.js') }}"></script>
+<script src="{{ asset('/js/mtxt/stream_sentence.js') }}"></script>
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script>
+/* mtxt_reader 页 Vue 挂载（置于业务 JS 之后，确保 switchNoteTab 已定义再包装）。
+ * 笔记侧栏 tab 渲染与激活态交给 Vue（delimiters ${} 避开 Jinja），
+ * 内容区列表渲染仍由 mtxt_reader.js 的 _renderNoteList / switchNoteTab 负责；
+ * mounted 时包装 window.switchNoteTab，使外部 onclick 触发后 Vue 高亮同步。
+ * 仅接管侧栏 tab，播放/章节/弹窗等保持原生。
+ */
+(function () {
+    var app = Vue.createApp({
+        delimiters: ['${', '}'],
+        data: function () {
+            return {
+                activeTab: 'bookmarks',
+                tabs: [
+                    { key: 'bookmarks', label: '书签' },
+                    { key: 'clips', label: '片段' },
+                    { key: 'annotations', label: '批注' }
+                ]
+            };
+        },
+        methods: {
+            switchTab: function (key) {
+                this.activeTab = key;
+                if (typeof window.switchNoteTab === 'function') {
+                    window.switchNoteTab(key);
+                }
+            }
+        },
+        mounted: function () {
+            var self = this;
+            if (typeof window.switchNoteTab === 'function') {
+                var orig = window.switchNoteTab;
+                window.switchNoteTab = function (key) {
+                    self.activeTab = key;
+                    return orig(key);
+                };
+            }
+        }
+    });
+    app.mount('#mtxt-note-tabs');
+})();
+</script>
+{% endblock %}

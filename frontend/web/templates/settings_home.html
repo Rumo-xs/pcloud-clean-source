@@ -1,0 +1,122 @@
+{% extends "layout.html" %}
+{% block title %}设置 - Smedia{% endblock %}
+{% block body_class %} settings-home-page{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ asset('/css/settings_home.css') }}">
+{% endblock %}
+{% block content %}
+<main class="settings-home" aria-label="设置中心">
+    <header class="sh-header">
+        <h1>设置</h1>
+        <span class="sh-local">本地媒体中心</span>
+    </header>
+
+    <label class="sh-search">
+        <img src="/icons/ic_search.svg" alt="">
+        <input id="sh-search" type="search" placeholder="搜索设置" autocomplete="off" aria-label="搜索设置">
+    </label>
+
+    <section class="sh-account" aria-label="当前账号">
+        <span class="sh-avatar"><img src="/icons/ic_user.svg" alt=""></span>
+        <span class="sh-account-copy">
+            <strong>{{ session.get('username', '用户') }}</strong>
+            <span>Smedia</span>
+        </span>
+        <span class="sh-account-dot" aria-hidden="true"></span>
+    </section>
+
+    <div class="sh-groups" id="sh-groups">
+        <section class="sh-group" data-group>
+            <h2>媒体</h2>
+            <div class="sh-card">
+                <a class="sh-row" href="/settings/video-mgr" data-search="视频管理 转码 刮削 字幕 播放">
+                    <span class="sh-icon"><img src="/icons/ic_video.svg" alt=""></span>
+                    <span class="sh-label">视频管理</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+                <a class="sh-row" href="/settings/books" data-search="书籍管理 图书 书架 扫描">
+                    <span class="sh-icon"><img src="/icons/ic_book.svg" alt=""></span>
+                    <span class="sh-label">书籍管理</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+                <a class="sh-row" href="/settings/inventory" data-search="统一库存 文件 索引 数据库">
+                    <span class="sh-icon"><i class="fas fa-database" aria-hidden="true"></i></span>
+                    <span class="sh-label">统一库存</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+            </div>
+        </section>
+
+        <section class="sh-group" data-group>
+            <h2>下载与安全</h2>
+            <div class="sh-card">
+                <a class="sh-row" href="/settings/torrent" data-search="种子管理 磁力 下载">
+                    <span class="sh-icon"><img src="/icons/ic_download.svg" alt=""></span>
+                    <span class="sh-label">种子管理</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+                <a class="sh-row" href="/settings/cili" data-search="下载与安全 下载器 隔离 防火墙">
+                    <span class="sh-icon"><i class="fas fa-shield-alt" aria-hidden="true"></i></span>
+                    <span class="sh-label">下载与安全</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+            </div>
+        </section>
+
+        <section class="sh-group" data-group>
+            <h2>AI 与加工</h2>
+            <div class="sh-card">
+                <a class="sh-row" href="/settings/ai" data-search="AI管理 人工智能 模型 提示词">
+                    <span class="sh-icon"><img src="/icons/ic_globe.svg" alt=""></span>
+                    <span class="sh-label">AI 管理</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+                <a class="sh-row" href="/settings/aihub" data-search="识别与模型 模型 识别 引擎">
+                    <span class="sh-icon"><img src="/icons/ic_cog.svg" alt=""></span>
+                    <span class="sh-label">识别与模型</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+                <a class="sh-row" href="/settings/mtxt" data-search="有声小说加工坊 转写 校对 音频">
+                    <span class="sh-icon"><img src="/icons/ic_doc.svg" alt=""></span>
+                    <span class="sh-label">有声小说加工坊</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+                <a class="sh-row" href="/settings/superres" data-search="超分推流 画质 超分辨率">
+                    <span class="sh-icon"><img src="/icons/ic_zap.svg" alt=""></span>
+                    <span class="sh-label">超分推流</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+            </div>
+        </section>
+
+        <section class="sh-group" data-group>
+            <h2>系统与扩展</h2>
+            <div class="sh-card">
+                <a class="sh-row" href="/settings/plugin" data-search="插件管理 扩展 插件">
+                    <span class="sh-icon"><img src="/icons/ic_package.svg" alt=""></span>
+                    <span class="sh-label">插件管理</span><span class="sh-chevron" aria-hidden="true"></span>
+                </a>
+            </div>
+        </section>
+    </div>
+
+    <p class="sh-empty" id="sh-empty" hidden>没有找到相关设置</p>
+    <footer class="sh-footer">Smedia · 私有云媒体中心</footer>
+</main>
+<script>
+(function () {
+    var input = document.getElementById('sh-search');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.sh-row'));
+    var groups = Array.prototype.slice.call(document.querySelectorAll('[data-group]'));
+    var empty = document.getElementById('sh-empty');
+    function filter() {
+        var q = (input.value || '').trim().toLowerCase();
+        var visible = 0;
+        rows.forEach(function (row) {
+            var groupTitle = row.closest('.sh-group').querySelector('h2').textContent;
+            var show = !q || (groupTitle + ' ' + row.dataset.search + ' ' + row.textContent).toLowerCase().indexOf(q) !== -1;
+            row.hidden = !show;
+            if (show) visible++;
+        });
+        groups.forEach(function (group) {
+            var any = Array.prototype.some.call(group.querySelectorAll('.sh-row'), function (row) { return !row.hidden; });
+            group.hidden = !any;
+        });
+        empty.hidden = visible !== 0;
+    }
+    input.addEventListener('input', filter);
+    filter();
+})();
+</script>
+{% endblock %}

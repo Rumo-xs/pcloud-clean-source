@@ -1,0 +1,44 @@
+<svg width="240" height="200" viewBox="0 0 240 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="musGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="musGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c6ff7" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="musGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="120" cy="110" rx="100" ry="60" fill="url(#musGlow)"/>
+  <!-- 唱片 -->
+  <g transform="translate(95, 110)">
+    <circle cx="0" cy="0" r="55" fill="url(#musGrad2)" stroke="url(#musGrad)" stroke-width="2"/>
+    <circle cx="0" cy="0" r="55" fill="#0a0e14" opacity="0.4"/>
+    <circle cx="0" cy="0" r="42" stroke="#22d3ee" stroke-width="1" fill="none" opacity="0.3"/>
+    <circle cx="0" cy="0" r="32" stroke="#22d3ee" stroke-width="1" fill="none" opacity="0.3"/>
+    <circle cx="0" cy="0" r="22" stroke="#22d3ee" stroke-width="1" fill="none" opacity="0.3"/>
+    <circle cx="0" cy="0" r="14" fill="url(#musGrad)"/>
+    <circle cx="0" cy="0" r="3" fill="#0a0e14"/>
+  </g>
+  <!-- 音符 -->
+  <g transform="translate(160, 60)">
+    <circle cx="0" cy="30" r="10" fill="url(#musGrad)"/>
+    <line x1="8" y1="30" x2="8" y2="-10" stroke="url(#musGrad)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M8 -10 Q22 -8 22 5" stroke="url(#musGrad)" stroke-width="3" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- 音波 -->
+  <g transform="translate(40, 110)" opacity="0.5">
+    <line x1="0" y1="0" x2="0" y2="-12" stroke="url(#musGrad)" stroke-width="2" stroke-linecap="round"/>
+    <line x1="6" y1="0" x2="6" y2="-20" stroke="url(#musGrad)" stroke-width="2" stroke-linecap="round"/>
+    <line x1="12" y1="0" x2="12" y2="-8" stroke="url(#musGrad)" stroke-width="2" stroke-linecap="round"/>
+    <line x1="18" y1="0" x2="18" y2="-18" stroke="url(#musGrad)" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <!-- 装饰 -->
+  <circle cx="40" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="210" cy="150" r="2" fill="#7c6ff7" opacity="0.5"/>
+  <circle cx="200" cy="170" r="2.5" fill="#22d3ee" opacity="0.5"/>
+</svg>

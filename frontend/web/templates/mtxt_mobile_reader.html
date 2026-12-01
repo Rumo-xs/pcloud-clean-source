@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>有声阅读 - Smedia</title>
+<link rel="icon" href="/icons/ic_book.svg">
+<link rel="stylesheet" href="{{ asset('/css/mtxt_mobile_reader.css') }}">
+</head>
+<body>
+<audio id="audio-el" preload="metadata" playsinline webkit-playsinline></audio>
+
+<div id="app">
+    <!-- 顶部悬浮信息条（按需浮现，不占布局高度） -->
+    <div id="top-hud">
+        <button class="hud-btn" id="hud-back" aria-label="返回" title="返回"></button>
+        <div class="hud-titles">
+            <span class="hud-book" id="hud-title-book">加载中…</span>
+            <span class="hud-ep" id="hud-title-ep"></span>
+        </div>
+        <button class="hud-btn" id="hud-speed" title="播放速度"></button>
+    </div>
+
+    <!-- 文本阅读区（11/12） -->
+    <div id="text-area">
+        <div id="scroll">
+            <div id="content" class="content"></div>
+        </div>
+    </div>
+
+    <!-- 底部声音控件（1/12）：返回 · 目录 · 播放/暂停 · 设置 · 下集 -->
+    <footer id="ctl-bar">
+        <div class="ctl-progress"><i id="prog-fill"></i></div>
+        <div class="ctl-grid">
+            <button class="ctl-btn" id="ctl-back" aria-label="返回" title="返回"></button>
+            <button class="ctl-btn" id="ctl-toc" title="目录"></button>
+            <button class="ctl-main" id="ctl-play" aria-label="播放/暂停" title="播放/暂停">
+                <span class="ctl-play-disc" id="play-disc"></span>
+            </button>
+            <button class="ctl-btn" id="ctl-settings" title="阅读与音效设置"></button>
+            <button class="ctl-btn" id="ctl-next" title="下一集"></button>
+        </div>
+    </footer>
+</div>
+
+<!-- ===== 底部菜单面板 ===== -->
+<div class="sheet-mask" id="sheet-mask"></div>
+<section id="sheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+        <div class="st">
+            <b id="st-book">有声书</b>
+            <span id="st-ep"></span>
+        </div>
+        <button class="x" id="sheet-close" aria-label="关闭"></button>
+    </div>
+
+    <!-- 传输控制条 -->
+    <div class="transport">
+        <span class="tr-time" id="tr-cur">0:00</span>
+        <div class="tr-main">
+            <div class="tr-slider">
+                <input type="range" id="tr-seek" min="0" max="1000" value="0" step="1">
+            </div>
+            <div class="tr-tools">
+                <div class="tr-btns">
+                    <button id="btn-seek-m15">-15s</button>
+                    <button id="btn-seek-p15">+15s</button>
+                </div>
+                <button class="tr-btn" id="tr-speed-btn" title="切换倍速">1x</button>
+            </div>
+        </div>
+        <span class="tr-time" id="tr-total">0:00</span>
+    </div>
+
+    <!-- Tab -->
+    <nav class="sheet-tabs">
+        <button class="stab active" data-tab="toc">目录</button>
+        <button class="stab" data-tab="display">显示</button>
+        <button class="stab" data-tab="fx">音效</button>
+    </nav>
+
+    <div class="sheet-body">
+        <!-- ===== 目录 ===== -->
+        <div class="tab-pane active" id="pane-toc">
+            <div class="pane-row" id="row-autonext" style="display:none">
+                <label>自动连播下一集</label>
+                <div class="tg on" id="tg-autonext"></div>
+            </div>
+            <div id="toc-body"></div>
+        </div>
+
+        <!-- ===== 显示 ===== -->
+        <div class="tab-pane" id="pane-display">
+            <div class="pane-title">背景颜色</div>
+            <div class="theme-chips" id="theme-chips">
+                <button class="theme-chip active" data-theme="white"><span class="tpre" style="background:#ffffff"></span>极简白</button>
+                <button class="theme-chip" data-theme="eyecare"><span class="tpre" style="background:#cce8cf"></span>护眼绿</button>
+                <button class="theme-chip" data-theme="parchment"><span class="tpre" style="background:#f4ecd8"></span>羊皮纸</button>
+                <button class="theme-chip" data-theme="dark"><span class="tpre" style="background:#191b20"></span>夜间黑</button>
+                <button class="theme-chip" data-theme="blue"><span class="tpre" style="background:#e3ecf7"></span>淡雅蓝</button>
+                <button class="theme-chip" data-theme="custom"><span class="tpre" style="background:conic-gradient(#f1c40f,#e74c3c,#9b59b6,#3498db,#2ecc71,#f1c40f)"></span>自定义</button>
+            </div>
+            <div class="custom-colors">
+                <label class="cc-item">背景<input type="color" id="cc-bg" value="#f7f2ea"></label>
+                <label class="cc-item">文字<input type="color" id="cc-fg" value="#33383e"></label>
+            </div>
+
+            <div class="set-label-row"><span>字体</span></div>
+            <div class="opt-chips" id="font-chips"></div>
+
+            <div class="set-label-row"><span>字号</span><span class="v" id="sz-val">19px</span></div>
+            <div style="display:flex;align-items:center;gap:10px">
+                <button class="tr-btn" id="sz-mn" style="flex:none">A-</button>
+                <input type="range" class="arm-range" id="sz-range" min="13" max="34" step="1" value="19">
+                <button class="tr-btn" id="sz-pl" style="flex:none">A+</button>
+            </div>
+
+            <div class="set-label-row"><span>行距</span><span class="v" id="lh-val">1.95</span></div>
+            <input type="range" class="arm-range" id="lh-range" min="1.3" max="3" step="0.05" value="1.95">
+
+            <div class="pane-row"><label>首行缩进</label><div class="tg on" id="tg-indent"></div></div>
+            <div class="pane-row"><label>跟随播放滚动</label><div class="tg on" id="tg-follow"></div></div>
+        </div>
+
+        <!-- ===== 音效（统一使用视频播放集成音效系统） ===== -->
+        <div class="tab-pane" id="pane-fx">
+            <div class="fx-bypass-row">
+                <span class="tg-label">音效增强</span>
+                <div class="tg on" id="tg-fx"></div>
+                <span class="hint">与视频播放音效系统通用</span>
+            </div>
+
+            <div class="pane-title" style="margin-top:8px">预设</div>
+            <div class="fx-preset-chips" id="fx-presets">
+                <button class="opt-chip fx-chip active" data-preset="none">原始</button>
+                <button class="opt-chip fx-chip" data-preset="vocal">人声</button>
+                <button class="opt-chip fx-chip" data-preset="bass">低音</button>
+                <button class="opt-chip fx-chip" data-preset="clear">清澈</button>
+                <button class="opt-chip fx-chip" data-preset="movie">影院</button>
+                <button class="opt-chip fx-chip" data-preset="night">夜间</button>
+                <button class="opt-chip fx-chip" data-preset="hall">音乐厅</button>
+                <button class="opt-chip fx-chip" id="fx-reset" title="重置全部音效">重置</button>
+            </div>
+
+            <div class="fx-row">
+                <div class="l"><span>低音 <span class="freq">200Hz</span></span><span class="val" id="fx-bass-val">0%</span></div>
+                <input type="range" class="arm-range" id="fx-bass" min="0" max="100" value="0">
+            </div>
+            <div class="fx-row">
+                <div class="l"><span>人声 <span class="freq">500Hz-1.5kHz</span></span><span class="val" id="fx-vocal-val">0%</span></div>
+                <input type="range" class="arm-range" id="fx-vocal" min="0" max="100" value="0">
+            </div>
+            <div class="fx-row">
+                <div class="l"><span>高音 <span class="freq">4k-10kHz</span></span><span class="val" id="fx-treble-val">0%</span></div>
+                <input type="range" class="arm-range" id="fx-treble" min="0" max="100" value="0">
+            </div>
+            <div class="fx-row">
+                <div class="l"><span>声道平衡</span><span class="val" id="fx-balance-val">0</span></div>
+                <input type="range" class="arm-range" id="fx-balance" min="-100" max="100" value="0">
+            </div>
+
+            <div class="pane-title">混响</div>
+            <div class="opt-chips" id="fx-reverbs">
+                <button class="opt-chip fx-chip active" data-rev="none">关闭</button>
+                <button class="opt-chip fx-chip" data-rev="room">房间</button>
+                <button class="opt-chip fx-chip" data-rev="cinema">影院</button>
+                <button class="opt-chip fx-chip" data-rev="hall">大厅</button>
+                <button class="opt-chip fx-chip" data-rev="plate">板式</button>
+            </div>
+            <div class="fx-row">
+                <div class="l"><span>混响湿度</span><span class="val" id="fx-wet-val">0%</span></div>
+                <input type="range" class="arm-range" id="fx-wet" min="0" max="100" value="0">
+            </div>
+            <div class="fx-note">音效引擎与视频播放器共用同一套集成音效系统，参数可跨设备保存。</div>
+        </div>
+    </div>
+</section>
+
+<script src="{{ asset('/js/csrf_guard.js') }}"></script>
+<script src="{{ asset('/js/audio_fx.js') }}"></script>
+<script src="{{ asset('/js/mtxt_mobile_reader.js') }}"></script>
+</body>
+</html>

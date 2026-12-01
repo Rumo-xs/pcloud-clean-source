@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smedia - 管理员登录</title>
+    <link rel="icon" href="/icons/ic_cog.svg">
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/aurora_interactive.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <style>
+        .login-card {
+            background: rgba(22, 27, 40, 0.85);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid rgba(91, 156, 245, 0.15);
+        }
+        .login-page {
+            background: radial-gradient(ellipse at 20% 30%, rgba(91, 156, 245, 0.08) 0%, transparent 50%),
+                        radial-gradient(ellipse at 80% 70%, rgba(67, 233, 123, 0.05) 0%, transparent 50%),
+                        var(--bg);
+        }
+        .login-logo {
+            font-size: 36px;
+            text-align: center;
+            margin-bottom: 8px;
+            line-height: 1;
+        }
+        .admin-badge {
+            display: inline-block;
+            padding: 3px 12px;
+            background: rgba(67, 233, 123, 0.15);
+            color: #43e97b;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        .login-btn {
+            background: linear-gradient(135deg, #43e97b, #38a169);
+            border: none;
+        }
+        .login-btn:hover {
+            opacity: 0.9;
+        }
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .back-link {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 12px;
+            color: var(--text3);
+        }
+        .back-link a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+    <script>
+        var _csrfToken = '';
+    </script>
+</head>
+<body>
+    <div class="login-page">
+        <div class="login-card">
+            <div class="login-logo"><img src="/icons/ic_cog.svg" alt="" class="icon-xl"></div>
+            <div class="login-title">管理控制台</div>
+            <div class="login-subtitle">Smedia Admin</div>
+            <div class="admin-badge">管理员专用</div>
+
+            <div class="login-field">
+                <label for="username">用户名</label>
+                <input type="text" id="username" autocomplete="username" placeholder="请输入管理员账号">
+            </div>
+
+            <div class="login-field">
+                <label for="password">密码</label>
+                <input type="password" id="password" autocomplete="current-password" placeholder="请输入管理员密码">
+            </div>
+
+            <button class="login-btn">登 录</button>
+
+            <div class="login-error" id="login-error"></div>
+
+            <div class="back-link">
+                <a href="/login">← 返回用户登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var usernameEl = document.getElementById('username');
+            var passwordEl = document.getElementById('password');
+            var loginBtn = document.querySelector('.login-btn');
+            var errorEl = document.getElementById('login-error');
+
+            fetch('/api/auth/csrf_token')
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d && d.csrf_token) _csrfToken = d.csrf_token;
+                })
+                .catch(function() {});
+
+            function showError(msg) {
+                errorEl.textContent = msg;
+            }
+
+            function doLogin() {
+                var username = usernameEl.value.trim();
+                var password = passwordEl.value;
+
+                errorEl.textContent = '';
+
+                if (!username || !password) {
+                    showError('请输入用户名和密码');
+                    return;
+                }
+
+                loginBtn.disabled = true;
+
+                fetch('/api/auth/admin_login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': _csrfToken
+                    },
+                    body: JSON.stringify({ username: username, password: password })
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        window.location.href = '/admin/dashboard';
+                    } else {
+                        showError(data.message || '登录失败，请检查用户名和密码');
+                        loginBtn.disabled = false;
+                    }
+                })
+                .catch(function() {
+                    showError('服务器错误，请稍后重试');
+                    loginBtn.disabled = false;
+                });
+            }
+
+            loginBtn.addEventListener('click', doLogin);
+
+            passwordEl.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') doLogin();
+            });
+
+            usernameEl.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') passwordEl.focus();
+            });
+
+            setTimeout(function() { usernameEl.focus(); }, 200);
+        });
+    </script>
+</body>
+</html>

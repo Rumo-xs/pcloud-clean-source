@@ -1,0 +1,1828 @@
+{% extends "layout.html" %}
+{% block title %}影视库 - Smedia{% endblock %}
+{% block content %}
+
+<style>
+:root {
+    --bg: #0a0e17;
+    --bg2: #111827;
+    --bg3: #1f2937;
+    --bg-card: #141b2d;
+    --border: #2d3748;
+    --border-strong: #4a5568;
+    --accent: #6366f1;
+    --accent-hover: #4f46e5;
+    --accent-glow: rgba(99, 102, 241, 0.15);
+    --text: #f9fafb;
+    --text2: #9ca3af;
+    --text3: #6b7280;
+    --glass: rgba(255,255,255,0.04);
+    --glass-hover: rgba(255,255,255,0.08);
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --purple: #8b5cf6;
+    --teal: #14b8a6;
+    --orange: #f97316;
+    --dur: 0.3s;
+}
+html.theme-light {
+    --bg: #f6f9fd;
+    --bg2: #ffffff;
+    --bg3: #eef3fa;
+    --bg-card: #ffffff;
+    --border: rgba(30,64,124,0.10);
+    --border-strong: rgba(30,64,124,0.16);
+    --accent: #2f9be6;
+    --accent-hover: #1c8dd6;
+    --accent-glow: rgba(47,155,230,0.12);
+    --text: #16263f;
+    --text2: #4a5d7a;
+    --text3: #8a9bb5;
+    --glass: rgba(30,64,124,0.04);
+    --glass-hover: rgba(30,64,124,0.07);
+}
+
+/* 顶栏为 fixed，全局 .main-area 已留出 var(--nav-h) 顶部内边距。
+   这里只负责满宽铺开与最小高度，**不要**再加 padding-top，否则会与全局内边距叠加，
+   顶部出现一条空白带（顶栏与频道条之间的大留白）。 */
+.video-library {
+    min-height: calc(100vh - var(--nav-h));
+    background: var(--bg);
+}
+
+/* 原来写成 `.video-library .main-area` —— 方向反了：实际 DOM 是
+   .main-area > .page-content > .video-library，祖先永远匹配不到后代。
+   所以 padding:0 从未生效，页面一直白吃 66px(顶栏) + 28px(page-content) 的双重留白。
+
+   ⚠ 必须分开写：
+     · .main-area 的 padding-top 是给 position:fixed 的顶栏让位的，**不能清**，
+       清了内容就会被顶栏压住；
+     · 真正多余的是 .page-content 的 padding: 28px 32px。
+   其余方向（左右/下）一并清零，让内容撑满宽度。 */
+body.video-page .main-area,
+.main-area:has(.video-library) {
+    padding-left: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    max-width: none;
+    margin: 0;
+    width: 100%;
+}
+
+body.video-page .page-content,
+.page-content:has(.video-library) {
+    padding: 0 !important;
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+}
+
+/* 频道/搜索条：全局 sticky（top: var(--nav-h)），滚动后吸附在固定顶栏正下方。
+   隐藏时用 margin-top 负值把自身收掉（按自身高度，不依赖任何硬编码像素），
+   从而与顶栏同步离开视口，不会"悬空常驻"。 */
+.video-header {
+    background: var(--bg2);
+    /* 顶部导航栏是 fixed（66px），内容已经靠 .main-area 的 padding-top 让过位了，
+       这里再加 padding-top 就是第二层留白，频道栏会"飘"在中间。 */
+    padding: 0 32px 16px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 998;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    transition: margin-top 0.35s var(--ease), opacity 0.3s var(--ease);
+}
+
+/* 顶栏上滑收起时，本条同步收起（margin-top 负一个自身高度） */
+body:has(.topnav.scrolled-down) .video-header,
+body:has(.topnav.nav-hidden) .video-header,
+.video-header.header-hidden {
+    margin-top: calc(-1 * var(--vh-h, 0px));
+    opacity: 0;
+    pointer-events: none;
+}
+
+.video-channel-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    position: relative;
+}
+
+.video-channel-tab {
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    color: var(--text2);
+    background: var(--glass);
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--dur);
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.video-channel-tab:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.video-channel-tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
+}
+
+.video-search-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.video-search-input {
+    padding: 10px 16px 10px 40px;
+    width: 280px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 14px;
+    transition: all var(--dur);
+}
+
+.video-search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+    width: 340px;
+}
+
+.video-search-input::placeholder {
+    color: var(--text3);
+}
+
+.video-search-btn {
+    padding: 10px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all var(--dur);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.video-search-btn:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.video-content {
+    padding: 24px 32px;
+    background: var(--bg);
+}
+
+.video-carousel-section {
+    margin-bottom: 32px;
+}
+
+.video-carousel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.video-carousel-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.video-carousel-title svg {
+    width: 20px;
+    height: 20px;
+    color: var(--accent);
+}
+
+.video-carousel-nav {
+    display: flex;
+    gap: 8px;
+}
+
+.video-carousel-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--dur);
+}
+
+.video-carousel-btn:hover {
+    background: var(--glass-hover);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.video-carousel-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* 焦点轮播容器 */
+.video-carousel-stage {
+    position: relative;
+    height: 28vh;
+    min-height: 196px;
+    max-height: 336px;
+    perspective: 1200px;
+    overflow: hidden;
+}
+
+/* 每张卡片绝对定位交叠 */
+.video-carousel-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 448px;
+    height: 252px;
+    /* 下沿比上沿更圆：底部压着 overlay 的深色渐变，等半径圆弧会被"吃"成直角，
+       看起来就是"下边缘有棱角"（与手机端 .m-carousel-card 同一处理方式）。 */
+    border-radius: 14px 14px 20px 20px;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+    transform-origin: center center;
+}
+
+/* 焦点卡片（中间最大） */
+.video-carousel-card.focus {
+    z-index: 10;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    box-shadow: 0 16px 48px rgba(99, 102, 241, 0.25), 0 6px 24px rgba(0, 0, 0, 0.5);
+    border-color: var(--accent);
+    /* 焦点卡片下沿再大一点，与手机端 .focus 的 22px 对齐 */
+    border-radius: 14px 14px 26px 26px;
+}
+
+/* 左侧卡片 */
+.video-carousel-card.left-1 {
+    z-index: 8;
+    transform: translate(calc(-50% - 230px), -50%) scale(0.75);
+    opacity: 0.7;
+    filter: brightness(0.6);
+}
+
+/* 右侧卡片 */
+.video-carousel-card.right-1 {
+    z-index: 8;
+    transform: translate(calc(-50% + 230px), -50%) scale(0.75);
+    opacity: 0.7;
+    filter: brightness(0.6);
+}
+
+/* 左侧第二张 */
+.video-carousel-card.left-2 {
+    z-index: 6;
+    transform: translate(calc(-50% - 390px), -50%) scale(0.58);
+    opacity: 0.35;
+    filter: brightness(0.4);
+}
+
+/* 右侧第二张 */
+.video-carousel-card.right-2 {
+    z-index: 6;
+    transform: translate(calc(-50% + 390px), -50%) scale(0.58);
+    opacity: 0.35;
+    filter: brightness(0.4);
+}
+
+/* 隐藏的卡片 */
+.video-carousel-card.hidden {
+    z-index: 1;
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.video-carousel-card:hover:not(.focus) {
+    opacity: 0.85;
+    filter: brightness(0.8);
+}
+
+.video-carousel-thumb {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.video-carousel-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s ease;
+}
+
+.video-carousel-card.focus:hover .video-carousel-thumb img {
+    transform: scale(1.05);
+}
+
+/* 焦点卡片底部渐变信息 */
+.video-carousel-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 14px 20px;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 50%, transparent 100%);
+}
+
+.video-carousel-duration {
+    font-size: 15px;
+    color: #fff;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 10px;
+}
+
+.video-carousel-duration svg {
+    width: 16px;
+    height: 16px;
+}
+
+.video-carousel-title-text {
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+}
+
+.video-carousel-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+}
+
+.video-carousel-stat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.video-carousel-stat svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* 非焦点卡片隐藏文字信息 */
+.video-carousel-card:not(.focus) .video-carousel-title-text,
+.video-carousel-card:not(.focus) .video-carousel-stats {
+    display: none;
+}
+
+/* 指示器 */
+.video-carousel-indicators {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.video-carousel-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: all var(--dur);
+}
+
+.video-carousel-indicator.active {
+    width: 28px;
+    border-radius: 4px;
+    background: var(--accent);
+}
+
+.video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 24px;
+}
+
+.video-card {
+    cursor: pointer;
+    transition: all var(--dur);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 260px;
+}
+
+.video-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-strong);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.video-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.video-thumb {
+    position: relative;
+    flex: 4 1 0;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    background: var(--bg3);
+}
+
+.video-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+}
+
+.video-card:hover .video-thumb img {
+    transform: scale(1.08);
+}
+
+.video-card-dynamic {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+    z-index: 1;
+    background: var(--bg3);
+}
+
+.video-card:hover .video-card-dynamic {
+    transform: scale(1.08);
+}
+
+.video-duration {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    padding: 4px 10px;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(4px);
+    color: #fff;
+    font-size: 12px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 4;
+}
+
+.video-progress-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    z-index: 2;
+}
+.video-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+    transition: width 0.3s;
+}
+.video-progress-time {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    padding: 3px 8px;
+    background: rgba(99, 102, 241, 0.9);
+    color: #fff;
+    font-size: 10px;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    z-index: 3;
+}
+
+.video-actors-overlay {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    height: 10%;
+    width: 20%;
+    background: linear-gradient(to top left, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.65) 60%, transparent 100%);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 500;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 3px 8px;
+    box-sizing: border-box;
+    overflow: hidden;
+    z-index: 3;
+    border-radius: 0 0 0 8px;
+}
+.video-actors-overlay .video-actors-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.video-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 3px 10px;
+    background: rgba(239, 68, 68, 0.9);
+    color: #fff;
+    font-size: 11px;
+    border-radius: 4px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 4;
+}
+
+.video-badge.subtitle {
+    background: rgba(99, 102, 241, 0.9);
+}
+
+.video-badge.new {
+    background: rgba(16, 185, 129, 0.9);
+}
+
+.video-card-info {
+    padding: 6px 10px 8px;
+    flex: 1 1 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.video-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.video-meta-row {
+    display: none;
+}
+
+.video-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.video-meta-value {
+    color: var(--text2);
+}
+
+.video-card-tags {
+    display: none;
+}
+
+.video-card-tag {
+    padding: 3px 10px;
+    background: var(--glass);
+    border-radius: 12px;
+    font-size: 11px;
+    color: var(--text2);
+    border: 1px solid var(--border);
+    transition: all var(--dur);
+}
+
+.video-card-tag:hover {
+    background: rgba(99, 102, 241, 0.15);
+    color: var(--accent);
+    border-color: rgba(99, 102, 241, 0.3);
+}
+
+.video-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.video-card-stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.video-card-stat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.video-card-menu {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: all var(--dur);
+    font-size: 14px;
+    z-index: 10;
+}
+
+.video-card:hover .video-card-menu {
+    opacity: 1;
+}
+
+.video-card-menu:hover {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.video-favorite-btn {
+    position: absolute;
+    top: 8px;
+    right: 46px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: all var(--dur);
+    font-size: 14px;
+    z-index: 10;
+}
+
+.video-card:hover .video-favorite-btn {
+    opacity: 1;
+}
+
+.video-favorite-btn:hover {
+    background: rgba(239, 68, 68, 0.8);
+}
+
+.video-favorite-btn.active {
+    background: rgba(239, 68, 68, 0.9);
+    opacity: 1;
+}
+
+.video-card-check {
+    display: none;
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 24px;
+    height: 24px;
+    background: rgba(0,0,0,0.7);
+    border: 2px solid #fff;
+    border-radius: 6px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 11;
+    font-size: 12px;
+    color: #fff;
+}
+
+.video-card.batch-mode .video-card-check {
+    display: flex;
+}
+
+.video-card.selected .video-card-check {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.video-empty-state {
+    text-align: center;
+    padding: 80px 0;
+}
+
+.video-empty-icon {
+    font-size: 56px;
+    margin-bottom: 16px;
+}
+
+.video-empty-text {
+    font-size: 15px;
+    color: var(--text3);
+}
+
+@media (max-width: 1600px) {
+    .video-grid {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 18px;
+    }
+}
+
+@media (max-width: 1300px) {
+    .video-grid {
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 16px;
+    }
+}
+
+@media (max-width: 1000px) {
+    .video-grid {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+    }
+    
+    .video-search-input {
+        width: 180px;
+    }
+    
+    .video-search-input:focus {
+        width: 220px;
+    }
+}
+
+@media (max-width: 700px) {
+    .video-header {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px 20px;
+    }
+    
+    .video-channel-tabs {
+        justify-content: center;
+    }
+    
+    .video-search-bar {
+        justify-content: center;
+    }
+    
+    .video-search-input {
+        width: 100%;
+        max-width: 300px;
+    }
+    
+    .video-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+        padding: 16px;
+    }
+}
+
+.video-filter-bar {
+    background: var(--bg2);
+    padding: 14px 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.video-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.video-filter-label {
+    font-size: 13px;
+    color: var(--text3);
+    white-space: nowrap;
+}
+
+.video-filter-select {
+    padding: 6px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur);
+}
+
+.video-filter-select:hover {
+    border-color: var(--accent);
+}
+
+.video-filter-select:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.video-filter-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.btn-sm {
+    padding: 6px 14px;
+    font-size: 13px;
+    border-radius: 6px;
+}
+
+.video-card.batch-mode .video-card-check {
+    display: flex;
+}
+
+.video-card-check {
+    display: none;
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 24px;
+    height: 24px;
+    background: rgba(0,0,0,0.7);
+    border: 2px solid #fff;
+    border-radius: 4px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+    font-size: 14px;
+    color: #fff;
+}
+
+.video-card.selected .video-card-check {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.video-card.selected {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+    box-shadow: 0 0 16px rgba(var(--accent-rgb, 88,101,242), 0.5);
+}
+
+.video-card.batch-mode {
+    cursor: pointer;
+}
+
+.video-card.batch-mode:hover .video-thumb img {
+    opacity: 0.85;
+}
+
+.video-card-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.video-card-tag {
+    padding: 2px 8px;
+    background: var(--glass);
+    border-radius: 4px;
+    font-size: 11px;
+    color: var(--text3);
+}
+
+.video-card-rating {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--warning);
+}
+
+.video-card-year {
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.video-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: all var(--dur);
+}
+
+.video-modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.video-modal {
+    background: var(--bg3);
+    border-radius: 12px;
+    width: 90%;
+    max-width: 600px;
+    max-height: 85vh;
+    overflow: hidden;
+    transform: scale(0.95) translateY(20px);
+    transition: all var(--dur);
+}
+
+.video-modal-overlay.active .video-modal {
+    transform: scale(1) translateY(0);
+}
+
+.video-modal-header {
+    padding: 16px 20px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.video-modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.video-modal-close {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--glass);
+    border: none;
+    border-radius: 8px;
+    color: var(--text2);
+    cursor: pointer;
+    font-size: 18px;
+    transition: all var(--dur);
+}
+
+.video-modal-close:hover {
+    background: var(--danger);
+    color: #fff;
+}
+
+.video-modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    max-height: calc(85vh - 120px);
+}
+
+.video-form-group {
+    margin-bottom: 16px;
+}
+
+.video-form-label {
+    display: block;
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 6px;
+}
+
+.video-form-input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    transition: all var(--dur);
+    box-sizing: border-box;
+}
+
+.video-form-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.video-form-input::placeholder {
+    color: var(--text3);
+}
+
+.video-form-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    transition: all var(--dur);
+    resize: vertical;
+    min-height: 80px;
+    box-sizing: border-box;
+}
+
+.video-form-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.video-form-row {
+    display: flex;
+    gap: 12px;
+}
+
+.video-form-row .video-form-group {
+    flex: 1;
+}
+
+.video-form-hint {
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 4px;
+}
+
+.video-rating-stars {
+    display: flex;
+    gap: 4px;
+}
+
+.video-rating-star {
+    font-size: 24px;
+    cursor: pointer;
+    transition: transform var(--dur);
+}
+
+.video-rating-star:hover {
+    transform: scale(1.1);
+}
+
+.video-rating-star.active {
+    color: var(--warning);
+}
+
+.video-rating-star.inactive {
+    color: var(--text3);
+}
+
+.video-modal-footer {
+    padding: 16px 20px;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.video-modal-btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--dur);
+    border: none;
+}
+
+.video-modal-btn-cancel {
+    background: var(--glass);
+    color: var(--text2);
+}
+
+.video-modal-btn-cancel:hover {
+    background: var(--glass-hover);
+}
+
+.video-modal-btn-save {
+    background: var(--accent);
+    color: #fff;
+}
+
+.video-modal-btn-save:hover {
+    background: var(--accent-hover);
+}
+
+.video-form-error {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.video-card-menu {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.7);
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: all var(--dur);
+    font-size: 16px;
+    z-index: 10;
+}
+
+.video-card:hover .video-card-menu {
+    opacity: 1;
+}
+
+.video-card-menu:hover {
+    background: rgba(0, 0, 0, 0.9);
+}
+
+.video-favorite-btn {
+    position: absolute;
+    top: 6px;
+    right: 44px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.7);
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: all var(--dur);
+    font-size: 16px;
+    z-index: 10;
+}
+
+.video-card:hover .video-favorite-btn {
+    opacity: 1;
+}
+
+.video-favorite-btn:hover {
+    background: rgba(248, 81, 73, 0.9);
+    transform: scale(1.1);
+}
+
+.video-favorite-btn.active {
+    background: rgba(248, 81, 73, 0.9);
+    opacity: 1;
+}
+
+.video-context-menu {
+    position: fixed;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    padding: 6px 0;
+    min-width: 180px;
+    z-index: 1001;
+    display: none;
+}
+
+.video-context-menu.active {
+    display: block;
+}
+
+.video-context-menu-item {
+    padding: 10px 16px;
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all var(--dur);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.video-context-menu-item:hover {
+    background: var(--glass-hover);
+}
+
+.video-context-menu-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 6px 0;
+}
+
+/* 分页控件 */
+.video-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 24px 0;
+    flex-wrap: wrap;
+}
+
+.video-pagination-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text2);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+}
+
+.video-pagination-btn:hover:not(:disabled) {
+    background: var(--glass-hover);
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.video-pagination-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.video-pagination-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.video-pagination-ellipsis {
+    color: var(--text3);
+    padding: 0 4px;
+    font-size: 13px;
+}
+
+.video-pagination-jump {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 12px;
+    color: var(--text3);
+    font-size: 13px;
+}
+
+.video-pagination-jump input {
+    width: 60px;
+    padding: 6px 8px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    text-align: center;
+    font-family: inherit;
+}
+
+.video-pagination-jump input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.video-pagination-jump input:disabled {
+    opacity: 0.4;
+}
+
+/* 多选标签下拉框 */
+.video-multi-select {
+    position: relative;
+}
+
+.video-multi-select-toggle {
+    padding: 6px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur);
+    min-width: 80px;
+    text-align: left;
+    font-family: inherit;
+}
+
+.video-multi-select-toggle:hover {
+    border-color: var(--accent);
+}
+
+.video-multi-select-panel {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    max-height: 240px;
+    overflow-y: auto;
+    min-width: 180px;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.video-multi-select-panel.open {
+    display: block;
+}
+
+.video-multi-select-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text);
+    transition: background var(--dur);
+}
+
+.video-multi-select-item:hover {
+    background: var(--glass-hover);
+}
+
+.video-multi-select-item input {
+    cursor: pointer;
+}
+
+/* 清除筛选按钮高亮 */
+#filter-clear-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+
+/* 系列（视频包）筛选：加号框 + 已选芯片 */
+.video-channel-add {
+    font-weight: 700;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 12px;
+    min-width: 34px;
+}
+
+.video-channel-add.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+
+.video-channel-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 200px;
+}
+
+.video-channel-tag .video-channel-tag-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.video-channel-tag .video-channel-tag-x {
+    font-size: 14px;
+    opacity: 0.75;
+    cursor: pointer;
+}
+
+.video-channel-tag .video-channel-tag-x:hover {
+    opacity: 1;
+}
+
+/* 系列选择弹窗 */
+.video-series-picker {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 260px;
+    max-width: 360px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+    z-index: 1001;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    display: none;
+}
+
+.video-series-picker.open {
+    display: block;
+}
+
+.video-series-picker-empty {
+    padding: 12px;
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: center;
+}
+
+.video-series-picker-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text);
+    transition: background var(--dur);
+}
+
+.video-series-picker-item:hover {
+    background: var(--glass-hover);
+}
+
+.video-series-picker-item.active {
+    background: var(--glass-hover);
+    color: var(--accent);
+}
+
+.video-series-picker-count {
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+}
+
+/* ===== Hero 区（全宽大图 + 左侧文案） ===== */
+.vhero {
+    position: relative;
+    height: 468px;
+    border-radius: 24px;
+    overflow: hidden;
+    margin: 0 0 30px;
+    background: #0b0d14;
+    isolation: isolate;
+}
+.vhero-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center 32%;
+    transform: scale(1.04);
+    transition: transform 7s ease, background-image .35s ease;
+    z-index: 0;
+}
+.vhero:hover .vhero-bg { transform: scale(1.1); }
+.vhero-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+        linear-gradient(90deg, rgba(7,9,15,.94) 0%, rgba(7,9,15,.80) 34%, rgba(7,9,15,.18) 66%, rgba(7,9,15,0) 100%),
+        linear-gradient(0deg, rgba(7,9,15,.88) 0%, rgba(7,9,15,0) 58%);
+}
+.vhero-body {
+    position: absolute;
+    left: 56px;
+    bottom: 54px;
+    max-width: 620px;
+    z-index: 2;
+}
+.vhero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.16);
+    backdrop-filter: blur(10px);
+    color: #ffd6a5;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+}
+.vhero-kicker svg { width: 14px; height: 14px; }
+.vhero-title {
+    margin: 14px 0 0;
+    font-size: 42px;
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -1.2px;
+    color: #fff;
+    text-shadow: 0 4px 30px rgba(0,0,0,.6);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.vhero-meta {
+    margin-top: 12px;
+    font-size: 14px;
+    color: rgba(232,238,250,.78);
+    font-variant-numeric: tabular-nums;
+}
+.vhero-actions { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+.vhero-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 26px;
+    border: 0;
+    border-radius: 14px;
+    background: #fff;
+    color: #0b0d14;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 12px 32px rgba(0,0,0,.45);
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+.vhero-play:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+.vhero-play svg { width: 18px; height: 18px; }
+.vhero-ghost {
+    height: 48px;
+    padding: 0 20px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.18);
+    backdrop-filter: blur(12px);
+    color: #eef2fa;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .16s ease, transform .16s ease;
+}
+.vhero-ghost:hover { background: rgba(255,255,255,.18); transform: translateY(-2px); }
+.vhero-dots {
+    position: absolute;
+    right: 32px;
+    bottom: 30px;
+    display: flex;
+    gap: 7px;
+    z-index: 2;
+}
+.vhero-dots i {
+    width: 8px; height: 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.34);
+    cursor: pointer;
+    transition: width .22s ease, background .22s ease;
+}
+.vhero-dots i.on { width: 26px; background: #fff; }
+
+/* 原 3D 封面流只作数据源，不再显示（Hero 取代它） */
+#video-carousel-section { display: none !important; }
+
+@media (max-width: 768px) {
+    .vhero { height: 300px; border-radius: 18px; margin-bottom: 18px; }
+    .vhero-body { left: 18px; right: 18px; bottom: 20px; }
+    .vhero-title { font-size: 23px; letter-spacing: -.5px; }
+    .vhero-meta { font-size: 12px; margin-top: 8px; }
+    .vhero-actions { margin-top: 14px; gap: 8px; }
+    .vhero-play { height: 40px; padding: 0 18px; font-size: 13px; border-radius: 11px; }
+    .vhero-ghost { height: 40px; padding: 0 14px; font-size: 12.5px; border-radius: 11px; }
+    .vhero-dots { right: 16px; bottom: 14px; }
+}
+</style>
+
+<link rel="stylesheet" href="{{ asset('/css/video_pc_layout.css') }}">
+
+<!-- 外部影视源（协议 v1）占位样式：未探测到外部源时入口整组隐藏 -->
+<link href="{{ asset('/css/video_source.css') }}" rel="stylesheet">
+
+<!-- 给 body 打标：清掉 .main-area / .page-content 的双重留白。
+     为什么不只用 CSS：`.video-library .main-area` 这种后代选择器方向是反的
+     （DOM 里 .video-library 是 .page-content 的子节点），:has() 又依赖 WebView 版本。
+     直接打 class 最稳。 -->
+<script>document.body.classList.add('video-page');</script>
+
+<div class="video-library vp-desktop">
+    <main class="vp-main">
+        <div class="vp-context-bar">
+            <nav class="vp-channels" id="channel-tabs" aria-label="视频频道">
+                <button class="video-channel-tab active" data-duration="">全部</button>
+                <button class="video-channel-tab" data-duration="long">长视频</button>
+                <button class="video-channel-tab" data-duration="short">短视频</button>
+                <button class="video-channel-tab video-channel-add" id="series-add-btn" type="button" title="添加系列筛选">＋</button>
+                <div class="video-series-picker" id="series-picker"></div>
+            </nav>
+            <label class="vp-search">
+                <img src="/icons/ic_search.svg" alt="">
+                <input type="text" class="video-search-input" id="video-search" placeholder="搜索标题、演员、导演...">
+                <button class="video-search-btn" onclick="performSearch()" aria-label="搜索"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
+            </label>
+        </div>
+        <div class="vp-page-head">
+            <div>
+                <span class="vp-eyebrow">媒体库</span>
+                <h1>影视</h1>
+            </div>
+            <div class="video-mode-tabs" id="video-mode-tabs">
+                <button class="video-mode-tab active" data-mode="local">本地影视</button>
+                <button class="video-mode-tab" data-mode="source" data-source-entry>外部影视源</button>
+            </div>
+        </div>
+
+        <section class="vhero" id="vhero" aria-label="精选视频">
+            <div class="vhero-bg" id="vhero-bg"></div>
+            <div class="vhero-shade"></div>
+            <div class="vhero-body">
+                <h2 class="vhero-title" id="vhero-title">加载中…</h2>
+                <div class="vhero-meta" id="vhero-meta"></div>
+                <div class="vhero-actions">
+                    <button class="vhero-play" onclick="vheroPlay()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        立即播放
+                    </button>
+                    <button class="vhero-ghost" onclick="carouselNext()">换一个</button>
+                </div>
+            </div>
+            <div class="vhero-dots" id="vhero-dots"></div>
+        </section>
+
+        <div class="video-carousel-section" id="video-carousel-section">
+            <div class="video-carousel-header">
+                <div class="video-carousel-title">热门播放</div>
+                <div class="video-carousel-nav">
+                    <button class="video-carousel-btn" onclick="carouselPrev()">‹</button>
+                    <button class="video-carousel-btn" onclick="carouselNext()">›</button>
+                </div>
+            </div>
+            <div class="video-carousel-stage" id="video-carousel-stage"></div>
+            <div class="video-carousel-indicators" id="video-carousel-indicators"></div>
+        </div>
+
+        <section class="vp-feed" aria-label="视频列表">
+            <div class="vp-section-head">
+                <div class="vp-section-title">
+                    <h2>推荐视频</h2>
+                    <span>本地媒体库</span>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="batch-select-btn" onclick="toggleBatchSelect()">批量选择</button>
+            </div>
+            <div class="video-filter-bar" id="video-filter-bar">
+                <div class="video-filter-group">
+                    <span class="video-filter-label">排序</span>
+                    <select class="video-filter-select" id="sort-by">
+                        <option value="index">默认</option>
+                        <option value="created">最近入库</option>
+                        <option value="size">文件大小</option>
+                        <option value="title">标题</option>
+                        <option value="rating">评分</option>
+                        <option value="year">年份</option>
+                    </select>
+                </div>
+                <div class="video-filter-group">
+                    <span class="video-filter-label">主演</span>
+                    <select class="video-filter-select" id="filter-actor"><option value="">全部</option></select>
+                </div>
+                <div class="video-filter-group">
+                    <span class="video-filter-label">年份</span>
+                    <select class="video-filter-select" id="filter-year"><option value="">全部</option></select>
+                </div>
+                <div class="video-filter-actions">
+                    <button class="btn btn-secondary btn-sm" id="filter-clear-btn">清除筛选</button>
+                    <button class="btn btn-primary btn-sm" id="batch-transcode-btn" onclick="batchTranscode()" style="display:none;">批量转码</button>
+                </div>
+            </div>
+            <div class="video-grid" id="video-grid"></div>
+            <div class="video-pagination" id="video-pagination"></div>
+            <div id="source-view"></div>
+        </section>
+    </main>
+</div>
+
+<div class="video-modal-overlay" id="metadata-modal">
+    <div class="video-modal">
+        <div class="video-modal-header">
+            <span class="video-modal-title">编辑视频元数据</span>
+            <button class="video-modal-close" onclick="closeMetadataModal()">×</button>
+        </div>
+        <div class="video-modal-body">
+            <form id="metadata-form">
+                <input type="hidden" id="metadata-path">
+                <div class="video-form-group">
+                    <label class="video-form-label">标题</label>
+                    <input type="text" class="video-form-input" id="metadata-title" placeholder="输入视频标题">
+                </div>
+                <div class="video-form-group">
+                    <label class="video-form-label">简介</label>
+                    <textarea class="video-form-textarea" id="metadata-description" placeholder="输入视频简介"></textarea>
+                </div>
+                <div class="video-form-row">
+                    <div class="video-form-group">
+                        <label class="video-form-label">年份</label>
+                        <input type="number" class="video-form-input" id="metadata-year" min="1900" max="2099" placeholder="年份">
+                    </div>
+                    <div class="video-form-group">
+                        <label class="video-form-label">导演</label>
+                        <input type="text" class="video-form-input" id="metadata-director" placeholder="导演姓名">
+                    </div>
+                </div>
+                <div class="video-form-group">
+                    <label class="video-form-label">演员</label>
+                    <input type="text" class="video-form-input" id="metadata-actors" placeholder="多个演员用逗号分隔">
+                    <div class="video-form-hint">提示：使用逗号分隔多个演员</div>
+                </div>
+                <div class="video-form-group">
+                    <label class="video-form-label">标签</label>
+                    <input type="text" class="video-form-input" id="metadata-tags" placeholder="多个标签用逗号分隔">
+                    <div class="video-form-hint">提示：使用逗号分隔多个标签</div>
+                </div>
+                <div class="video-form-group">
+                    <label class="video-form-label">评分</label>
+                    <div class="video-rating-stars" id="rating-stars">
+                        <span class="video-rating-star inactive" data-rating="1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></span>
+                        <span class="video-rating-star inactive" data-rating="2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></span>
+                        <span class="video-rating-star inactive" data-rating="3"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></span>
+                        <span class="video-rating-star inactive" data-rating="4"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></span>
+                        <span class="video-rating-star inactive" data-rating="5"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></span>
+                    </div>
+                </div>
+                <div class="video-form-error" id="form-error" style="display:none;"></div>
+            </form>
+        </div>
+        <div class="video-modal-footer">
+            <button class="video-modal-btn video-modal-btn-cancel" onclick="closeMetadataModal()">取消</button>
+            <button class="video-modal-btn video-modal-btn-save" onclick="saveMetadata()">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="video-context-menu" id="video-context-menu">
+    <div class="video-context-menu-item" onclick="openMetadataEditorFromMenu()">编辑元数据</div>
+    <div class="video-context-menu-divider"></div>
+    <div class="video-context-menu-item" onclick="playFromContextMenu()">播放</div>
+    <div class="video-context-menu-item" onclick="transcodeFromContextMenu()">格式转换</div>
+</div>
+
+<script src="{{ asset('/js/video_pc_inline.js') }}"></script>
+<script src="{{ asset('/js/video_frames_thumbnail.js') }}"></script>
+<script src="{{ asset('/js/video_source.js') }}"></script>
+{% endblock %}

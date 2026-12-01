@@ -1,0 +1,437 @@
+{% extends "layout.html" %}
+
+{% block title %}搜索结果 - Smedia{% endblock %}
+
+{% block content %}
+<div class="search-page">
+    <div class="search-header">
+        <div class="search-box-container">
+            <div class="search-box search-box-large">
+                <span class="search-icon"><img src="/icons/ic_search.svg" alt="" class="icon-md"></span>
+                <input type="text" id="search-input" placeholder="输入搜索关键词..." value="{{ keyword or '' }}">
+                <button class="search-btn" onclick="doSearch()">搜索</button>
+            </div>
+        </div>
+        
+        <div class="search-filter-bar">
+            <span class="filter-label">类型筛选:</span>
+            <div class="filter-pills">
+                <button class="filter-pill" id="filter-all" onclick="toggleFilter('all')">全部</button>
+                <button class="filter-pill" id="filter-video" onclick="toggleFilter('video')"><img src="/icons/ic_video.svg" alt="" class="icon-sm"> 视频</button>
+                <button class="filter-pill" id="filter-book" onclick="toggleFilter('book')"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 电子书</button>
+                <button class="filter-pill" id="filter-comic" onclick="toggleFilter('comic')"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 漫画</button>
+                <button class="filter-pill" id="filter-music" onclick="toggleFilter('music')"><img src="/icons/ic_music.svg" alt="" class="icon-sm"> 音乐</button>
+                <button class="filter-pill" id="filter-file" onclick="toggleFilter('file')"><img src="/icons/ic_folder.svg" alt="" class="icon-sm"> 文件</button>
+            </div>
+        </div>
+
+        <div class="search-stats" id="search-stats">
+            <span>共找到 <strong id="total-count">0</strong> 条结果</span>
+        </div>
+    </div>
+
+    <div class="search-results" id="search-results">
+        <div class="empty-state" id="loading-state">
+            <div class="empty-state-icon"><img src="/icons/ic_search.svg" alt="" class="icon-xl"></div>
+            <div class="empty-state-text">正在搜索中...</div>
+        </div>
+    </div>
+</div>
+
+<style>
+.search-page { max-width: 1400px; margin: 0 auto; }
+
+.search-header { margin-bottom: 24px; }
+
+.search-box-container { display: flex; justify-content: center; margin-bottom: 16px; }
+
+.search-box-large {
+    width: 600px; max-width: 100%;
+    padding: 0 20px; height: 44px;
+}
+.search-box-large input {
+    flex: 1; padding: 10px 0; font-size: 15px;
+}
+.search-box-large .search-icon { font-size: 16px; }
+.search-btn {
+    background: var(--accent); color: #fff; border: none;
+    padding: 8px 20px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all var(--dur);
+}
+.search-btn:hover { background: var(--accent2); }
+
+.search-filter-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    justify-content: center; padding: 12px 16px;
+    background: var(--glass); border-radius: var(--radius);
+}
+.filter-label { font-size: 13px; color: var(--text2); }
+.filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.search-stats {
+    text-align: center; padding: 8px 0;
+    font-size: 13px; color: var(--text3);
+}
+.search-stats strong { color: var(--accent); font-size: 16px; }
+
+.search-results { min-height: 400px; }
+
+.results-section { margin-bottom: 32px; }
+.section-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+.section-icon { font-size: 20px; }
+.section-title { font-size: 16px; font-weight: 600; color: var(--text); }
+.section-count {
+    font-size: 12px; color: var(--text3);
+    padding: 2px 8px; background: var(--glass); border-radius: var(--radius);
+}
+
+.results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.search-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; cursor: pointer;
+    transition: all var(--dur) var(--ease);
+}
+.search-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow); }
+.search-card-thumb {
+    aspect-ratio: 4/3; background: var(--bg3); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+}
+.search-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.search-card-thumb .icon-placeholder {
+    font-size: 32px; color: var(--text3);
+}
+.search-card-info { padding: 10px 12px; }
+.search-card-title {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 4px;
+}
+.search-card-meta {
+    font-size: 11px; color: var(--text3);
+    display: flex; justify-content: space-between;
+}
+.search-card-path {
+    font-size: 11px; color: var(--text3);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 4px;
+}
+
+.search-list {
+    display: flex; flex-direction: column; gap: 6px;
+}
+.search-list-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; transition: all var(--dur);
+}
+.search-list-item:hover { background: var(--card-hover); border-color: var(--accent); }
+.search-list-icon { font-size: 20px; flex-shrink: 0; }
+.search-list-info { flex: 1; min-width: 0; }
+.search-list-name {
+    font-size: 13px; color: var(--text); font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.search-list-path {
+    font-size: 11px; color: var(--text3);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.search-list-size {
+    font-size: 11px; color: var(--text3); flex-shrink: 0;
+}
+.search-list-actions {
+    flex-shrink: 0; display: flex; align-items: center; gap: 4px;
+}
+.search-dl-btn {
+    background: none; border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text2); cursor: pointer; font-size: 14px; padding: 4px 8px;
+    line-height: 1; transition: all var(--dur);
+}
+.search-dl-btn:hover {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+}
+
+@media (max-width: 600px) {
+    .search-box-large { width: 100%; }
+    .results-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+</style>
+
+<script>
+var currentKeyword = '{{ keyword or "" }}';
+var activeFilters = new Set();
+
+function formatSize(bytes) {
+    if (bytes === 0) return '0 B';
+    var k = 1024;
+    var sizes = ['B', 'KB', 'MB', 'GB'];
+    var i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+function formatDate(timestamp) {
+    if (!timestamp) return '-';
+    try {
+        var d = new Date(timestamp * 1000);
+        return d.toLocaleDateString('zh-CN');
+    } catch(e) {
+        return '-';
+    }
+}
+
+function toggleFilter(type) {
+    var btn = document.getElementById('filter-' + type);
+    if (type === 'all') {
+        activeFilters.clear();
+        document.querySelectorAll('.filter-pill').forEach(function(b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+    } else {
+        document.getElementById('filter-all').classList.remove('active');
+        if (activeFilters.has(type)) {
+            activeFilters.delete(type);
+            btn.classList.remove('active');
+        } else {
+            activeFilters.add(type);
+            btn.classList.add('active');
+        }
+        if (activeFilters.size === 0) {
+            document.getElementById('filter-all').classList.add('active');
+        }
+    }
+    doSearch();
+}
+
+function doSearch() {
+    var input = document.getElementById('search-input');
+    var keyword = input.value.trim();
+    if (!keyword) {
+        showAlert('请输入搜索关键词');
+        input.focus();
+        return;
+    }
+    currentKeyword = keyword;
+    performSearch(keyword);
+}
+
+function performSearch(keyword) {
+    var resultsContainer = document.getElementById('search-results');
+    resultsContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><img src="/icons/ic_search.svg" alt="" class="icon-xl"></div><div class="empty-state-text">正在搜索中...</div></div>';
+    
+    var types = Array.from(activeFilters).join(',');
+    var url = '/api/search?q=' + encodeURIComponent(keyword);
+    if (types) {
+        url += '&types=' + types;
+    }
+    
+    fetch(url)
+        .then(function(r) {
+            if (!r.ok) throw new Error('搜索失败');
+            return r.json();
+        })
+        .then(function(data) {
+            renderResults(data);
+        })
+        .catch(function(e) {
+            resultsContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><img src="/icons/ic_error.svg" alt="" class="icon-xl"></div><div class="empty-state-text">搜索失败: ' + e.message + '</div></div>';
+        });
+}
+
+function renderResults(data) {
+    if (!data.success) {
+        document.getElementById('search-results').innerHTML = 
+            '<div class="empty-state"><div class="empty-state-icon"><img src="/icons/ic_error.svg" alt="" class="icon-xl"></div><div class="empty-state-text">' + (data.error || '搜索失败') + '</div></div>';
+        return;
+    }
+    
+    var results = data.results;
+    var total = 0;
+    var html = '';
+    
+    var typeInfo = {
+        video: { icon: '<img src="/icons/ic_video.svg" alt="" class="icon-md">', label: '视频', render: renderVideoResults },
+        book: { icon: '<img src="/icons/ic_book.svg" alt="" class="icon-md">', label: '电子书', render: renderBookResults },
+        comic: { icon: '<img src="/icons/ic_book.svg" alt="" class="icon-md">', label: '漫画', render: renderComicResults },
+        music: { icon: '<img src="/icons/ic_music.svg" alt="" class="icon-md">', label: '音乐', render: renderMusicResults },
+        file: { icon: '<img src="/icons/ic_folder.svg" alt="" class="icon-md">', label: '文件', render: renderFileResults }
+    };
+    
+    for (var type in typeInfo) {
+        var items = results[type] || [];
+        total += items.length;
+        if (items.length > 0) {
+            html += '<div class="results-section">';
+            html += '<div class="section-header">';
+            html += '<span class="section-icon">' + typeInfo[type].icon + '</span>';
+            html += '<span class="section-title">' + typeInfo[type].label + '</span>';
+            html += '<span class="section-count">' + items.length + '</span>';
+            html += '</div>';
+            html += typeInfo[type].render(items);
+            html += '</div>';
+        }
+    }
+    
+    document.getElementById('total-count').textContent = total;
+    
+    if (total === 0) {
+        html = '<div class="empty-state"><div class="empty-state-icon"><img src="/icons/ic_info.svg" alt="" class="icon-xl"></div><div class="empty-state-text">未找到与 "' + data.keyword + '" 相关的内容</div></div>';
+    }
+    
+    document.getElementById('search-results').innerHTML = html;
+}
+
+function renderVideoResults(items) {
+    var html = '<div class="results-grid">';
+    items.forEach(function(item) {
+        html += '<div class="search-card" onclick="openVideo(\'' + encodeURIComponent(item.path) + '\')">';
+        html += '<div class="search-card-thumb">';
+        html += '<img src="' + item.thumbnail + '" alt="' + item.name + '">';
+        html += '</div>';
+        html += '<div class="search-card-info">';
+        html += '<div class="search-card-title">' + escapeHtml(item.name) + '</div>';
+        html += '<div class="search-card-meta">';
+        html += '<span>' + formatSize(item.size) + '</span>';
+        html += '<span>' + formatDate(item.modified) + '</span>';
+        html += '</div>';
+        html += '</div></div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+function renderBookResults(items) {
+    var html = '<div class="results-grid">';
+    items.forEach(function(item) {
+        html += '<div class="search-card" onclick="openBook(\'' + encodeURIComponent(item.path) + '\')">';
+        html += '<div class="search-card-thumb">';
+        html += '<img src="' + item.cover + '" alt="' + item.name + '">';
+        html += '</div>';
+        html += '<div class="search-card-info">';
+        html += '<div class="search-card-title">' + escapeHtml(item.name) + '</div>';
+        html += '<div class="search-card-meta">';
+        html += '<span>' + formatSize(item.size) + '</span>';
+        html += '<span>' + formatDate(item.modified) + '</span>';
+        html += '</div>';
+        html += '</div></div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+function renderComicResults(items) {
+    var html = '<div class="results-grid">';
+    items.forEach(function(item) {
+        html += '<div class="search-card" onclick="openComic(\'' + encodeURIComponent(item.path) + '\')">';
+        html += '<div class="search-card-thumb">';
+        html += '<span class="icon-placeholder"><img src="/icons/ic_book.svg" alt="" class="icon-xl"></span>';
+        html += '</div>';
+        html += '<div class="search-card-info">';
+        html += '<div class="search-card-title">' + escapeHtml(item.name) + '</div>';
+        html += '<div class="search-card-meta">';
+        html += '<span>' + formatSize(item.size) + '</span>';
+        html += '<span>' + formatDate(item.modified) + '</span>';
+        html += '</div>';
+        html += '</div></div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+function renderMusicResults(items) {
+    var html = '<div class="search-list">';
+    items.forEach(function(item) {
+        html += '<div class="search-list-item" onclick="openMusic(\'' + encodeURIComponent(item.path) + '\')">';
+        html += '<span class="search-list-icon"><img src="/icons/ic_music.svg" alt="" class="icon-md"></span>';
+        html += '<div class="search-list-info">';
+        html += '<div class="search-list-name">' + escapeHtml(item.name) + '</div>';
+        html += '<div class="search-list-path">' + escapeHtml(item.root) + '</div>';
+        html += '</div>';
+        html += '<div class="search-list-size">' + formatSize(item.size) + '</div>';
+        html += '</div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+function renderFileResults(items) {
+    var html = '<div class="search-list">';
+    var fileIcons = {
+        image: '<img src="/icons/ic_image.svg" alt="" class="icon-md">',
+        video: '<img src="/icons/ic_video.svg" alt="" class="icon-md">',
+        audio: '<img src="/icons/ic_music.svg" alt="" class="icon-md">',
+        book: '<img src="/icons/ic_book.svg" alt="" class="icon-md">',
+        comic: '<img src="/icons/ic_book.svg" alt="" class="icon-md">',
+        file: '<img src="/icons/ic_file.svg" alt="" class="icon-md">'
+    };
+    items.forEach(function(item) {
+        var icon = fileIcons[item.file_type] || fileIcons.file;
+        var pathEnc = encodeURIComponent(item.path);
+        html += '<div class="search-list-item" onclick="openFile(\'' + pathEnc + '\')">';
+        html += '<span class="search-list-icon">' + icon + '</span>';
+        html += '<div class="search-list-info">';
+        html += '<div class="search-list-name">' + escapeHtml(item.name) + '</div>';
+        html += '<div class="search-list-path">' + escapeHtml(item.path) + '</div>';
+        html += '</div>';
+        html += '<div class="search-list-size">' + formatSize(item.size) + '</div>';
+        html += '<div class="search-list-actions">';
+        html += '<button class="search-dl-btn" onclick="event.stopPropagation();downloadFile(\'' + pathEnc + '\')" title="下载">⬇</button>';
+        html += '</div>';
+        html += '</div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+function downloadFile(path) {
+    window.open('/api/file/download?path=' + path, '_blank');
+}
+
+function openVideo(path) {
+    window.location.href = '/player?video=' + path;
+}
+
+function openBook(path) {
+    window.location.href = '/reader?book=' + path;
+}
+
+function openComic(path) {
+    window.location.href = '/comic-reader?comic=' + path;
+}
+
+function openMusic(path) {
+    window.location.href = '/music#play=' + path;
+}
+
+function openFile(path) {
+    window.location.href = '/file?path=' + path;
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return text.replace(/&/g, '&amp;')
+               .replace(/</g, '&lt;')
+               .replace(/>/g, '&gt;')
+               .replace(/"/g, '&quot;');
+}
+
+document.getElementById('search-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        doSearch();
+    }
+});
+
+if (currentKeyword) {
+    performSearch(currentKeyword);
+}
+</script>
+{% endblock %}

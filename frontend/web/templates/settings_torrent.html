@@ -1,0 +1,165 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 种子管理 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- 种子管理 -->
+        <div class="settings-tab" id="tab-torrent">
+            <h1 class="page-title"><img src="/icons/ic_download.svg" alt="" class="icon-lg"> 种子管理</h1>
+            <p class="page-desc">检索并管理用户目录内的种子文件，支持模糊搜索与分页浏览</p>
+
+            <div class="guaxiao-subnav">
+                <div class="guaxiao-subnav-item active" data-subtab="workspace" onclick="switchTorrentSubtab('workspace')">
+                    <span class="nav-icon"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"></span>工作区
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="table" onclick="switchTorrentSubtab('table')">
+                    <span class="nav-icon"><img src="/icons/ic_list.svg" alt="" class="icon-sm"></span>数据表
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="files" onclick="switchTorrentSubtab('files')">
+                    <span class="nav-icon"><img src="/icons/ic_search.svg" alt="" class="icon-sm"></span>文件搜索
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="all_files" onclick="switchTorrentSubtab('all_files')">
+                    <span class="nav-icon"><img src="/icons/ic_file.svg" alt="" class="icon-sm"></span>全部文件
+                </div>
+            </div>
+
+            <!-- 工作区 -->
+            <div class="guaxiao-subtab" id="torrent-subtab-workspace">
+                <div class="settings-section">
+                    <h2 class="section-title">种子检索</h2>
+                    <div class="guaxiao-toolbar" style="margin-bottom:12px;">
+                        <button class="btn btn-primary" onclick="scanTorrents()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 扫描种子</button>
+                        <button class="btn btn-primary" onclick="parseAllTorrents()"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"> 解析全部种子</button>
+                        <button class="btn btn-secondary" onclick="switchTorrentSubtab('table')"><img src="/icons/ic_list.svg" alt="" class="icon-sm"> 查看列表</button>
+                        <button class="btn btn-secondary" onclick="switchTorrentSubtab('files')"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 搜索文件</button>
+                    </div>
+                    <div id="torrent-parse-progress" style="display:none;margin-bottom:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);font-size:12px;">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                            <span id="tr-parse-status">准备解析...</span>
+                            <span id="tr-parse-count">0 / 0</span>
+                        </div>
+                        <div style="width:100%;height:6px;background:var(--bg3);border-radius:var(--radius-sm);overflow:hidden;">
+                            <div id="tr-parse-bar" style="width:0%;height:100%;background:var(--accent);transition:width 0.3s;"></div>
+                        </div>
+                    </div>
+                    <div id="torrent-workspace">
+                        <div class="empty-state">
+                            <div class="empty-icon"><img src="/icons/ic_download.svg" alt="" class="icon-xl"></div>
+                            <div class="empty-text">点击"扫描种子"检索用户目录内的种子文件</div>
+                            <div class="empty-hint">扫描结果将以表格形式展示，支持模糊搜索与分页</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据表区域 -->
+            <div class="guaxiao-subtab" id="torrent-subtab-table" style="display:none;">
+                <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                    <button class="btn btn-primary" onclick="loadTorrentTable(true)"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                    <button class="btn btn-secondary" onclick="scanTorrents()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 重新扫描</button>
+                    <button class="btn btn-success" onclick="exportTorrentTable1()"><img src="/icons/ic_download.svg" alt="" class="icon-sm"> 导出Excel</button>
+                    <div style="display:flex;gap:6px;align-items:center;flex:1;min-width:220px;">
+                        <img src="/icons/ic_search.svg" alt="" class="icon-sm" style="opacity:0.6;">
+                        <input type="text" id="tr-tbl-search" placeholder="搜索种子名..." oninput="scheduleLoadTorrentTable()" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                    </div>
+                </div>
+                <div id="tr-tbl-summary" style="padding:6px 8px;margin-bottom:8px;font-size:12px;color:var(--text2);display:flex;gap:14px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);">
+                    <span>共 <b style="color:var(--text)">0</b> 条</span>
+                    <span>总大小 <b style="color:var(--text)">0</b></span>
+                </div>
+                <div id="torrent-table-container" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);overflow:auto;background:var(--card);">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">点击"刷新"或"扫描种子"加载数据</div>
+                </div>
+                <div id="torrent-table-pager" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:12px;color:var(--text2);">
+                </div>
+            </div>
+
+            <!-- 文件搜索 -->
+            <div class="guaxiao-subtab" id="torrent-subtab-files" style="display:none;">
+                <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                    <button class="btn btn-primary" onclick="parseAllTorrents()"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"> 解析全部种子</button>
+                    <div style="display:flex;gap:6px;align-items:center;flex:1;min-width:220px;">
+                        <img src="/icons/ic_search.svg" alt="" class="icon-sm" style="opacity:0.6;">
+                        <input type="text" id="tr-file-search" placeholder="搜索种子内的文件名..." oninput="scheduleSearchTorrentFiles()" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                    </div>
+                </div>
+                <div id="tr-file-search-progress" style="display:none;margin-bottom:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);font-size:12px;">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                        <span id="tr-file-parse-status">准备解析...</span>
+                        <span id="tr-file-parse-count">0 / 0</span>
+                    </div>
+                    <div style="width:100%;height:6px;background:var(--bg3);border-radius:var(--radius-sm);overflow:hidden;">
+                        <div id="tr-file-parse-bar" style="width:0%;height:100%;background:var(--accent);transition:width 0.3s;"></div>
+                    </div>
+                </div>
+                <div id="tr-file-summary" style="padding:6px 8px;margin-bottom:8px;font-size:12px;color:var(--text2);display:flex;gap:14px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);">
+                    <span>共 <b style="color:var(--text)">0</b> 条</span>
+                </div>
+                <div id="torrent-files-container" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);overflow:auto;background:var(--card);">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">输入关键词搜索种子内的文件</div>
+                </div>
+                <div id="torrent-files-pager" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:12px;color:var(--text2);">
+                </div>
+            </div>
+
+            <!-- 全部文件（表二：所有种子文件名汇集，已去重） -->
+            <div class="guaxiao-subtab" id="torrent-subtab-all_files" style="display:none;">
+                <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                    <button class="btn btn-primary" onclick="loadAllTorrentFiles(true)"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                    <button class="btn btn-success" onclick="exportTorrentTable2All()"><img src="/icons/ic_download.svg" alt="" class="icon-sm"> 导出Excel</button>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <img src="/icons/ic_layout.svg" alt="" class="icon-sm" style="opacity:0.6;">
+                        <select id="tr-all-files-type" onchange="loadAllTorrentFiles(true)" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px;">
+                            <option value="all">全部类型</option>
+                            <option value="video">视频</option>
+                            <option value="image">图片</option>
+                            <option value="archive">压缩</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="tr-all-files-summary" style="padding:6px 8px;margin-bottom:8px;font-size:12px;color:var(--text2);display:flex;gap:14px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);">
+                    <span>共 <b style="color:var(--text)">0</b> 条（已去重）</span>
+                </div>
+                <div id="torrent-all-files-container" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);overflow:auto;background:var(--card);">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">点击"刷新"加载全部文件</div>
+                </div>
+                <div id="torrent-all-files-pager" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:12px;color:var(--text2);">
+                </div>
+            </div>
+
+            <!-- 种子文件列表弹窗 -->
+            <div id="torrent-files-dialog" class="custom-dialog-overlay" style="display:none;align-items:flex-start;padding-top:8vh;" onclick="closeTorrentFilesDialog(event)">
+                <div class="custom-dialog-box" style="width:900px;max-width:95vw;max-height:82vh;display:flex;flex-direction:column;padding:0;overflow:hidden;" onclick="event.stopPropagation()">
+                    <div class="custom-dialog-title" style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                        <span style="font-size:16px;font-weight:600;"><img src="/icons/ic_list.svg" alt="" class="icon-md"> 种子内部文件</span>
+                        <button class="btn btn-sm btn-secondary" onclick="closeTorrentFilesDialog()">&times;</button>
+                    </div>
+                    <div class="custom-dialog-body" style="padding:16px 20px;flex:1;overflow:hidden;display:flex;flex-direction:column;min-height:0;">
+                        <div id="tr-files-dialog-info" style="padding:8px 10px;margin-bottom:10px;font-size:12px;color:var(--text2);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);">
+                            种子：<b id="tr-files-torrent-name" style="color:var(--text)">-</b>
+                        </div>
+                        <div id="tr-files-dialog-container" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);overflow:auto;background:var(--card);min-height:0;">
+                            <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">加载中...</div>
+                        </div>
+                        <div id="tr-files-dialog-pager" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:12px;color:var(--text2);">
+                        </div>
+                    </div>
+                    <div class="custom-dialog-footer" style="padding:12px 20px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border);">
+                        <button class="btn btn-success" onclick="exportTorrentTable2()"><img src="/icons/ic_download.svg" alt="" class="icon-sm"> 导出Excel</button>
+                        <button class="btn btn-secondary" onclick="closeTorrentFilesDialog()">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+<script src="{{ asset('/js/torrent_manage.js') }}"></script>
+{% endblock %}

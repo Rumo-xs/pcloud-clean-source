@@ -1,0 +1,1028 @@
+{% extends "layout.html" %}
+{% block head_extra %}
+<link href="/lib/video-js.css" rel="stylesheet">
+<script src="/lib/video.min.js"></script>
+<!-- HLS 已停用：hls.js 不再加载
+<script src="{{ asset('/lib/hls.min.js') }}"></script>
+-->
+{% endblock %}
+{% block content %}
+
+<style>
+html.theme-dark {
+    --bg: #0b0e14;
+    --bg2: #131722;
+    --bg3: #161b28;
+    --border: #2a3448;
+    --accent: #5b9cf5;
+    --text: #eef2f8;
+    --text2: #99a3ba;
+    --text3: #6b7a94;
+    --glass: rgba(255,255,255,0.05);
+    --glass-hover: rgba(255,255,255,0.08);
+    --dur: 0.2s;
+
+}
+
+/* 浅色对应色板 —— 由 docs/theme_fix/fix_player_theme.py 生成，保持与深色同样的变量集 */
+html.theme-light {
+    --bg: #F5F7FA;
+    --bg2: #FFFFFF;
+    --bg3: #EDF1F6;
+    --border: #E1E6EE;
+    --accent: #5b9cf5;
+    --text: #0A0E27;
+    --text2: #5A6072;
+    --text3: #8595A4;
+    --glass: rgba(10,14,39,0.04);
+    --glass-hover: rgba(10,14,39,0.08);
+    --dur: 0.2s;
+}
+
+.bilibili-player-page {
+    display: flex;
+    min-height: 100vh;
+    padding-top: 48px;
+    background: var(--bg);
+}
+
+.bilibili-player-main {
+    flex: 1;
+    padding: 20px 24px;
+    max-width: calc(100% - 340px);
+}
+
+.bilibili-player-section {
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    position: relative;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.bilibili-player-section .video-container {
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #000;
+    position: relative;
+}
+
+.bilibili-player-section .video-container video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.bilibili-player-top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 16px 20px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+}
+
+.bilibili-player-back {
+    padding: 7px 14px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(8px);
+    border: none;
+    border-radius: 20px;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.bilibili-player-back:hover {
+    background: rgba(255,255,255,0.25);
+}
+
+.bilibili-player-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    flex: 1;
+    margin: 0 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bilibili-player-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.bilibili-player-action-btn {
+    padding: 7px 14px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(8px);
+    border: none;
+    border-radius: 20px;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur);
+}
+
+.bilibili-player-action-btn:hover {
+    background: rgba(255,255,255,0.25);
+}
+
+.bilibili-video-info-bar {
+    background: var(--bg2);
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+}
+
+.bilibili-video-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 14px;
+    line-height: 1.5;
+}
+
+.bilibili-video-stats {
+    display: flex;
+    gap: 24px;
+    font-size: 13px;
+    color: var(--text3);
+    margin-bottom: 18px;
+}
+
+.bilibili-video-stats span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.bilibili-video-stats .stat-value {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.bilibili-video-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.bilibili-video-action-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 20px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    color: var(--text2);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all var(--dur);
+}
+
+.bilibili-video-action-item:hover {
+    background: var(--glass-hover);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+}
+
+.bilibili-video-action-item.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.bilibili-video-action-item .action-icon {
+    font-size: 18px;
+}
+
+.bilibili-player-sidebar {
+    width: 320px;
+    flex-shrink: 0;
+    padding: 20px 16px;
+    overflow-y: auto;
+    position: fixed;
+    right: 0;
+    top: 48px;
+    bottom: 0;
+    background: var(--bg);
+    border-left: 1px solid var(--border);
+}
+
+.bilibili-up-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px;
+    background: var(--bg2);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+}
+
+.bilibili-up-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--bg3);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.bilibili-up-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bilibili-up-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.bilibili-up-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.bilibili-up-followers {
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.bilibili-up-follow-btn {
+    padding: 8px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all var(--dur);
+}
+
+.bilibili-up-follow-btn:hover {
+    opacity: 0.9;
+    transform: scale(1.02);
+}
+
+.bilibili-episode-section {
+    background: var(--bg2);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+}
+
+.bilibili-episode-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.bilibili-episode-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.bilibili-episode-count {
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.bilibili-episode-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.bilibili-episode-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all var(--dur);
+    font-size: 14px;
+    color: var(--text2);
+}
+
+.bilibili-episode-item:hover {
+    background: var(--glass-hover);
+}
+
+.bilibili-episode-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.bilibili-episode-num {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--glass);
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.bilibili-episode-item.active .bilibili-episode-num {
+    background: var(--accent);
+    color: #fff;
+}
+
+.bilibili-tags-section {
+    background: var(--bg2);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+}
+
+.bilibili-tags-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 14px;
+}
+
+.bilibili-tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bilibili-tag-item {
+    padding: 5px 12px;
+    background: var(--glass);
+    border-radius: 14px;
+    font-size: 12px;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all var(--dur);
+    border: 1px solid var(--border);
+}
+
+.bilibili-tag-item:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: rgba(91,156,245,0.3);
+}
+
+.bilibili-related-section {
+    background: var(--bg2);
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid var(--border);
+}
+
+.bilibili-related-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 14px;
+}
+
+.bilibili-related-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.bilibili-related-item {
+    display: flex;
+    gap: 12px;
+    cursor: pointer;
+    transition: all var(--dur);
+    padding: 8px;
+    border-radius: 8px;
+}
+
+.bilibili-related-item:hover {
+    background: var(--glass-hover);
+}
+
+.bilibili-related-thumb {
+    width: 128px;
+    height: 72px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--bg3);
+    position: relative;
+}
+
+.bilibili-related-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bilibili-related-duration {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    padding: 2px 6px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font-size: 10px;
+    border-radius: 3px;
+}
+
+.bilibili-related-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.bilibili-related-title-text {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+
+.bilibili-related-author {
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 3px;
+}
+
+.bilibili-related-stats {
+    font-size: 11px;
+    color: var(--text3);
+}
+
+@media (max-width: 900px) {
+    .bilibili-player-page {
+        flex-direction: column;
+    }
+    .bilibili-player-main {
+        max-width: 100%;
+        padding: 12px;
+    }
+    .bilibili-player-sidebar {
+        position: static;
+        width: 100%;
+        padding: 0 12px 20px;
+        overflow-y: visible;
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+    .bilibili-player-section .video-container {
+        aspect-ratio: 16/9;
+    }
+    .bilibili-player-top-bar {
+        padding: 12px 16px;
+    }
+    .bilibili-player-title {
+        font-size: 14px;
+    }
+    .bilibili-video-title {
+        font-size: 17px;
+    }
+    .bilibili-video-stats {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 576px) {
+    .bilibili-player-page {
+        padding-top: 0;
+    }
+    .bilibili-player-main {
+        padding: 0;
+        max-width: 100%;
+    }
+    .bilibili-player-section {
+        border-radius: 0;
+        margin-bottom: 0;
+        box-shadow: none;
+    }
+    .bilibili-player-section .video-container {
+        aspect-ratio: 16/9;
+        height: auto;
+        max-height: 50vh;
+    }
+    .bilibili-player-section .video-container video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .bilibili-player-top-bar {
+        padding: 60px 12px 12px;
+        background: linear-gradient(to bottom, rgba(0,0,0,0.9), rgba(0,0,0,0.6), transparent);
+    }
+    .bilibili-player-title {
+        font-size: 14px;
+        margin: 0 10px;
+        max-width: 60%;
+    }
+    .bilibili-player-back {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+    .bilibili-player-action-btn {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+    .bilibili-video-info-bar {
+        margin: 0;
+        padding: 16px;
+        border-radius: 0;
+        border: none;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+    }
+    .bilibili-video-title {
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 12px;
+        line-height: 1.5;
+    }
+    .bilibili-video-stats {
+        gap: 16px;
+        margin-bottom: 14px;
+        font-size: 13px;
+    }
+    .bilibili-video-actions {
+        padding-top: 12px;
+        gap: 8px;
+    }
+    .bilibili-video-action-item {
+        flex: 1;
+        justify-content: center;
+        min-width: 70px;
+        padding: 10px 8px;
+        font-size: 13px;
+        border-radius: 20px;
+    }
+    .bilibili-video-action-item .action-icon {
+        font-size: 16px;
+    }
+    .bilibili-player-sidebar {
+        padding: 16px;
+        border-top: 1px solid var(--border);
+        border-left: none;
+        overflow-y: visible;
+        position: static;
+        width: 100%;
+    }
+    .bilibili-up-info {
+        padding: 14px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+    }
+    .bilibili-up-avatar {
+        width: 48px;
+        height: 48px;
+    }
+    .bilibili-up-name {
+        font-size: 15px;
+    }
+    .bilibili-up-follow-btn {
+        padding: 6px 16px;
+        font-size: 13px;
+    }
+    .bilibili-episode-section,
+    .bilibili-tags-section,
+    .bilibili-related-section {
+        padding: 14px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+    }
+    .bilibili-episode-title,
+    .bilibili-tags-title,
+    .bilibili-related-title {
+        font-size: 15px;
+    }
+    .bilibili-episode-item {
+        padding: 10px 12px;
+        font-size: 14px;
+    }
+    .bilibili-tag-item {
+        padding: 4px 10px;
+        font-size: 12px;
+    }
+    .bilibili-related-item {
+        padding: 8px;
+        gap: 12px;
+    }
+    .bilibili-related-thumb {
+        width: 110px;
+        height: 62px;
+    }
+    .bilibili-related-title-text {
+        font-size: 14px;
+    }
+}
+</style>
+
+<div class="bilibili-player-page">
+    <main class="bilibili-player-main">
+        <div class="bilibili-player-section" id="player-section">
+            <div class="bilibili-player-top-bar">
+                <button class="bilibili-player-back" onclick="if(document.referrer&&document.referrer.indexOf('/login')===-1){history.back();}else{location.href='/video';}">← 返回</button>
+                <span class="bilibili-player-title" id="player-name">加载中...</span>
+                <div class="bilibili-player-actions">
+                    <button class="bilibili-player-action-btn" onclick="toggleSubtitleMenu()">字幕</button>
+                    <button class="bilibili-player-action-btn" onclick="toggleFilterMenu()">滤镜</button>
+                </div>
+            </div>
+            <div class="video-container" id="video-container">
+                <div class="player-loading"><div class="player-spinner"></div><div>加载中...</div></div>
+            </div>
+        </div>
+
+        <div class="bilibili-video-info-bar">
+            <h1 class="bilibili-video-title" id="video-title">加载中...</h1>
+            <div class="bilibili-video-stats">
+                <span><span class="stat-value" id="video-play-count">0</span> 播放</span>
+                <span><span class="stat-value" id="video-danmaku-count">0</span> 弹幕</span>
+                <span>发布于 <span class="stat-value" id="video-date">今天</span></span>
+            </div>
+            <div class="bilibili-video-actions">
+                <div class="bilibili-video-action-item" id="action-like" onclick="toggleLike()">
+                    <span class="action-icon"><img src="/icons/ic_chevron_up.svg" alt="" class="icon-sm"></span>
+                    <span>点赞</span>
+                    <span class="stat-value" id="video-like-count">0</span>
+                </div>
+                <div class="bilibili-video-action-item" id="action-dislike" onclick="toggleDislike()">
+                    <span class="action-icon"><img src="/icons/ic_chevron_down.svg" alt="" class="icon-sm"></span>
+                    <span>踩</span>
+                </div>
+                <div class="bilibili-video-action-item" id="action-collect" onclick="toggleCollect()">
+                    <span class="action-icon"><img src="/icons/ic_star.svg" alt="" class="icon-sm"></span>
+                    <span>收藏</span>
+                    <span class="stat-value" id="video-collect-count">0</span>
+                </div>
+                <div class="bilibili-video-action-item" id="action-share" onclick="shareVideo()">
+                    <span class="action-icon"><img src="/icons/ic_link.svg" alt="" class="icon-sm"></span>
+                    <span>分享</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <aside class="bilibili-player-sidebar">
+        <div class="bilibili-up-info">
+            <div class="bilibili-up-avatar">
+                <img src="/static/default_avatar.png" alt="" onerror="this.style.display='none'">
+            </div>
+            <div class="bilibili-up-meta">
+                <div class="bilibili-up-name">Smedia</div>
+                <div class="bilibili-up-followers">私有云用户</div>
+            </div>
+            <button class="bilibili-up-follow-btn">+ 关注</button>
+        </div>
+
+        <div class="bilibili-episode-section">
+            <div class="bilibili-episode-header">
+                <span class="bilibili-episode-title">选集</span>
+                <span class="bilibili-episode-count" id="episode-count">共 0 集</span>
+            </div>
+            <div class="bilibili-episode-list" id="episode-list"></div>
+        </div>
+
+        <div class="bilibili-tags-section">
+            <div class="bilibili-tags-title">标签</div>
+            <div class="bilibili-tags-list" id="tags-list">
+                <span class="bilibili-tag-item">暂无标签</span>
+            </div>
+        </div>
+
+        <div class="bilibili-related-section">
+            <div class="bilibili-related-title">相关推荐</div>
+            <div class="bilibili-related-list" id="related-list"></div>
+        </div>
+    </aside>
+</div>
+
+<div class="modal-overlay" id="subtitle-menu-modal" onclick="closeSubtitleMenu(event)" style="display:none;">
+    <div class="modal-panel sub-menu-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title" id="subtitle-menu-title">字幕</span><button class="modal-close" onclick="closeSubtitleMenu()">✕</button></div>
+        <div class="modal-body" id="subtitle-menu-body">
+            <div id="subtitle-menu-main">
+                <div class="sub-menu-item" onclick="disableSubtitles()">关闭字幕</div>
+                <div id="subtitle-menu-dynamic"></div>
+                <div id="subtitle-menu-progress" style="display:none;padding:12px 16px;background:var(--glass);border-radius:8px;margin:8px 0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <span style="font-size:13px;font-weight:500;color:var(--text);"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 字幕生成中</span>
+                        <span id="subtitle-menu-pct" style="font-size:12px;color:var(--accent);font-weight:600;">0%</span>
+                    </div>
+                    <div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;">
+                        <div id="subtitle-menu-bar" style="height:100%;width:0%;background:var(--accent);border-radius:3px;transition:width 0.3s ease;"></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text3);">
+                        <span id="subtitle-menu-status">准备中...</span>
+                        <span id="subtitle-menu-detail"></span>
+                    </div>
+                    <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+                        <button onclick="cancelSubtitleTaskFromMenu();event.stopPropagation();" style="padding:4px 12px;background:rgba(229,83,91,0.1);border:1px solid rgba(229,83,91,0.3);border-radius:6px;color:var(--danger);font-size:12px;cursor:pointer;">
+                            取消
+                        </button>
+                    </div>
+                </div>
+                <div class="sub-menu-divider"></div>
+                <div class="sub-menu-item" onclick="showOnlineSubtitleView()"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 联网搜索字幕</div>
+                <div class="sub-menu-item" onclick="openSubtitleSettings()"><img src="/icons/ic_settings.svg" alt="" class="icon-sm"> 字幕设置</div>
+                <div class="sub-menu-item danger" id="subtitle-menu-generate-btn" onclick="requestSubtitle()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 申请 AI 生成字幕</div>
+                <div class="sub-menu-hint" id="subtitle-menu-hint" style="display:none;"></div>
+            </div>
+            <div id="subtitle-menu-online" style="display:none;">
+                <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;">
+                    <button onclick="backToSubtitleMainMenu()" style="padding:6px 10px;background:var(--glass);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:12px;cursor:pointer;white-space:nowrap;">← 返回</button>
+                    <input type="text" id="online-sub-search-input" placeholder="输入关键词（默认用视频文件名）" style="flex:1;padding:8px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;">
+                    <button class="btn btn-primary" onclick="searchOnlineSubtitles()" id="online-sub-search-btn" style="white-space:nowrap;">搜索</button>
+                </div>
+                <div id="online-sub-result" style="max-height:45vh;overflow-y:auto;">
+                    <div style="padding:32px;text-align:center;color:var(--text3);font-size:13px;">
+                        点击"搜索"按钮查找在线字幕
+                    </div>
+                </div>
+                <div id="online-sub-status" style="margin-top:10px;font-size:12px;color:var(--text3);text-align:center;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-settings-modal" onclick="closeSubtitleSettings(event)" style="display:none;">
+    <div class="modal-panel settings-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title">字幕设置</span><button class="modal-close" onclick="closeSubtitleSettings()">✕</button></div>
+        <div class="modal-body">
+            <div class="settings-group">
+                <div class="settings-label">字体大小</div>
+                <div class="settings-row"><label>大小</label><input type="range" id="sub-font-size" min="12" max="48" value="22" oninput="updateSubtitleSetting('fontSize', this.value)"><span class="settings-value" id="sub-font-size-val">22px</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">字幕位置</div>
+                <div class="settings-row"><label>位置</label><input type="range" id="sub-position" min="0" max="80" value="10" oninput="updateSubtitleSetting('position', this.value)"><span class="settings-value" id="sub-position-val">10%</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">文字颜色</div>
+                <div class="settings-row"><label>颜色</label><input type="color" id="sub-text-color" value="#ffffff" onchange="updateSubtitleSetting('textColor', this.value)"><span class="settings-value" id="sub-text-color-val">#ffffff</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">背景颜色</div>
+                <div class="settings-row"><label>颜色</label><input type="color" id="sub-bg-color" value="#000000" onchange="updateSubtitleSetting('bgColor', this.value)"><span class="settings-value" id="sub-bg-color-val">#000000</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">背景透明度</div>
+                <div class="settings-row"><label>透明度</label><input type="range" id="sub-bg-opacity" min="0" max="100" value="50" oninput="updateSubtitleSetting('bgOpacity', this.value)"><span class="settings-value" id="sub-bg-opacity-val">50%</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">字体</div>
+                <div class="settings-row"><label>字体</label><select id="sub-font-family" onchange="updateSubtitleSetting('fontFamily', this.value)">
+                    <option value="Microsoft YaHei,SimHei,sans-serif">微软雅黑</option>
+                    <option value="SimSun,STSong,serif">宋体</option>
+                    <option value="SimHei,STHeiti,sans-serif">黑体</option>
+                    <option value="KaiTi,STKaiti,serif">楷体</option>
+                    <option value="FangSong,STFangsong,serif">仿宋</option>
+                    <option value="Arial,Helvetica,sans-serif">Arial</option>
+                    <option value="Times New Roman,serif">Times New Roman</option>
+                    <option value="Courier New,monospace">Courier New</option>
+                </select></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">字体粗细</div>
+                <div class="settings-row"><label>粗细</label><select id="sub-font-weight" onchange="updateSubtitleSetting('fontWeight', this.value)"><option value="normal">正常</option><option value="bold">加粗</option><option value="bolder">特粗</option></select></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">文字描边</div>
+                <div class="settings-row"><label>描边</label><select id="sub-text-shadow" onchange="updateSubtitleSetting('textShadow', this.value)"><option value="none">无</option><option value="small">细描边</option><option value="medium" selected>中描边</option><option value="large">粗描边</option></select></div>
+            </div>
+            <div style="text-align:right;padding-top:8px;"><button class="btn btn-ghost btn-sm" onclick="resetSubtitleSettings()">恢复默认</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-progress-modal" onclick="closeSubtitleProgress(event)" style="display:none;">
+    <div class="modal-panel settings-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 字幕生成中</span><button class="modal-close" onclick="cancelSubtitleTask()">✕</button></div>
+        <div class="modal-body">
+            <div class="progress-track" style="height:10px;border-radius:5px;"><div class="progress-fill" id="subtitle-pbar" style="width:0%"></div></div>
+            <div class="progress-info" id="subtitle-pinfo" style="font-size:14px;font-weight:500;">准备中...</div>
+            <div class="progress-detail" id="subtitle-pdetail" style="font-size:12px;margin-top:8px;"></div>
+            <div style="margin-top:16px;padding:10px;background:var(--glass);border-radius:8px;font-size:12px;color:var(--text3);">
+                <img src="/icons/ic_info.svg" alt="" class="icon-sm"> 字幕生成在后台进行，您可以继续浏览其他视频，完成后会自动加载
+            </div>
+            <div style="margin-top:12px;display:flex;justify-content:center;">
+                <button id="cancel-subtitle-btn" onclick="cancelSubtitleTask()" style="padding:8px 24px;background:rgba(229,83,91,0.15);border:1px solid rgba(229,83,91,0.4);border-radius:8px;color:var(--danger);font-size:13px;cursor:pointer;">
+                    <img src="/icons/ic_error.svg" alt="" class="icon-sm"> 取消任务
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-lang-modal" onclick="closeSubtitleLangModal(event)" style="display:none;">
+    <div class="modal-panel settings-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 生成字幕</span><button class="modal-close" onclick="closeSubtitleLangModal()">✕</button></div>
+        <div class="modal-body">
+            <div class="settings-group">
+                <div class="settings-label">源语言</div>
+                <div id="lang-options" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;">
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="" checked>
+                        <span>自动检测</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="zh">
+                        <span>中文</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ja">
+                        <span>日语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="en">
+                        <span>英语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ko">
+                        <span>韩语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ru">
+                        <span>俄语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="fr">
+                        <span>法语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="de">
+                        <span>德语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="es">
+                        <span>西班牙语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="vi">
+                        <span>越南语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="th">
+                        <span>泰语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ar">
+                        <span>阿拉伯语</span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">目标语言</div>
+                <div style="margin-top:8px;padding:8px 12px;background:var(--glass);border-radius:8px;font-size:13px;color:var(--text2);">
+                    中文（简体）
+                </div>
+            </div>
+            <div id="lang-hint-box" style="display:none;margin-top:12px;padding:10px 12px;background:rgba(79,157,255,0.1);border:1px solid rgba(79,157,255,0.3);border-radius:8px;font-size:12px;color:var(--text2);">
+                <img src="/icons/ic_info.svg" alt="" class="icon-sm"> <span id="lang-hint-text"></span>
+            </div>
+            <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;">
+                <button class="btn btn-ghost" onclick="closeSubtitleLangModal()">取消</button>
+                <button class="btn btn-primary" onclick="confirmSubtitleLang()">开始生成</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.lang-option input[type="radio"] { margin: 0 !important; width: auto !important; accent-color: var(--primary); }
+.lang-option { transition: all 0.2s ease; color: var(--text) !important; }
+.lang-option:has(input:checked) { background: rgba(79, 157, 255, 0.15); border-color: var(--primary) !important; }
+.lang-option span { color: var(--text) !important; font-size: 13px !important; font-weight: normal !important; }
+</style>
+
+<div class="filter-panel-overlay" id="filter-modal">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span class="modal-title"><img src="/icons/ic_sun.svg" alt="" class="icon-sm"> 画面滤镜</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <label class="filter-toggle-row"><input type="checkbox" id="filter-enabled" onchange="toggleFilterEnabled()"><span>启用</span></label>
+                <button class="modal-close" onclick="closeFilterMenu()">✕</button>
+            </div>
+        </div>
+        <div class="filter-tabs" id="filter-tabs">
+            <button class="filter-tab active" data-tab="basic" onclick="switchFilterTab('basic')">基础校正</button>
+            <button class="filter-tab" data-tab="color" onclick="switchFilterTab('color')">色彩</button>
+            <button class="filter-tab" data-tab="creative" onclick="switchFilterTab('creative')">创意</button>
+            <button class="filter-tab" data-tab="balance" onclick="switchFilterTab('balance')">颜色平衡</button>
+            <button class="filter-tab" data-tab="effects" onclick="switchFilterTab('effects')">效果</button>
+        </div>
+        <div class="filter-tab-content">
+            <div class="filter-tab-pane active" id="tab-basic">
+                <div class="filter-row"><label>素材类型</label><select id="f-inputColorSpace" onchange="updateFilterSelect('inputColorSpace', this.value)" style="flex:1;min-width:0;background:var(--bg2,#222);color:var(--text,#eee);border:1px solid var(--border,#333);border-radius:6px;padding:4px 6px;font-size:13px;"><option value="rec709">Rec.709 普通</option><option value="log">LOG 灰片</option><option value="hlg">HLG (HDR)</option><option value="hdr">HDR / PQ</option></select></div>
+                <div class="filter-row"><label>还原强度</label><input type="range" id="f-cstStrength" min="0" max="100" value="100" step="1"><span class="filter-val" id="f-cstStrength-val">100</span></div>
+                <div class="filter-row"><label>曝光度</label><input type="range" id="f-exposure" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-exposure-val">0</span></div>
+                <div class="filter-row"><label>对比度</label><input type="range" id="f-contrast" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-contrast-val">0</span></div>
+                <div class="filter-row"><label>高光</label><input type="range" id="f-highlights" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlights-val">0</span></div>
+                <div class="filter-row"><label>阴影</label><input type="range" id="f-shadows" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadows-val">0</span></div>
+                <div class="filter-row"><label>白色</label><input type="range" id="f-whites" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-whites-val">0</span></div>
+                <div class="filter-row"><label>黑色</label><input type="range" id="f-blacks" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-blacks-val">0</span></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-color">
+                <div class="filter-row"><label>色温</label><input type="range" id="f-temperature" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-temperature-val">0</span></div>
+                <div class="filter-row"><label>色调</label><input type="range" id="f-tint" min="-50" max="50" value="0" step="1"><span class="filter-val" id="f-tint-val">0</span></div>
+                <div class="filter-row"><label>饱和度</label><input type="range" id="f-saturation" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-saturation-val">0</span></div>
+                <div class="filter-row"><label>自然饱和度</label><input type="range" id="f-vibrance" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-vibrance-val">0</span></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-creative">
+                <div class="filter-row"><label>淡化胶片</label><input type="range" id="f-fadedFilm" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-fadedFilm-val">0</span></div>
+                <div class="filter-row"><label>锐化</label><input type="range" id="f-sharpen" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-sharpen-val">0</span></div>
+                <div class="filter-row"><label>晕影</label><input type="range" id="f-vignette" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-vignette-val">0</span></div>
+                <div class="filter-row"><label>颗粒</label><input type="range" id="f-grain" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-grain-val">0</span></div>
+                <div class="filter-subtitle">分离色调 - 高光</div>
+                <div class="filter-row"><label>色相</label><input type="range" id="f-splitToneHighlightHue" min="0" max="360" value="0" step="1"><span class="filter-val" id="f-splitToneHighlightHue-val">0°</span></div>
+                <div class="filter-row"><label>饱和度</label><input type="range" id="f-splitToneHighlightSat" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-splitToneHighlightSat-val">0</span></div>
+                <div class="filter-subtitle">分离色调 - 阴影</div>
+                <div class="filter-row"><label>色相</label><input type="range" id="f-splitToneShadowHue" min="0" max="360" value="0" step="1"><span class="filter-val" id="f-splitToneShadowHue-val">0°</span></div>
+                <div class="filter-row"><label>饱和度</label><input type="range" id="f-splitToneShadowSat" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-splitToneShadowSat-val">0</span></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-balance">
+                <div class="filter-subtitle">阴影</div>
+                <div class="filter-row"><label>红</label><input type="range" id="f-shadowR" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadowR-val">0</span></div>
+                <div class="filter-row"><label>绿</label><input type="range" id="f-shadowG" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadowG-val">0</span></div>
+                <div class="filter-row"><label>蓝</label><input type="range" id="f-shadowB" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadowB-val">0</span></div>
+                <div class="filter-subtitle">中间调</div>
+                <div class="filter-row"><label>红</label><input type="range" id="f-midtoneR" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-midtoneR-val">0</span></div>
+                <div class="filter-row"><label>绿</label><input type="range" id="f-midtoneG" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-midtoneG-val">0</span></div>
+                <div class="filter-row"><label>蓝</label><input type="range" id="f-midtoneB" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-midtoneB-val">0</span></div>
+                <div class="filter-subtitle">高光</div>
+                <div class="filter-row"><label>红</label><input type="range" id="f-highlightR" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlightR-val">0</span></div>
+                <div class="filter-row"><label>绿</label><input type="range" id="f-highlightG" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlightG-val">0</span></div>
+                <div class="filter-row"><label>蓝</label><input type="range" id="f-highlightB" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlightB-val">0</span></div>
+                <div class="filter-toggle-row"><label><input type="checkbox" id="f-preserveLuminance" checked onchange="updateFilterToggle('preserveLuminance', this.checked)"><span>保持发光度</span></label></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-effects">
+                <div class="filter-row"><label>清晰度</label><input type="range" id="f-clarity" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-clarity-val">0</span></div>
+            </div>
+            <div style="padding:12px 0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span style="font-size:12px;font-weight:600;color:var(--text2);">预设</span>
+                    <div style="display:flex;gap:6px;">
+                        <button class="btn btn-ghost btn-sm" id="smart-filter-btn" onclick="AdaptiveFilter.toggle()"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"> 自动调色</button>
+                        <button class="btn btn-ghost btn-sm" id="smart-reanalyze-btn" onclick="AdaptiveFilter.recalibrate()" title="强制重新采样当前画面"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 重新校准</button>
+                        <button class="btn btn-ghost btn-sm" onclick="openFilterMorePresets()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M12 3l-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/><path d="M5 3v4M3 5h4"/><path d="M19 17v4M17 19h4"/></svg> 更多预设</button>
+                        <button class="btn btn-primary btn-sm" onclick="saveCurrentAsPreset()">+ 保存预设</button>
+                    </div>
+                </div>
+                <div id="smart-filter-progress" style="display:none;"></div>
+                <div id="filter-presets-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+        </div>
+        <div class="filter-footer"><button class="btn btn-ghost btn-sm" onclick="resetFilters()">重置</button></div>
+    </div>
+</div>
+
+<div class="more-presets-overlay" id="more-presets-overlay" onclick="closeFilterMorePresets(event)">
+    <div class="more-presets-panel" onclick="event.stopPropagation()">
+        <div class="more-presets-header">
+            <span class="more-presets-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/><path d="M5 3v4M3 5h4"/><path d="M19 17v4M17 19h4"/></svg> 更多滤镜预设</span>
+            <button class="more-presets-close" onclick="closeFilterMorePresets()">✕</button>
+        </div>
+        <div class="more-presets-body" id="more-presets-body"></div>
+    </div>
+</div>
+
+<style id="subtitle-dynamic-style"></style>
+
+<script src="{{ asset('/js/adaptive_filter.js') }}"></script>
+<script src="{{ asset('/js/filter.js') }}"></script>
+<script src="{{ asset('/js/filter_presets_data.js') }}"></script>
+
+<script src="{{ asset('/js/client_caps.js') }}"></script>
+<script src="{{ asset('/js/player_inline.js') }}"></script>
+{% endblock %}

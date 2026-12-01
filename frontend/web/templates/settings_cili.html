@@ -1,0 +1,184 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 下载与安全 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- 下载与安全设置 -->
+        <div class="settings-tab" id="tab-cili">
+            <h1 class="page-title"><i class="fas fa-shield-alt" style="font-size:22px;width:24px;text-align:center;display:inline-block;vertical-align:middle;margin-right:4px;"></i> 下载与安全</h1>
+            <p class="page-desc">配置离线下载与安全扫描的默认行为，下载完成后可与文件管理模块联动归档</p>
+
+            <div class="settings-section">
+                <h2 class="section-title">基础设置</h2>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">下载服务状态</div>
+                        <div class="setting-desc">显示当前下载器服务的运行状态</div>
+                    </div>
+                    <div class="setting-control" style="display:flex;align-items:center;gap:12px;">
+                        <span id="cili-service-status" style="font-size:13px;color:var(--text3);">检测中...</span>
+                        <button class="btn btn-sm btn-secondary" onclick="checkCiliService()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">默认保存目录</div>
+                        <div class="setting-desc">离线下载任务的默认保存路径，留空则使用系统默认目录</div>
+                    </div>
+                    <div class="setting-control">
+                        <input type="text" id="cili_default_save_dir" placeholder="留空=使用系统默认"
+                               onchange="saveCiliSetting('default_save_dir', this.value)">
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">最大并发下载数</div>
+                        <div class="setting-desc">同时进行的下载任务数量</div>
+                    </div>
+                    <div class="setting-control">
+                        <select id="cili_max_concurrent" onchange="saveCiliSetting('max_concurrent', parseInt(this.value))">
+                            <option value="1">1 个</option>
+                            <option value="2">2 个</option>
+                            <option value="3">3 个</option>
+                            <option value="5">5 个</option>
+                            <option value="10">10 个</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">安全扫描</h2>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">下载完成后自动扫描</div>
+                        <div class="setting-desc">下载完成后自动对文件进行安全扫描</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="cili_security_scan_after_download" onchange="saveCiliSetting('security_scan_after_download', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">扫描不通过时通知</div>
+                        <div class="setting-desc">当安全扫描发现威胁时发送通知</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="cili_security_notify_on_threat" onchange="saveCiliSetting('security_notify_on_threat', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">下载完成后处理</h2>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">自动扫描到媒体库</div>
+                        <div class="setting-desc">下载完成后自动将视频文件扫描到影视库中</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="cili_scan_after_download" onchange="saveCiliSetting('scan_after_download', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">自动归档到指定目录</div>
+                        <div class="setting-desc">下载完成后自动将文件移动到文件管理系统的指定目录</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="cili_auto_move_to_library" onchange="saveCiliSetting('auto_move_to_library', this.checked); toggleCiliLibraryDir()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-row" id="cili-library-dir-row" style="display:none;">
+                    <div class="setting-info">
+                        <div class="setting-name">归档目标目录</div>
+                        <div class="setting-desc">下载完成后文件将移动到此目录</div>
+                    </div>
+                    <div class="setting-control">
+                        <input type="text" id="cili_library_dir" placeholder="如: E:/Movies/Downloads"
+                               onchange="saveCiliSetting('library_dir', this.value)">
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">BT 做种与加速</h2>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">下载完成后做种</div>
+                        <div class="setting-desc">开启后将持续上传供其他用户下载。关闭可避免被运营商通过 CDN 流量特征识别 P2P 行为（推荐保持关闭）</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="cili_seed_enabled" onchange="saveCiliSetting('seed_enabled', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">下载加速优化</div>
+                        <div class="setting-desc">一键应用最优配置：最大并发任务数 5、做种比例优化、注入 22 个公网 Tracker（DHT/PEX 由引擎默认启用）</div>
+                    </div>
+                    <div class="setting-control">
+                        <button class="btn btn-primary" onclick="optimizeGopeedConfig()">
+                            <i class="fas fa-bolt" style="font-size:13px;margin-right:4px;"></i> 应用加速配置
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">快捷操作</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">前往下载任务管理</div>
+                        <div class="setting-desc">打开离线下载任务管理页面，查看和管理下载任务</div>
+                    </div>
+                    <div class="setting-control">
+                        <a href="/cili" class="btn btn-primary"><img src="/icons/ic_download.svg" alt="" class="icon-sm"> 打开下载中心</a>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">隔离区管理</div>
+                        <div class="setting-desc">查看被安全扫描隔离的文件并进行管理</div>
+                    </div>
+                    <div class="setting-control">
+                        <a href="/quarantine" class="btn btn-secondary"><i class="fas fa-shield-alt" style="font-size:13px;margin-right:4px;"></i> 打开隔离区</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+{% endblock %}

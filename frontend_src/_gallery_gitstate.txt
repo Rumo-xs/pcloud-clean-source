@@ -1,0 +1,15 @@
+$ git status --porcelain -- frontend/web/js/gallery.js   [exit=0]
+(empty)
+------------------------------------------------------------
+$ git diff --stat HEAD -- frontend/web/js/gallery.js   [exit=0]
+(empty)
+------------------------------------------------------------
+$ git ls-files -v frontend/web/js/gallery.js   [exit=0]
+H frontend/web/js/gallery.js
+------------------------------------------------------------
+$ git check-ignore -v frontend/web/js/gallery.js   [exit=1]
+(empty)
+------------------------------------------------------------
+$ git diff --no-color HEAD -- frontend/web/js/gallery.js   [exit=0]
+(empty)
+------------------------------------------------------------

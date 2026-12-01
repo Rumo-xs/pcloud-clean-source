@@ -1,0 +1,37 @@
+<svg width="240" height="180" viewBox="0 0 240 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="auroraGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="auroraGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#7c6ff7" stop-opacity="0.4"/>
+    </linearGradient>
+    <radialGradient id="auroraGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- 背景光晕 -->
+  <ellipse cx="120" cy="100" rx="100" ry="60" fill="url(#auroraGlow)"/>
+  <!-- 云朵 -->
+  <g opacity="0.9">
+    <path d="M70 130 Q50 130 50 110 Q50 90 75 90 Q80 70 105 75 Q130 65 140 90 Q160 95 155 115 Q155 130 135 130 Z"
+          fill="url(#auroraGrad1)" opacity="0.85"/>
+    <path d="M85 125 Q70 125 70 110 Q70 95 88 95 Q92 80 110 85 Q128 78 135 100 Q150 105 145 118 Q145 125 130 125 Z"
+          fill="#0a0e14" opacity="0.3"/>
+  </g>
+  <!-- 空文件夹 -->
+  <g transform="translate(100, 100)">
+    <path d="M0 0 L20 0 L25 8 L60 8 L60 50 L0 50 Z" fill="url(#auroraGrad2)" stroke="url(#auroraGrad1)" stroke-width="2"/>
+    <rect x="0" y="14" width="60" height="36" fill="#0f141d" opacity="0.6"/>
+    <line x1="14" y1="28" x2="46" y2="28" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+    <line x1="14" y1="36" x2="40" y2="36" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+  </g>
+  <!-- 装饰小点 -->
+  <circle cx="50" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="190" cy="60" r="3" fill="#3b82f6" opacity="0.5"/>
+  <circle cx="200" cy="140" r="2" fill="#7c6ff7" opacity="0.4"/>
+  <circle cx="40" cy="150" r="2.5" fill="#22d3ee" opacity="0.5"/>
+</svg>

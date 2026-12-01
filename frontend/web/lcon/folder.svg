@@ -1,0 +1,41 @@
+<svg width="240" height="180" viewBox="0 0 240 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="fldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="fldGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c6ff7" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="fldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="120" cy="100" rx="100" ry="55" fill="url(#fldGlow)"/>
+  <!-- 主文件夹 -->
+  <g transform="translate(60, 55)">
+    <path d="M0 10 L35 10 L42 0 L120 0 L120 90 L0 90 Z" fill="url(#fldGrad)" opacity="0.9"/>
+    <path d="M0 10 L35 10 L42 0 L120 0 L120 90 L0 90 Z" fill="#0a0e14" opacity="0.3"/>
+    <!-- 文件夹前盖 -->
+    <path d="M0 25 L120 25 L120 90 L0 90 Z" fill="url(#fldGrad2)" stroke="url(#fldGrad)" stroke-width="1.5"/>
+    <path d="M0 25 L120 25 L120 90 L0 90 Z" fill="#0a0e14" opacity="0.4"/>
+    <!-- 文件列表骨架 -->
+    <rect x="12" y="35" width="8" height="6" rx="1" fill="#22d3ee" opacity="0.6"/>
+    <rect x="24" y="36" width="50" height="4" rx="1.5" fill="#22d3ee" opacity="0.4"/>
+    <rect x="12" y="48" width="8" height="6" rx="1" fill="#22d3ee" opacity="0.5"/>
+    <rect x="24" y="49" width="40" height="4" rx="1.5" fill="#22d3ee" opacity="0.4"/>
+    <rect x="12" y="61" width="8" height="6" rx="1" fill="#22d3ee" opacity="0.5"/>
+    <rect x="24" y="62" width="55" height="4" rx="1.5" fill="#22d3ee" opacity="0.4"/>
+    <!-- 右侧操作按钮 -->
+    <circle cx="100" cy="75" r="6" fill="url(#fldGrad)" opacity="0.7"/>
+    <line x1="97" y1="75" x2="103" y2="75" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="100" y1="72" x2="100" y2="78" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+  <!-- 装饰 -->
+  <circle cx="40" cy="40" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="210" cy="50" r="2.5" fill="#3b82f6" opacity="0.5"/>
+  <circle cx="200" cy="150" r="2" fill="#7c6ff7" opacity="0.4"/>
+  <circle cx="30" cy="150" r="2" fill="#22d3ee" opacity="0.5"/>
+</svg>

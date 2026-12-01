@@ -1,0 +1,50 @@
+{
+  /* T4-B 域级分编译配置（由 _t4b_ev/gen_pools.py 生成，非手写）
+   *
+   * 为什么需要分域：
+   *   module:"none" 下所有 .ts 共享同一个「脚本全局作用域」。
+   *   player_pc / player_mobile / player_source_m 是**刻意复刻的独立副本**，
+   *   各自页面独立加载、运行期从不同时出现；同池编译必然 TS2393/TS2451/TS6200。
+   *   分域后 TS2451/TS6200 完全消失（实测 43 -> 0），且不改任何业务代码。
+   *
+   * 本池的模块清单来自**真实 loader 源码**（非推断）：
+   *   frontend_src/ts/player_source_m_inline.ts -> ['base','api','controls','playlist','subtitles','xg','init']
+   *
+   * 对应页面：frontend/web/templates/player_source_m.html
+   */
+  "compilerOptions": {
+    "target": "ES2019",
+    "lib": ["DOM", "DOM.Iterable", "ES2019"],
+    "module": "none",
+    "rootDir": "ts",
+    "outDir": "../frontend/web/js",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "allowUmdGlobalAccess": true,
+    "declaration": false,
+    "sourceMap": false,
+    "inlineSourceMap": false,
+    "inlineSources": false,
+    "removeComments": false,
+    "noEmitOnError": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "files": [
+    "ts/globals.d.ts",
+    "ts/player_source_m/base.ts",
+    "ts/player_source_m/api.ts",
+    "ts/player_source_m/controls.ts",
+    "ts/player_source_m/playlist.ts",
+    "ts/player_source_m/subtitles.ts",
+    "ts/player_source_m/xg.ts",
+    "ts/player_source_m/init.ts"
+  ],
+  "exclude": ["node_modules", "**/*.generated.d.ts", "ts/theme/**"]
+}

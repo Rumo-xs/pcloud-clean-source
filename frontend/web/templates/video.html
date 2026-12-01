@@ -1,0 +1,786 @@
+{% extends "layout.html" %}
+{% block title %}影视库 - Smedia{% endblock %}
+{% block content %}
+
+<style>
+:root {
+    --bg: #0b0e14;
+    --bg2: #131722;
+    --bg3: #161b28;
+    --card: #161b28;
+    --border: #2a3448;
+    --border-strong: #3d4a5f;
+    --accent: #5b9cf5;
+    --accent-hover: #4a8ee8;
+    --text: #eef2f8;
+    --text2: #99a3ba;
+    --text3: #6b7a94;
+    --glass: rgba(255,255,255,0.05);
+    --glass-hover: rgba(255,255,255,0.08);
+    --success: #3fb950;
+    --danger: #f85149;
+    --warning: #d29922;
+    --dur: 0.2s;
+}
+
+.bilibili-layout {
+    display: flex;
+    min-height: 100vh;
+    padding-top: var(--nav-h);
+    background: var(--bg);
+}
+
+.bilibili-sidebar {
+    width: 200px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    padding: 12px 0;
+    overflow-y: auto;
+    position: fixed;
+    left: 0;
+    top: var(--nav-h);
+    bottom: 0;
+    z-index: 999;
+    border-right: 1px solid var(--border);
+}
+
+.bilibili-sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: all var(--dur);
+    font-size: 14px;
+    color: var(--text2);
+    border-radius: 0 20px 20px 0;
+}
+
+.bilibili-sidebar-item:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.bilibili-sidebar-item.active {
+    background: rgba(91, 156, 245, 0.15);
+    color: var(--accent);
+    font-weight: 500;
+}
+
+.bilibili-sidebar-item .sidebar-icon {
+    font-size: 18px;
+    width: 24px;
+    text-align: center;
+}
+
+.bilibili-sidebar-item .sidebar-text {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bilibili-main {
+    flex: 1;
+    margin-left: 200px;
+    display: flex;
+    flex-direction: column;
+}
+
+.bilibili-header {
+    position: fixed;
+    top: 0;
+    left: 200px;
+    right: 0;
+    background: var(--bg2);
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    z-index: 998;
+}
+
+.bilibili-channel-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+}
+
+.bilibili-channel-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.bilibili-channel-tab {
+    padding: 7px 18px;
+    border-radius: 20px;
+    font-size: 14px;
+    color: var(--text2);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--dur);
+    font-weight: 500;
+}
+
+.bilibili-channel-tab:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.bilibili-channel-tab.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(91, 156, 245, 0.3);
+}
+
+.bilibili-search-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.bilibili-search-input {
+    flex: 1;
+    max-width: 360px;
+    padding: 9px 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    color: var(--text);
+    font-size: 14px;
+    transition: all var(--dur);
+}
+
+.bilibili-search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.bilibili-search-input::placeholder {
+    color: var(--text3);
+}
+
+.bilibili-search-btn {
+    padding: 9px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 24px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all var(--dur);
+    flex-shrink: 0;
+}
+
+.bilibili-search-btn:hover {
+    opacity: 0.9;
+    transform: scale(1.02);
+}
+
+.bilibili-content {
+    padding: 20px 24px;
+    padding-top: calc(var(--nav-h) + 100px);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.bilibili-carousel-frame {
+    background: var(--bg2);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    min-height: 280px;
+    padding: 16px;
+}
+
+.bilibili-carousel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.bilibili-carousel-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bilibili-carousel-more {
+    font-size: 13px;
+    color: var(--accent);
+    cursor: pointer;
+    transition: color var(--dur);
+}
+
+.bilibili-carousel-more:hover {
+    color: var(--accent-hover);
+}
+
+.bilibili-carousel-track {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+}
+
+.bilibili-carousel-track::-webkit-scrollbar {
+    display: none;
+}
+
+.bilibili-carousel-card {
+    flex-shrink: 0;
+    width: 320px;
+    cursor: pointer;
+    transition: all var(--dur);
+}
+
+.bilibili-carousel-card:hover {
+    transform: translateY(-4px);
+}
+
+.bilibili-carousel-thumb {
+    position: relative;
+    aspect-ratio: 16/9;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    background: var(--bg3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.bilibili-carousel-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s;
+}
+
+.bilibili-carousel-card:hover .bilibili-carousel-thumb img {
+    transform: scale(1.05);
+}
+
+.bilibili-carousel-duration {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    padding: 3px 8px;
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+    font-size: 11px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.bilibili-carousel-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 2px 6px;
+    background: rgba(248, 81, 73, 0.9);
+    color: #fff;
+    font-size: 10px;
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+.bilibili-carousel-title-text {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+
+.bilibili-carousel-meta {
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.bilibili-videos-frame {
+    background: var(--bg2);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    padding: 16px;
+}
+
+.bilibili-videos-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.bilibili-videos-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bilibili-video-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+}
+
+.bilibili-video-card {
+    cursor: pointer;
+    transition: all var(--dur);
+}
+
+.bilibili-video-card:hover {
+    transform: translateY(-3px);
+}
+
+.bilibili-video-thumb {
+    position: relative;
+    aspect-ratio: 16/9;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    background: var(--bg3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.bilibili-video-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s;
+}
+
+.bilibili-video-card:hover .bilibili-video-thumb img {
+    transform: scale(1.05);
+}
+
+.bilibili-video-duration {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    padding: 3px 8px;
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+    font-size: 11px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.bilibili-video-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 2px 6px;
+    background: rgba(248, 81, 73, 0.9);
+    color: #fff;
+    font-size: 10px;
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+.bilibili-video-info {
+    display: flex;
+    gap: 10px;
+}
+
+.bilibili-video-author-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--bg3);
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.bilibili-video-author-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bilibili-video-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.bilibili-video-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+
+.bilibili-video-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.bilibili-video-tag {
+    padding: 2px 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10px;
+    border-radius: 4px;
+}
+
+.bilibili-video-author {
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 3px;
+}
+
+.bilibili-video-stats {
+    font-size: 12px;
+    color: var(--text3);
+    display: flex;
+    gap: 10px;
+}
+
+.bilibili-video-stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.bilibili-empty-state {
+    text-align: center;
+    padding: 60px 0;
+    color: var(--text3);
+}
+
+.bilibili-empty-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+}
+
+.skeleton-carousel {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+}
+
+.skeleton-carousel-card {
+    flex-shrink: 0;
+    width: 320px;
+}
+
+.skeleton-carousel-thumb {
+    height: 180px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+    margin-bottom: 10px;
+}
+
+.skeleton-carousel-title {
+    height: 16px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+    margin-bottom: 6px;
+}
+
+.skeleton-carousel-meta {
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+}
+
+.skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+}
+
+.skeleton-video-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.skeleton-video-thumb {
+    height: 120px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+}
+
+.skeleton-video-info {
+    display: flex;
+    gap: 10px;
+}
+
+.skeleton-video-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+.skeleton-video-meta {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.skeleton-video-title {
+    height: 16px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+}
+
+.skeleton-video-text {
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--card) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+    width: 60%;
+}
+
+@keyframes skeleton {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+@media (max-width: 1200px) {
+    .bilibili-video-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .skeleton-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 900px) {
+    .bilibili-sidebar {
+        display: none;
+    }
+    .bilibili-main {
+        margin-left: 0;
+    }
+    .bilibili-header {
+        left: 0;
+    }
+    .bilibili-video-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+    .skeleton-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+}
+
+@media (max-width: 576px) {
+    .bilibili-layout {
+        padding-top: var(--nav-h);
+    }
+    .bilibili-header {
+        padding: 10px 12px;
+        flex-direction: column;
+        gap: 10px;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 998;
+    }
+    .bilibili-channel-tabs {
+        margin-bottom: 0;
+    }
+    .bilibili-channel-tab {
+        padding: 6px 14px;
+        font-size: 13px;
+    }
+    .bilibili-content {
+        padding: 12px;
+        padding-top: calc(var(--nav-h) + 120px);
+        padding-bottom: 70px;
+    }
+    .bilibili-carousel-card {
+        width: 280px;
+    }
+    .bilibili-video-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+    .skeleton-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+    .bilibili-search-input {
+        max-width: none;
+        font-size: 13px;
+        padding: 8px 12px;
+    }
+    .bilibili-search-btn {
+        flex-shrink: 0;
+        padding: 8px 12px;
+        font-size: 14px;
+    }
+    .bilibili-video-thumb {
+        border-radius: 8px;
+        aspect-ratio: 16/9;
+    }
+    .bilibili-video-card {
+        background: var(--bg2);
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+    }
+    .bilibili-video-card:hover {
+        transform: none;
+    }
+    .bilibili-video-title {
+        font-size: 15px;
+        font-weight: 500;
+        margin-bottom: 8px;
+    }
+    .bilibili-video-author-avatar {
+        width: 38px;
+        height: 38px;
+    }
+    .bilibili-video-info {
+        padding: 12px;
+        gap: 12px;
+    }
+    .bilibili-video-duration {
+        font-size: 12px;
+        padding: 3px 8px;
+    }
+    .bilibili-video-tags {
+        margin-bottom: 6px;
+    }
+    .bilibili-video-tag {
+        padding: 3px 8px;
+        font-size: 11px;
+    }
+}
+</style>
+
+<div class="bilibili-layout">
+    <aside class="bilibili-sidebar">
+        <div class="bilibili-sidebar-item active">
+            <span class="sidebar-icon"><img src="/icons/fm_home.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">首页</span>
+        </div>
+        <div class="bilibili-sidebar-item">
+            <span class="sidebar-icon"><img src="/icons/ic_star.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">精选</span>
+        </div>
+        <div class="bilibili-sidebar-item">
+            <span class="sidebar-icon"><img src="/icons/ic_zap.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">热门</span>
+        </div>
+        <div class="bilibili-sidebar-item">
+            <span class="sidebar-icon"><img src="/icons/ic_video.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">影视库</span>
+        </div>
+        <div class="bilibili-sidebar-item">
+            <span class="sidebar-icon"><img src="/icons/ic_image.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">图库</span>
+        </div>
+        <div class="bilibili-sidebar-item">
+            <span class="sidebar-icon"><img src="/icons/ic_book.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">书城</span>
+        </div>
+        <div class="bilibili-sidebar-item">
+            <span class="sidebar-icon"><img src="/icons/ic_music.svg" alt="" class="icon-md"></span>
+            <span class="sidebar-text">音乐</span>
+        </div>
+    </aside>
+
+    <main class="bilibili-main">
+        <header class="bilibili-header subnav">
+            <div class="bilibili-channel-tabs" id="channel-tabs">
+                <button class="bilibili-channel-tab active" data-tag="">推荐</button>
+                <button class="bilibili-channel-tab" data-tag="1080p">高清</button>
+                <button class="bilibili-channel-tab" data-tag="4K">4K</button>
+                <button class="bilibili-channel-tab" data-tag="蓝光">蓝光</button>
+                <button class="bilibili-channel-tab" data-tag="字幕">字幕</button>
+                <button class="bilibili-channel-tab" data-tag="中字">中字</button>
+                <button class="bilibili-channel-tab" data-tag="HDR">HDR</button>
+                <button class="bilibili-channel-tab" data-tag="MP4">MP4</button>
+                <button class="bilibili-channel-tab" data-tag="MKV">MKV</button>
+            </div>
+            <div class="bilibili-search-bar">
+                <input type="text" class="bilibili-search-input" id="video-search" placeholder="搜索视频...">
+                <button class="bilibili-search-btn" onclick="performSearch()"><img src="/icons/ic_search.svg" alt="" class="icon-md"></button>
+            </div>
+        </header>
+
+        <div class="bilibili-content">
+            <div class="bilibili-carousel-frame">
+                <div class="bilibili-carousel-header">
+                    <span class="bilibili-carousel-title"><img src="/icons/ic_zap.svg" alt="" class="icon-md"> 精选推荐</span>
+                    <span class="bilibili-carousel-more">查看更多 ›</span>
+                </div>
+                <div class="bilibili-carousel-track" id="carousel-track">
+                    <div class="skeleton-carousel">
+                        <div class="skeleton-carousel-card"><div class="skeleton-carousel-thumb"></div><div class="skeleton-carousel-title"></div><div class="skeleton-carousel-meta"></div></div>
+                        <div class="skeleton-carousel-card"><div class="skeleton-carousel-thumb"></div><div class="skeleton-carousel-title"></div><div class="skeleton-carousel-meta"></div></div>
+                        <div class="skeleton-carousel-card"><div class="skeleton-carousel-thumb"></div><div class="skeleton-carousel-title"></div><div class="skeleton-carousel-meta"></div></div>
+                        <div class="skeleton-carousel-card"><div class="skeleton-carousel-thumb"></div><div class="skeleton-carousel-title"></div><div class="skeleton-carousel-meta"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bilibili-videos-frame">
+                <div class="bilibili-videos-header">
+                    <span class="bilibili-videos-title"><img src="/icons/ic_video.svg" alt="" class="icon-md"> 全部视频</span>
+                </div>
+                <div class="bilibili-video-grid" id="video-grid">
+                    <div class="skeleton-grid">
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                        <div class="skeleton-video-card"><div class="skeleton-video-thumb"></div><div class="skeleton-video-info"><div class="skeleton-video-avatar"></div><div class="skeleton-video-meta"><div class="skeleton-video-title"></div><div class="skeleton-video-text"></div></div></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+</div>
+
+<script src="{{ asset('/js/video_inline.js') }}"></script>
+<script src="{{ asset('/js/video_frames_thumbnail.js') }}"></script>
+{% endblock %}

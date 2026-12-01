@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>播放 - Smedia</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☁️</text></svg>">
+    <link href="/lib/video-js.css" rel="stylesheet">
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/aurora_interactive.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+
+    <script src="/lib/video.min.js"></script>
+    <!-- HLS 已停用：hls.js 不再加载
+    <script src="{{ asset('/lib/hls.min.js') }}"></script>
+    -->
+    <style>
+        html.theme-dark {
+            --bg: #0a0e17;
+            --bg2: #111827;
+            --bg-card: #141b2d;
+            --border: #2d3748;
+            --accent: #6366f1;
+            --text: #f9fafb;
+            --text2: #9ca3af;
+            --text3: #6b7280;
+
+        }
+
+        /* 浅色对应色板 —— 由 docs/theme_fix/fix_player_theme.py 生成，保持与深色同样的变量集 */
+        html.theme-light {
+    --bg: #F5F7FA;
+    --bg2: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --border: #E1E6EE;
+    --accent: #4F46E5;
+    --text: #0A0E27;
+    --text2: #5A6072;
+    --text3: #8595A4;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        html, body { width:100%; overflow-x:hidden; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+        button { font-family:inherit; }
+        input { font-size:16px !important; }
+
+        .mp-player {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+            background: #000;
+            width: 100%;
+        }
+        .mp-top-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 14px;
+            padding-top: calc(10px + env(safe-area-inset-top, 0px));
+            background: rgba(17,24,39,0.96);
+            backdrop-filter: blur(12px);
+            color: #fff;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        .mp-back-btn {
+            width: 36px; height: 36px; border-radius: 12px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--border);
+            color: #fff;
+            font-size: 16px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            padding: 0;
+            transition: all 0.2s;
+        }
+        .mp-back-btn:active {
+            background: rgba(255,255,255,0.15);
+            transform: scale(0.95);
+        }
+        .mp-top-title {
+            flex: 1; margin: 0 8px; font-size: 14px; font-weight: 600;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .mp-top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+        .mp-top-action-btn {
+            padding: 7px 12px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--border);
+            color: #fff; font-size: 12px; border-radius: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .mp-top-action-btn svg { width: 14px; height: 14px; }
+        .mp-top-action-btn:active {
+            background: rgba(255,255,255,0.15);
+            transform: scale(0.95);
+        }
+        .mp-video-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+        }
+        .mp-video-wrap.vertical-video {
+            aspect-ratio: auto;
+            /* 原 90vh：竖版视频独占整屏，下方内容几乎看不到。
+               videojs 版已无 UI 入口（仅手输 ?player=videojs），此处只收敛高度，
+               不引入 sticky/滚动收缩（videojs 自行管理尺寸，避免 resize 冲突）。 */
+            height: 56vh;
+            height: 56dvh;
+        }
+        .mp-video-wrap .video-container { width: 100%; height: 100%; position: relative; }
+        .mp-video-wrap video { width: 100%; height: 100%; object-fit: contain; }
+
+        .mp-toolbar {
+            display: flex;
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            padding: 8px 4px;
+            gap: 0;
+        }
+        .mp-tool-btn {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 8px 4px;
+            background: transparent;
+            border: none;
+            color: var(--text2);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 10px;
+        }
+        .mp-tool-btn:active {
+            background: rgba(255,255,255,0.08);
+            transform: scale(0.97);
+        }
+        .mp-tool-btn.active {
+            color: var(--accent);
+            background: rgba(99,102,241,0.1);
+        }
+        .mp-tool-btn svg {
+            width: 18px; height: 18px;
+            line-height: 1;
+        }
+
+        .mp-content { padding: 12px; padding-bottom: 60px; }
+
+        .mp-info-section {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 14px;
+            border: 1px solid var(--border);
+        }
+        .mp-video-title {
+            font-size: 17px; font-weight: 600; line-height: 1.5; margin-bottom: 12px;
+            word-break: break-word;
+            color: var(--text);
+        }
+        .mp-stats {
+            display: flex; align-items: center; gap: 12px;
+            font-size: 13px; color: var(--text3); margin-bottom: 16px;
+        }
+        .mp-stats span {
+            display: flex; align-items: center; gap: 4px;
+        }
+        .mp-stats svg { width: 14px; height: 14px; }
+        .mp-stats .stat-value { color: var(--text); font-weight: 600; }
+
+        .mp-meta-row {
+            display: flex; flex-wrap: wrap; gap: 10px;
+            margin-bottom: 16px; padding: 12px;
+            background: rgba(255,255,255,0.04);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+        .mp-meta-item {
+            display: flex; align-items: center; gap: 4px;
+            font-size: 12px; color: var(--text2);
+        }
+        .mp-meta-item svg { width: 12px; height: 12px; color: var(--accent); }
+        .mp-meta-item .meta-label { color: var(--text3); }
+        .mp-meta-item .meta-value { color: var(--text); font-weight: 500; }
+
+        .mp-desc {
+            margin-bottom: 16px; padding: 12px;
+            background: rgba(255,255,255,0.04);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            font-size: 13px; color: var(--text2); line-height: 1.6;
+        }
+        .mp-desc .desc-label {
+            font-weight: 600; color: var(--text);
+            margin-bottom: 6px; display: flex; align-items: center; gap: 4px;
+        }
+        .mp-desc .desc-label svg { width: 12px; height: 12px; }
+
+        .mp-action-row { display: flex; gap: 10px; }
+        .mp-act-btn {
+            flex: 1; padding: 12px 16px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border); border-radius: 12px;
+            color: var(--text2); font-size: 14px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            transition: all 0.2s;
+        }
+        .mp-act-btn svg { width: 16px; height: 16px; }
+        .mp-act-btn:active {
+            background: rgba(255,255,255,0.08);
+            transform: scale(0.97);
+        }
+        .mp-act-btn.active { background: rgba(99,102,241,0.15); border-color: var(--accent); color: var(--accent); }
+
+        .mp-section {
+            background: var(--bg2);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-solid);
+        }
+        .mp-section-title {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 15px; font-weight: 600; margin-bottom: 12px;
+            color: var(--text);
+        }
+        .mp-count { font-size: 12px; color: var(--text3); font-weight: normal; }
+
+        .mp-episode-list {
+            display: flex; flex-direction: column; gap: 4px;
+            max-height: 360px; overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .mp-episode-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px 14px; border-radius: 10px;
+            cursor: pointer; transition: all 0.2s;
+            font-size: 14px; color: var(--text2);
+        }
+        .mp-episode-item:active { background: rgba(255,255,255,0.08); }
+        .mp-episode-item.active { background: var(--accent-soft); color: var(--accent); }
+        .mp-episode-num {
+            width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            font-size: 13px; font-weight: 600;
+            flex-shrink: 0;
+        }
+        .mp-episode-item.active .mp-episode-num {
+            background: var(--accent); color: #fff;
+        }
+
+        .mp-tags-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .mp-tag-item {
+            padding: 5px 14px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            font-size: 12px; color: var(--text2); cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid var(--border-solid);
+        }
+        .mp-tag-item:active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-color: rgba(91,156,245,0.3);
+        }
+        .mp-tag-edit-btn {
+            padding: 5px 14px;
+            background: var(--accent-soft);
+            border-radius: 16px;
+            font-size: 12px; color: var(--accent); cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(91,156,245,0.3);
+        }
+        .mp-tag-edit-btn:active { background: rgba(91,156,245,0.2); }
+
+        .mp-bookmark-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+        .mp-bookmark-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; border-radius: 8px;
+            cursor: pointer; transition: all 0.2s;
+            font-size: 13px; color: var(--text2);
+            background: rgba(255,255,255,0.04);
+        }
+        .mp-bookmark-item:active { background: rgba(255,255,255,0.08); }
+        .mp-bookmark-item.active { background: rgba(99,102,241,0.12); color: var(--accent); }
+        .mp-bookmark-time { font-size: 12px; font-weight: 600; color: var(--text3); min-width: 56px; flex-shrink: 0; }
+        .mp-bookmark-item.active .mp-bookmark-time { color: var(--accent); }
+        .mp-bookmark-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mp-bookmark-delete { padding: 4px 8px; border-radius: 4px; font-size: 11px; color: var(--text3); cursor: pointer; flex-shrink: 0; }
+        .mp-bookmark-delete:active { background: rgba(229,83,91,0.15); color: var(--danger); }
+        .mp-bookmark-empty { text-align: center; padding: 16px; color: var(--text3); font-size: 13px; }
+
+        .vjs-bookmark-marker {
+            position: absolute; top: 50%;
+            width: 8px; height: 8px;
+            background: #e74c3c; border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer; z-index: 5;
+            transition: all 0.2s ease;
+        }
+        .vjs-bookmark-marker:hover { width: 12px; height: 12px; background: #ff6b6b; box-shadow: 0 0 8px rgba(231,76,60,0.6); }
+        .vjs-bookmark-marker.active { background: #ff6b6b; box-shadow: 0 0 6px rgba(231,76,60,0.5); }
+        .vjs-bookmark-tooltip {
+            position: absolute; bottom: 100%; left: 50%;
+            transform: translateX(-50%);
+            padding: 4px 8px; background: rgba(0,0,0,0.9); color: #fff;
+            font-size: 11px; border-radius: 4px; white-space: nowrap;
+            pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
+            margin-bottom: 4px; z-index: 10;
+        }
+        .vjs-bookmark-marker:hover .vjs-bookmark-tooltip { opacity: 1; }
+
+        .mp-related-list { display: flex; flex-direction: column; gap: 12px; }
+        .mp-related-item {
+            display: flex; gap: 12px; cursor: pointer;
+            transition: all 0.2s;
+            padding: 8px; border-radius: 10px;
+        }
+        .mp-related-item:active { background: rgba(255,255,255,0.08); }
+        .mp-related-thumb {
+            width: 130px; height: 73px; flex-shrink: 0;
+            background: var(--bg3); position: relative; overflow: hidden;
+            border-radius: 8px;
+        }
+        .mp-related-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .mp-related-duration {
+            position: absolute; bottom: 4px; right: 4px;
+            padding: 2px 6px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff; font-size: 10px;
+            border-radius: 3px;
+        }
+        .mp-related-info {
+            flex: 1; min-width: 0;
+            display: flex; flex-direction: column; justify-content: center;
+        }
+        .mp-related-title-text {
+            font-size: 14px; line-height: 1.5; color: var(--text);
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+            margin-bottom: 6px;
+        }
+        .mp-related-author { font-size: 12px; color: var(--text3); margin-bottom: 3px; }
+        .mp-related-stats { font-size: 11px; color: var(--text3); }
+
+        .player-loading {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center; color: #fff;
+        }
+        .player-spinner {
+            width: 40px; height: 40px;
+            border: 3px solid rgba(255,255,255,0.2);
+            border-top-color: #fff;
+            border-radius: 50%;
+            margin: 0 auto 12px;
+            animation: player-spin 0.8s linear infinite;
+        }
+        @keyframes player-spin {
+            to { transform: rotate(360deg); }
+        }
+        .player-error {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center; color: #fff;
+            font-size: 14px; padding: 20px;
+        }
+        .seek-loading {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 50;
+            display: none;
+            align-items: center; justify-content: center;
+            color: #fff; font-size: 13px;
+        }
+        .seek-loading.show { display: flex; }
+        .seek-loading .player-spinner { margin-bottom: 10px; }
+        .video-wrap { width: 100%; height: 100%; }
+        .video-wrap video { width: 100%; height: 100%; object-fit: contain; }
+        .video-js { width: 100% !important; height: 100% !important; }
+        .video-js .vjs-tech { width: 100% !important; height: 100% !important; }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); z-index: 9999;
+            display: none;
+            align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        .modal-overlay.show { display: flex; }
+
+        .lang-option input[type="radio"] { margin: 0 !important; width: auto !important; accent-color: var(--primary); }
+        .lang-option { transition: all 0.2s ease; color: var(--text) !important; }
+        .lang-option:has(input:checked) { background: rgba(79, 157, 255, 0.15); border-color: var(--primary) !important; }
+        .lang-option span { color: var(--text) !important; font-size: 13px !important; font-weight: normal !important; }
+
+        .audio-effect-toggle-row {
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px 0; border-bottom: 1px solid var(--border-solid);
+            color: var(--text); font-size: 14px; font-weight: 600;
+        }
+        .audio-effect-switch {
+            position: relative; display: inline-block;
+            width: 44px; height: 24px; flex-shrink: 0;
+        }
+        .audio-effect-switch input { opacity: 0; width: 0; height: 0; }
+        .audio-effect-switch-slider {
+            position: absolute; cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--border-solid); border-radius: 24px;
+            transition: 0.3s;
+        }
+        .audio-effect-switch-slider:before {
+            content: ""; position: absolute;
+            height: 18px; width: 18px;
+            left: 3px; bottom: 3px;
+            background: #fff; border-radius: 50%;
+            transition: 0.3s;
+        }
+        .audio-effect-switch input:checked + .audio-effect-switch-slider {
+            background: var(--accent);
+        }
+        .audio-effect-switch input:checked + .audio-effect-switch-slider:before {
+            transform: translateX(20px);
+        }
+        .audio-effect-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px 12px; margin-bottom: 8px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border-solid);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .audio-effect-item:active { background: rgba(255,255,255,0.08); }
+        .audio-effect-item.active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+        }
+        .audio-effect-radio { flex-shrink: 0; }
+        .audio-effect-radio input[type="radio"] {
+            width: 18px; height: 18px;
+            accent-color: var(--accent);
+            margin: 0;
+        }
+        .audio-effect-info { flex: 1; }
+        .audio-effect-name {
+            font-size: 14px; font-weight: 600;
+            color: var(--text); margin-bottom: 3px;
+        }
+        .audio-effect-desc {
+            font-size: 12px; color: var(--text3);
+        }
+    </style>
+    <link href="{{ asset('/css/accent_unify.css') }}" rel="stylesheet">
+</head>
+<body>
+
+<div class="mp-player" id="player-section">
+    <div class="mp-top-bar">
+        <button class="mp-back-btn" onclick="if(document.referrer&&document.referrer.indexOf('/login')===-1){history.back();}else{location.href='/video';}"><img src="/icons/ic_chevron_left.svg" alt="" class="icon-sm"></button>
+        <span class="mp-top-title" id="player-name">加载中...</span>
+        <div class="mp-top-actions">
+            <button class="mp-top-action-btn" onclick="toggleQualityMenu()">画质</button>
+            <button class="mp-top-action-btn" onclick="goToSwipeMode()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 刷视频</button>
+        </div>
+    </div>
+    <div class="mp-video-wrap">
+        <div class="video-container" id="video-container">
+            <div class="player-loading"><div class="player-spinner"></div><div>加载中...</div></div>
+        </div>
+        <div class="seek-loading" id="seek-loading">
+            <div style="text-align:center;">
+                <div class="player-spinner"></div>
+                <div>跳转中...</div>
+            </div>
+        </div>
+    </div>
+    <div class="mp-toolbar">
+        <button class="mp-tool-btn" onclick="toggleSubtitleMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10"/><path d="M12 17c-2-3-4.5-3-6.5 0-1.5 2.5 0 4.5 2.5 4.5H16c2.5 0 4-2 2.5-4.5-2-3-4.5-3-6.5 0"/></svg><span>字幕</span>
+        </button>
+        <button class="mp-tool-btn" onclick="toggleFilterMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4h-4l-3 9h-5L4 4H0"/><path d="M16 20h4"/><path d="M8 20h4"/><path d="M0 20h4"/></svg><span>滤镜</span>
+        </button>
+        <button class="mp-tool-btn" onclick="toggleAudioEffectMenu()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg><span>音效</span>
+        </button>
+    </div>
+</div>
+
+<div class="mp-content">
+    <div class="mp-info-section">
+        <h1 class="mp-video-title" id="video-title">加载中...</h1>
+        <div class="mp-stats">
+            <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg><span class="stat-value" id="video-play-count">0</span> 播放</span>
+            <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span class="stat-value" id="video-date">今天</span></span>
+        </div>
+        <div class="mp-meta-row" id="video-meta-row">
+            <div class="mp-meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span class="meta-label">年份:</span>
+                <span class="meta-value" id="video-year">-</span>
+            </div>
+            <div class="mp-meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span class="meta-label">评分:</span>
+                <span class="meta-value" id="video-rating">-</span>
+            </div>
+            <div class="mp-meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg>
+                <span class="meta-label">主演:</span>
+                <span class="meta-value" id="video-actors">-</span>
+            </div>
+            <div class="mp-meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6"/><path d="m17 10 5 5-5 5"/><path d="M2 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H2"/></svg>
+                <span class="meta-label">厂商:</span>
+                <span class="meta-value" id="video-studio">-</span>
+            </div>
+            <div class="mp-meta-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+                <span class="meta-label">大小:</span>
+                <span class="meta-value" id="video-size">-</span>
+            </div>
+        </div>
+        <div class="mp-desc" id="video-desc" style="display:none;">
+            <div class="desc-label">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> 简介
+            </div>
+            <div id="video-desc-content"></div>
+        </div>
+        <div class="mp-action-row">
+            <button class="mp-act-btn" id="action-like" onclick="toggleLike()">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/></svg> <span id="video-like-count">0</span>
+            </button>
+            <button class="mp-act-btn" id="action-collect" onclick="toggleCollect()">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <span id="video-collect-count">0</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="mp-section">
+        <div class="mp-section-title">
+            <span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> 播放列表</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+                <select id="playlist-selector" onchange="switchPlaylist()" style="padding:2px 6px;border-radius:4px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;max-width:100px;">
+                    <option value="">全部视频</option>
+                </select>
+                <button class="mp-act-btn" style="font-size:12px;padding:2px 8px;" onclick="showCreatePlaylist()">+ 新建</button>
+            </div>
+        </div>
+        <div class="mp-episode-list" id="episode-list"></div>
+        <div id="playlist-actions" style="display:none;margin-top:8px;gap:6px;justify-content:flex-end;">
+            <button class="mp-act-btn" style="font-size:12px;padding:2px 8px;" onclick="addCurrentToPlaylist()">+ 添加当前</button>
+            <button class="mp-act-btn" style="font-size:12px;padding:2px 8px;" onclick="deleteCurrentPlaylist()">删除列表</button>
+        </div>
+    </div>
+
+    <div class="mp-section">
+        <div class="mp-section-title">
+            <span>🔖 章节书签</span>
+            <button class="mp-act-btn" style="font-size:12px;padding:2px 8px;" onclick="showCreateBookmarkInput()">+ 添加</button>
+        </div>
+        <div class="mp-bookmark-list" id="bookmark-list">
+            <div class="mp-bookmark-empty">暂无书签</div>
+        </div>
+        <div id="add-bookmark-row" style="display:none;margin-top:10px;gap:6px;align-items:center;">
+            <input type="text" id="bookmark-title-input" placeholder="输入章节名称（如要点/标记）" maxlength="50" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;outline:none;">
+            <button class="mp-act-btn" style="font-size:12px;padding:4px 10px;" onclick="confirmCreateBookmark()">确定</button>
+            <button class="mp-act-btn" style="font-size:12px;padding:4px 10px;" onclick="hideCreateBookmarkInput()">取消</button>
+        </div>
+    </div>
+
+    <div class="mp-section">
+        <div class="mp-section-title"><span>标签</span></div>
+        <div class="mp-tags-list" id="tags-list">
+            <span class="mp-tag-item">暂无标签</span>
+        </div>
+    </div>
+
+    <div class="mp-section">
+        <div class="mp-section-title"><span>相关推荐</span></div>
+        <div class="mp-related-list" id="related-list"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="quality-menu-modal" onclick="closeQualityMenu(event)">
+    <div class="modal-panel sub-menu-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title">画质选择</span><button class="modal-close" onclick="closeQualityMenu()">✕</button></div>
+        <div class="modal-body" id="quality-menu-body">
+            <div id="quality-menu-list"></div>
+            <div class="sub-menu-hint" id="quality-menu-hint" style="display:none;">转码中，请稍候...</div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-menu-modal" onclick="closeSubtitleMenu(event)">
+    <div class="modal-panel sub-menu-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title" id="subtitle-menu-title">字幕</span><button class="modal-close" onclick="closeSubtitleMenu()">✕</button></div>
+        <div class="modal-body" id="subtitle-menu-body">
+            <div id="subtitle-menu-main">
+                <div class="sub-menu-item" onclick="disableSubtitles()">关闭字幕</div>
+                <div id="subtitle-menu-dynamic"></div>
+                <div id="subtitle-menu-progress" style="display:none;padding:12px 16px;background:var(--glass);border-radius:8px;margin:8px 0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <span style="font-size:13px;font-weight:500;color:var(--text);">⚡ 字幕生成中</span>
+                        <span id="subtitle-menu-pct" style="font-size:12px;color:var(--accent);font-weight:600;">0%</span>
+                    </div>
+                    <div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;">
+                        <div id="subtitle-menu-bar" style="height:100%;width:0%;background:var(--accent);border-radius:3px;transition:width 0.3s ease;"></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text3);">
+                        <span id="subtitle-menu-status">准备中...</span>
+                        <span id="subtitle-menu-detail"></span>
+                    </div>
+                    <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+                        <button onclick="cancelSubtitleTaskFromMenu();event.stopPropagation();" style="padding:4px 12px;background:rgba(229,83,91,0.1);border:1px solid rgba(229,83,91,0.3);border-radius:6px;color:var(--danger);font-size:12px;cursor:pointer;">
+                            取消
+                        </button>
+                    </div>
+                </div>
+                <div class="sub-menu-divider"></div>
+                <div class="sub-menu-item" onclick="showSubtitleFileListView()">📁 选择字幕文件</div>
+                <div class="sub-menu-item" onclick="showOnlineSubtitleView()">🔍 联网搜索字幕</div>
+                <div class="sub-menu-item" onclick="openSubtitleSettings()">⚙️ 字幕设置</div>
+                <div class="sub-menu-item danger" id="subtitle-menu-generate-btn" onclick="requestSubtitle()">⚡ 申请 AI 生成字幕</div>
+                <div class="sub-menu-hint" id="subtitle-menu-hint" style="display:none;"></div>
+            </div>
+            <div id="subtitle-menu-online" style="display:none;">
+                <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;">
+                    <button onclick="backToSubtitleMainMenu()" style="padding:6px 10px;background:var(--glass);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:12px;cursor:pointer;white-space:nowrap;">← 返回</button>
+                    <input type="text" id="online-sub-search-input" placeholder="输入关键词（默认用视频文件名）" style="flex:1;padding:8px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;">
+                    <button class="btn btn-primary" onclick="searchOnlineSubtitles()" id="online-sub-search-btn" style="white-space:nowrap;">搜索</button>
+                </div>
+                <div id="online-sub-result" style="max-height:45vh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+                    <div style="padding:32px;text-align:center;color:var(--text3);font-size:13px;">
+                        点击"搜索"按钮查找在线字幕
+                    </div>
+                </div>
+                <div id="online-sub-status" style="margin-top:10px;font-size:12px;color:var(--text3);text-align:center;"></div>
+            </div>
+            <div id="subtitle-menu-files" style="display:none;">
+                <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;">
+                    <button onclick="backToSubtitleMainMenu()" style="padding:6px 10px;background:var(--glass);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:12px;cursor:pointer;white-space:nowrap;">← 返回</button>
+                    <span style="font-weight:500;color:var(--text);font-size:14px;">选择字幕文件</span>
+                </div>
+                <div id="subtitle-file-list" style="max-height:50vh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+                    <div style="padding:32px;text-align:center;color:var(--text3);font-size:13px;">
+                        加载中...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-settings-modal" onclick="closeSubtitleSettings(event)">
+    <div class="modal-panel settings-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title">字幕设置</span><button class="modal-close" onclick="closeSubtitleSettings()">✕</button></div>
+        <div class="modal-body">
+            <div class="settings-group">
+                <div class="settings-label">字体大小</div>
+                <div class="settings-row"><label>大小</label><input type="range" id="sub-font-size" min="12" max="48" value="22" oninput="updateSubtitleSetting('fontSize', this.value)"><span class="settings-value" id="sub-font-size-val">22px</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">字幕位置</div>
+                <div class="settings-row"><label>位置</label><input type="range" id="sub-position" min="0" max="80" value="10" oninput="updateSubtitleSetting('position', this.value)"><span class="settings-value" id="sub-position-val">10%</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">文字颜色</div>
+                <div class="settings-row"><label>颜色</label><input type="color" id="sub-text-color" value="#ffffff" onchange="updateSubtitleSetting('textColor', this.value)"><span class="settings-value" id="sub-text-color-val">#ffffff</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">背景颜色</div>
+                <div class="settings-row"><label>颜色</label><input type="color" id="sub-bg-color" value="#000000" onchange="updateSubtitleSetting('bgColor', this.value)"><span class="settings-value" id="sub-bg-color-val">#000000</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">背景透明度</div>
+                <div class="settings-row"><label>透明度</label><input type="range" id="sub-bg-opacity" min="0" max="100" value="50" oninput="updateSubtitleSetting('bgOpacity', this.value)"><span class="settings-value" id="sub-bg-opacity-val">50%</span></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">字体</div>
+                <div class="settings-row"><label>字体</label><select id="sub-font-family" onchange="updateSubtitleSetting('fontFamily', this.value)">
+                    <option value="Microsoft YaHei,SimHei,sans-serif">微软雅黑</option>
+                    <option value="SimSun,STSong,serif">宋体</option>
+                    <option value="SimHei,STHeiti,sans-serif">黑体</option>
+                    <option value="KaiTi,STKaiti,serif">楷体</option>
+                    <option value="FangSong,STFangsong,serif">仿宋</option>
+                    <option value="Arial,Helvetica,sans-serif">Arial</option>
+                    <option value="Times New Roman,serif">Times New Roman</option>
+                    <option value="Courier New,monospace">Courier New</option>
+                </select></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">字体粗细</div>
+                <div class="settings-row"><label>粗细</label><select id="sub-font-weight" onchange="updateSubtitleSetting('fontWeight', this.value)"><option value="normal">正常</option><option value="bold">加粗</option><option value="bolder">特粗</option></select></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">文字描边</div>
+                <div class="settings-row"><label>描边</label><select id="sub-text-shadow" onchange="updateSubtitleSetting('textShadow', this.value)"><option value="none">无</option><option value="small">细描边</option><option value="medium" selected>中描边</option><option value="large">粗描边</option></select></div>
+            </div>
+            <div style="text-align:right;padding-top:8px;"><button class="btn btn-ghost btn-sm" onclick="resetSubtitleSettings()">恢复默认</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-progress-modal" onclick="closeSubtitleProgress(event)">
+    <div class="modal-panel settings-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title">⚡ 字幕生成中</span><button class="modal-close" onclick="cancelSubtitleTask()">✕</button></div>
+        <div class="modal-body">
+            <div class="progress-track" style="height:10px;border-radius:5px;"><div class="progress-fill" id="subtitle-pbar" style="width:0%"></div></div>
+            <div class="progress-info" id="subtitle-pinfo" style="font-size:14px;font-weight:500;">准备中...</div>
+            <div class="progress-detail" id="subtitle-pdetail" style="font-size:12px;margin-top:8px;"></div>
+            <div id="subtitle-log-box" style="margin-top:12px;max-height:150px;overflow-y:auto;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-family:monospace;font-size:11px;color:var(--text3);line-height:1.6;">
+                <div style="color:var(--text3,#888);">等待日志输出...</div>
+            </div>
+            <div style="margin-top:12px;display:flex;justify-content:center;">
+                <button id="cancel-subtitle-btn" onclick="cancelSubtitleTask()" style="padding:8px 24px;background:rgba(229,83,91,0.15);border:1px solid rgba(229,83,91,0.4);border-radius:8px;color:var(--danger);font-size:13px;cursor:pointer;">
+                    🛑 取消任务
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="subtitle-lang-modal" onclick="closeSubtitleLangModal(event)">
+    <div class="modal-panel settings-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title">⚡ 生成字幕</span><button class="modal-close" onclick="closeSubtitleLangModal()">✕</button></div>
+        <div class="modal-body">
+            <div id="sub-lang-engine-wrap" style="display:none;padding:8px 10px;margin-bottom:12px;border:1px solid var(--border);border-radius:8px">
+                <div style="display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap">
+                    <span style="color:var(--text2)">识别引擎:</span>
+                    <select id="sub-lang-engine" onchange="onSubLangEngineChange()" style="flex:1;min-width:160px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);font-size:12px">
+                        <option value="local">本地/云端 ASR</option>
+                        <option value="vivo">vivo 语音转写（外部应用插件）</option>
+                    </select>
+                </div>
+                <div id="sub-lang-engine-hint" style="margin-top:4px;font-size:11px;color:var(--text3);line-height:1.6"></div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">源语言</div>
+                <div id="lang-options" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;">
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="" checked>
+                        <span>自动检测</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="zh">
+                        <span>中文</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ja">
+                        <span>日语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="en">
+                        <span>英语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ko">
+                        <span>韩语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ru">
+                        <span>俄语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="fr">
+                        <span>法语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="de">
+                        <span>德语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="es">
+                        <span>西班牙语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="vi">
+                        <span>越南语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="th">
+                        <span>泰语</span>
+                    </label>
+                    <label class="lang-option" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;">
+                        <input type="radio" name="source_lang" value="ar">
+                        <span>阿拉伯语</span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-group">
+                <div class="settings-label">目标语言</div>
+                <div style="margin-top:8px;padding:8px 12px;background:var(--glass);border-radius:8px;font-size:13px;color:var(--text2);">
+                    中文（简体）
+                </div>
+            </div>
+            <div id="lang-hint-box" style="display:none;margin-top:12px;padding:10px 12px;background:rgba(79,157,255,0.1);border:1px solid rgba(79,157,255,0.3);border-radius:8px;font-size:12px;color:var(--text2);">
+                💡 <span id="lang-hint-text"></span>
+            </div>
+            <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;">
+                <button class="btn btn-ghost" onclick="closeSubtitleLangModal()">取消</button>
+                <button class="btn btn-primary" onclick="confirmSubtitleLang()">开始生成</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="filter-panel-overlay" id="filter-modal" onclick="closeFilterMenu(event)">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span class="modal-title">🎨 画面滤镜</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <label class="filter-toggle-row"><input type="checkbox" id="filter-enabled" onchange="toggleFilterEnabled()"><span>启用</span></label>
+                <button class="modal-close" onclick="closeFilterMenu()">✕</button>
+            </div>
+        </div>
+        <div class="filter-tabs" id="filter-tabs">
+            <button class="filter-tab active" data-tab="basic" onclick="switchFilterTab('basic')">基础校正</button>
+            <button class="filter-tab" data-tab="color" onclick="switchFilterTab('color')">色彩</button>
+            <button class="filter-tab" data-tab="creative" onclick="switchFilterTab('creative')">创意</button>
+            <button class="filter-tab" data-tab="balance" onclick="switchFilterTab('balance')">颜色平衡</button>
+            <button class="filter-tab" data-tab="effects" onclick="switchFilterTab('effects')">效果</button>
+        </div>
+        <div class="filter-tab-content">
+            <div class="filter-tab-pane active" id="tab-basic">
+                <div class="filter-row"><label>素材类型</label><select id="f-inputColorSpace" onchange="updateFilterSelect('inputColorSpace', this.value)" style="flex:1;min-width:0;background:var(--bg2,#222);color:var(--text,#eee);border:1px solid var(--border,#333);border-radius:6px;padding:4px 6px;font-size:13px;"><option value="rec709">Rec.709 普通</option><option value="log">LOG 灰片</option><option value="hlg">HLG (HDR)</option><option value="hdr">HDR / PQ</option></select></div>
+                <div class="filter-row"><label>还原强度</label><input type="range" id="f-cstStrength" min="0" max="100" value="100" step="1"><span class="filter-val" id="f-cstStrength-val">100</span></div>
+                <div class="filter-row"><label>曝光度</label><input type="range" id="f-exposure" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-exposure-val">0</span></div>
+                <div class="filter-row"><label>对比度</label><input type="range" id="f-contrast" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-contrast-val">0</span></div>
+                <div class="filter-row"><label>高光</label><input type="range" id="f-highlights" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlights-val">0</span></div>
+                <div class="filter-row"><label>阴影</label><input type="range" id="f-shadows" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadows-val">0</span></div>
+                <div class="filter-row"><label>白色</label><input type="range" id="f-whites" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-whites-val">0</span></div>
+                <div class="filter-row"><label>黑色</label><input type="range" id="f-blacks" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-blacks-val">0</span></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-color">
+                <div class="filter-row"><label>色温</label><input type="range" id="f-temperature" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-temperature-val">0</span></div>
+                <div class="filter-row"><label>色调</label><input type="range" id="f-tint" min="-50" max="50" value="0" step="1"><span class="filter-val" id="f-tint-val">0</span></div>
+                <div class="filter-row"><label>饱和度</label><input type="range" id="f-saturation" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-saturation-val">0</span></div>
+                <div class="filter-row"><label>自然饱和度</label><input type="range" id="f-vibrance" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-vibrance-val">0</span></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-creative">
+                <div class="filter-row"><label>淡化胶片</label><input type="range" id="f-fadedFilm" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-fadedFilm-val">0</span></div>
+                <div class="filter-row"><label>锐化</label><input type="range" id="f-sharpen" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-sharpen-val">0</span></div>
+                <div class="filter-row"><label>晕影</label><input type="range" id="f-vignette" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-vignette-val">0</span></div>
+                <div class="filter-row"><label>颗粒</label><input type="range" id="f-grain" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-grain-val">0</span></div>
+                <div class="filter-subtitle">分离色调 - 高光</div>
+                <div class="filter-row"><label>色相</label><input type="range" id="f-splitToneHighlightHue" min="0" max="360" value="0" step="1"><span class="filter-val" id="f-splitToneHighlightHue-val">0°</span></div>
+                <div class="filter-row"><label>饱和度</label><input type="range" id="f-splitToneHighlightSat" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-splitToneHighlightSat-val">0</span></div>
+                <div class="filter-subtitle">分离色调 - 阴影</div>
+                <div class="filter-row"><label>色相</label><input type="range" id="f-splitToneShadowHue" min="0" max="360" value="0" step="1"><span class="filter-val" id="f-splitToneShadowHue-val">0°</span></div>
+                <div class="filter-row"><label>饱和度</label><input type="range" id="f-splitToneShadowSat" min="0" max="100" value="0" step="1"><span class="filter-val" id="f-splitToneShadowSat-val">0</span></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-balance">
+                <div class="filter-subtitle">阴影</div>
+                <div class="filter-row"><label>红</label><input type="range" id="f-shadowR" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadowR-val">0</span></div>
+                <div class="filter-row"><label>绿</label><input type="range" id="f-shadowG" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadowG-val">0</span></div>
+                <div class="filter-row"><label>蓝</label><input type="range" id="f-shadowB" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-shadowB-val">0</span></div>
+                <div class="filter-subtitle">中间调</div>
+                <div class="filter-row"><label>红</label><input type="range" id="f-midtoneR" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-midtoneR-val">0</span></div>
+                <div class="filter-row"><label>绿</label><input type="range" id="f-midtoneG" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-midtoneG-val">0</span></div>
+                <div class="filter-row"><label>蓝</label><input type="range" id="f-midtoneB" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-midtoneB-val">0</span></div>
+                <div class="filter-subtitle">高光</div>
+                <div class="filter-row"><label>红</label><input type="range" id="f-highlightR" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlightR-val">0</span></div>
+                <div class="filter-row"><label>绿</label><input type="range" id="f-highlightG" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlightG-val">0</span></div>
+                <div class="filter-row"><label>蓝</label><input type="range" id="f-highlightB" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-highlightB-val">0</span></div>
+                <div class="filter-toggle-row"><label><input type="checkbox" id="f-preserveLuminance" checked onchange="updateFilterToggle('preserveLuminance', this.checked)"><span>保持发光度</span></label></div>
+            </div>
+            <div class="filter-tab-pane" id="tab-effects">
+                <div class="filter-row"><label>清晰度</label><input type="range" id="f-clarity" min="-100" max="100" value="0" step="1"><span class="filter-val" id="f-clarity-val">0</span></div>
+            </div>
+            <div style="padding:12px 0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span style="font-size:12px;font-weight:600;color:var(--text2);">预设</span>
+                    <div style="display:flex;gap:6px;">
+                        <button class="btn btn-ghost btn-sm" id="smart-filter-btn" onclick="AdaptiveFilter.toggle()">🤖 自动调色</button>
+                        <button class="btn btn-ghost btn-sm" id="smart-reanalyze-btn" onclick="AdaptiveFilter.recalibrate()" title="强制重新采样当前画面">🔄 重新校准</button>
+                        <button class="btn btn-ghost btn-sm" onclick="openFilterMorePresets()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M12 3l-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/><path d="M5 3v4M3 5h4"/><path d="M19 17v4M17 19h4"/></svg> 更多预设</button>
+                        <button class="btn btn-primary btn-sm" onclick="saveCurrentAsPreset()">+ 保存预设</button>
+                    </div>
+                </div>
+                <div id="smart-filter-progress" style="display:none;"></div>
+                <div id="filter-presets-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+        </div>
+        <div class="filter-footer"><button class="btn btn-ghost btn-sm" onclick="resetFilters()">重置</button></div>
+    </div>
+</div>
+
+<div class="more-presets-overlay" id="more-presets-overlay" onclick="closeFilterMorePresets(event)">
+    <div class="more-presets-panel" onclick="event.stopPropagation()">
+        <div class="more-presets-header">
+            <span class="more-presets-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/><path d="M5 3v4M3 5h4"/><path d="M19 17v4M17 19h4"/></svg> 更多滤镜预设</span>
+            <button class="more-presets-close" onclick="closeFilterMorePresets()">✕</button>
+        </div>
+        <div class="more-presets-body" id="more-presets-body"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="audio-effect-modal" onclick="closeAudioEffectMenu(event)">
+    <div class="modal-panel sub-menu-panel" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span class="modal-title">🎵 音效设置</span>
+            <button class="modal-close" onclick="closeAudioEffectMenu()">✕</button>
+        </div>
+        <div class="modal-body">
+            <!-- A/B 切换 + 频谱 -->
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <button id="mfx-bypass-btn" class="mfx-preset-btn" onclick="mfxToggleBypass()" style="min-width:80px;">A/B 对比</button>
+                <span style="font-size:10px;color:var(--text3);">对比原声</span>
+            </div>
+            <div style="margin-bottom:10px;">
+                <canvas id="mfx-visualizer" width="280" height="50" style="width:100%;height:50px;border-radius:4px;background:#0b0e14;border:1px solid var(--border-solid);"></canvas>
+            </div>
+
+            <div style="font-size:12px;color:var(--text2);margin-bottom:6px;">音效预设</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:10px;">
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('none')">原始</button>
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('vocal')">人声</button>
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('bass')">低音</button>
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('clear')">清澈</button>
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('movie')">影院</button>
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('night')">夜间</button>
+                <button class="mfx-preset-btn" onclick="mfxApplyPreset('hall')">音乐厅</button>
+            </div>
+
+            <!-- 主滑块 -->
+            <div style="margin-bottom:8px;">
+                <div style="font-size:11px;color:var(--text2);display:flex;justify-content:space-between;"><span>低音</span><span id="mfx-bass-val">0%</span></div>
+                <input type="range" id="mfx-bass" min="0" max="100" value="0" style="width:100%;margin-top:4px;" oninput="mfxSetEffect('bass', this.value)">
+            </div>
+            <div style="margin-bottom:8px;">
+                <div style="font-size:11px;color:var(--text2);display:flex;justify-content:space-between;"><span>人声</span><span id="mfx-vocal-val">0%</span></div>
+                <input type="range" id="mfx-vocal" min="0" max="100" value="0" style="width:100%;margin-top:4px;" oninput="mfxSetEffect('vocal', this.value)">
+            </div>
+            <div style="margin-bottom:8px;">
+                <div style="font-size:11px;color:var(--text2);display:flex;justify-content:space-between;"><span>高音</span><span id="mfx-treble-val">0%</span></div>
+                <input type="range" id="mfx-treble" min="0" max="100" value="0" style="width:100%;margin-top:4px;" oninput="mfxSetEffect('treble', this.value)">
+            </div>
+            <div style="margin-bottom:10px;">
+                <div style="font-size:11px;color:var(--text2);display:flex;justify-content:space-between;"><span>声道平衡</span><span id="mfx-balance-val">0</span></div>
+                <input type="range" id="mfx-balance" min="-100" max="100" value="0" style="width:100%;margin-top:4px;" oninput="mfxSetEffect('balance', this.value)">
+            </div>
+
+            <!-- 十段 GEQ -->
+            <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">十段均衡器（±12dB）</div>
+            <div id="mfx-geq-container" style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin-bottom:10px;"></div>
+
+            <!-- 混响 -->
+            <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">卷积混响</div>
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:6px;">
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('none', 0)">关</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('room', 0.2)">房</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('cinema', 0.2)">影</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('hall', 0.3)">厅</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('plate', 0.25)">板</button>
+            </div>
+            <div style="margin-bottom:10px;">
+                <div style="font-size:11px;color:var(--text2);display:flex;justify-content:space-between;"><span>湿度</span><span id="mfx-wet-val">0%</span></div>
+                <input type="range" id="mfx-wet" min="0" max="100" value="0" style="width:100%;margin-top:4px;" oninput="mfxSetWet(this.value)">
+            </div>
+
+            <div style="font-size:10px;color:var(--text3);padding:4px 0;">五段EQ+GEQ+压缩+混响+Loudness，自动保存</div>
+        </div>
+    </div>
+</div>
+<style>
+.mfx-preset-btn {
+    padding: 6px 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border-solid);
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.mfx-preset-btn:active { background: var(--accent); color: #fff; border-color: var(--accent); }
+#audio-effect-modal input[type="range"] {
+    -webkit-appearance: none;
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    outline: none;
+}
+#audio-effect-modal input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+}
+#audio-effect-modal input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+</style>
+
+<div class="modal-overlay" id="player-tag-edit-modal" onclick="closePlayerTagEdit(event)">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+        <div class="modal-header"><span class="modal-title">编辑标签</span><button class="modal-close" onclick="closePlayerTagEdit()">✕</button></div>
+        <div class="modal-body">
+            <div style="margin-bottom:12px;">
+                <label style="font-size:13px;color:var(--text2);margin-bottom:6px;display:block;">标签（逗号分隔）</label>
+                <input type="text" id="tag-input" style="width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;box-sizing:border-box;" placeholder="输入标签，用逗号分隔">
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button class="btn btn-ghost" onclick="closePlayerTagEdit()">取消</button>
+                <button class="btn btn-primary" onclick="savePlayerTags()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="custom-dialog-overlay" id="custom-dialog" onclick="closeDialog(null)">
+    <div class="custom-dialog-box" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" id="dialog-title"></div>
+        <div class="custom-dialog-body" id="dialog-body"></div>
+        <div class="custom-dialog-input-wrap" id="dialog-input-wrap" style="display:none;">
+            <input type="text" class="custom-dialog-input" id="dialog-input" onkeydown="if(event.key==='Enter')closeDialog('ok')">
+        </div>
+        <div class="custom-dialog-buttons" id="dialog-buttons"></div>
+    </div>
+</div>
+
+<style id="subtitle-dynamic-style"></style>
+
+<script src="{{ asset('/js/csrf_guard.js') }}"></script>
+<script src="{{ asset('/js/utils.js') }}"></script>
+<script src="{{ asset('/js/adaptive_filter.js') }}"></script>
+<script src="{{ asset('/js/filter.js') }}"></script>
+<script src="{{ asset('/js/filter_presets_data.js') }}"></script>
+<script src="{{ asset('/js/audio_fx.js') }}"></script>
+
+<script src="{{ asset('/js/vivo_caps.js') }}"></script>
+<script src="{{ asset('/js/player_mobile_inline.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+{% macro settings_sidebar(active, asset) %}
+<div class="settings-sidebar">
+    <a class="settings-mobile-back" href="/settings?device=mobile" aria-label="返回设置总览"><img src="/icons/fm_up.svg" alt=""></a>
+    <button type="button" class="settings-mobile-toggle" id="settings-mobile-toggle" onclick="toggleSettingsDrawer()" aria-expanded="false" aria-controls="settings-drawer">
+        <img src="/icons/ic_cog.svg" alt="">
+        <span id="settings-mobile-current">设置分类</span>
+        <img src="/icons/ic_menu.svg" alt="" class="settings-mobile-chevron">
+    </button>
+    <div class="settings-nav">
+        <a class="settings-nav-item{{ ' active' if active == 'video-mgr' else '' }}" href="/settings/video-mgr">
+            <span class="nav-icon"><img src="/icons/ic_video.svg" alt="" class="icon-md"></span>视频管理
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'books' else '' }}" href="/settings/books">
+            <span class="nav-icon"><img src="/icons/ic_book.svg" alt="" class="icon-md"></span>书籍管理
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'torrent' else '' }}" href="/settings/torrent">
+            <span class="nav-icon"><img src="/icons/ic_download.svg" alt="" class="icon-md"></span>种子管理
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'cili' else '' }}" href="/settings/cili">
+            <span class="nav-icon"><i class="fas fa-shield-alt" style="font-size:16px;width:18px;text-align:center;display:inline-block;vertical-align:middle;"></i></span>下载与安全
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'ai' else '' }}" href="/settings/ai">
+            <span class="nav-icon"><img src="/icons/ic_globe.svg" alt="" class="icon-md"></span>AI管理
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'aihub' else '' }}" href="/settings/aihub">
+            <span class="nav-icon"><img src="/icons/ic_cog.svg" alt="" class="icon-md"></span>识别与模型
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'mtxt' else '' }}" href="/settings/mtxt">
+            <span class="nav-icon"><img src="/icons/ic_doc.svg" alt="" class="icon-md"></span>有声小说加工坊
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'superres' else '' }}" href="/settings/superres">
+            <span class="nav-icon"><img src="/icons/ic_zap.svg" alt="" class="icon-md"></span>超分推流
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'plugin' else '' }}" href="/settings/plugin">
+            <span class="nav-icon"><img src="/icons/ic_package.svg" alt="" class="icon-md"></span>插件管理
+        </a>
+        <a class="settings-nav-item{{ ' active' if active == 'inventory' else '' }}" href="/settings/inventory">
+            <span class="nav-icon"><i class="fas fa-database" style="font-size:16px;width:18px;text-align:center;display:inline-block;vertical-align:middle;"></i></span>统一库存
+        </a>
+    </div>
+</div>
+<div class="settings-drawer-backdrop" id="settings-drawer-backdrop" hidden onclick="toggleSettingsDrawer(false)"></div>
+<div class="settings-drawer" id="settings-drawer" hidden aria-label="设置分类">
+    <div class="settings-drawer-title">设置分类</div>
+    <div class="settings-drawer-links" id="settings-drawer-links"></div>
+</div>
+<script>
+(function () {
+    var toggle = document.getElementById('settings-mobile-toggle');
+    var drawer = document.getElementById('settings-drawer');
+    var backdrop = document.getElementById('settings-drawer-backdrop');
+    var links = document.getElementById('settings-drawer-links');
+    var current = document.getElementById('settings-mobile-current');
+    var active = document.querySelector('.settings-nav-item.active');
+    if (current && active) current.textContent = active.textContent.trim();
+    if (links && !links.children.length) {
+        document.querySelectorAll('.settings-nav-item').forEach(function (item) {
+            links.appendChild(item.cloneNode(true));
+        });
+    }
+    window.toggleSettingsDrawer = function (force) {
+        if (!toggle || !drawer || !backdrop) return;
+        var show = typeof force === 'boolean' ? force : drawer.hidden;
+        drawer.hidden = !show;
+        backdrop.hidden = !show;
+        toggle.setAttribute('aria-expanded', String(show));
+    };
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') window.toggleSettingsDrawer(false);
+    });
+})();
+</script>
+<script src="{{ asset('/js/settings_mobile.js') }}"></script>
+{% endmacro %}

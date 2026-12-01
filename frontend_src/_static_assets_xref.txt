@@ -1,0 +1,48 @@
+# STATIC_ASSETS 交叉核对报告
+
+> 方向：**每一项 STATIC_ASSETS，是否有模板以裸路径引用它？**
+> 生成：`frontend_src/static_assets_xref.py`（永久可复现）
+
+- STATIC_ASSETS 项数：**9**
+- 模板文件数：**57**
+- 模板引用总数（script+link）：**341**
+
+---
+
+## 1. 逐项核对表
+
+| # | STATIC_ASSETS 项 | 是否被模板引用 | 引用形式 | 引用位置 | 可迁移? | 判定 |
+|---|---|---|---|---|---|---|
+| 1 | `/` | 否 | - | - | 否 | 仅 SW 引用（模板无引用） |
+| 2 | `/css/style.css` | 是 | **裸路径×1** | icon_theme_smoke_test.html:8 | 否 | 非 P0（裸路径但**不迁移**，不会被原地覆盖） |
+| 3 | `/static/manifest.json` | 是 | **裸路径×1** | layout.html:8 | 否 | 非 P0（裸路径但**不迁移**，不会被原地覆盖） |
+| 4 | `/static/icons/icon-192.png` | 否 | - | - | 否 | 仅 SW 引用（模板无引用） |
+| 5 | `/static/icons/icon-512.png` | 否 | - | - | 否 | 仅 SW 引用（模板无引用） |
+| 6 | `/static/default_book.jpg` | 否 | - | - | 否 | 仅 SW 引用（模板无引用） |
+| 7 | `/static/default_video.jpg` | 否 | - | - | 否 | 仅 SW 引用（模板无引用） |
+| 8 | `/lib/video-js.css` | 是 | **裸路径×4** | player.html:3, player_mobile.html:8, player_pc.html:3, player_swipe.html:8 | 否 | 非 P0（裸路径但**不迁移**，不会被原地覆盖） |
+| 9 | `/lib/video.min.js` | 是 | **裸路径×4** | player.html:4, player_mobile.html:13, player_pc.html:4, player_swipe.html:12 | 否 | 非 P0（裸路径但**不迁移**，不会被原地覆盖） |
+
+## 2. 结论：预缓存 ∩ 裸路径 交集
+
+### 2.1 真 P0（交集 ∩ 可迁移 = 会静默失效）
+
+**无** —— 没有任何 STATIC_ASSETS 项既被裸路径引用、又会落入 TS 迁移的原地覆盖范围。
+
+### 2.2 交集但不可迁移（裸路径无害，无需改）
+
+- `/css/style.css`
+- `/static/manifest.json`
+- `/lib/video-js.css`
+- `/lib/video.min.js`
+
+> 说明：这些资源**不会被 TS 迁移原地覆盖**，其裸路径不含「内容变了但 URL 不变」的失效风险。其中 `manifest.json` 是 PWA 清单，**必须**保持裸路径（浏览器按稳定URL 识别应用身份）；`video-js.css`/`video.min.js` 为 vendored 库；`css/style.css` 仅 dev-only 页引用（无路由）。
+## 3. 待办：STATIC_ASSETS 中「仅 SW 引用、模板无引用」的冗余项
+
+下列项在模板中完全找不到引用（可能为历史遗留），供 Step2 决策：
+
+- `/`
+- `/static/icons/icon-192.png`
+- `/static/icons/icon-512.png`
+- `/static/default_book.jpg`
+- `/static/default_video.jpg`

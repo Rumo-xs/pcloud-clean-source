@@ -1,0 +1,114 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 插件管理 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <div class="settings-tab" id="tab-plugin">
+            <h1 class="page-title"><img src="/icons/ic_package.svg" alt="" class="icon-lg"> 插件管理</h1>
+            <p class="page-desc">通过加入外部应用为软件扩展能力（如 vivo 语音转写 → 视频字幕生成、有声小说转写）。插件缺失不影响软件任何既有功能。</p>
+
+            <div class="settings-section">
+                <h2 class="section-title">已发现插件</h2>
+                <div class="setting-row" style="padding:8px 12px;justify-content:space-between">
+                    <div class="setting-info">
+                        <div class="setting-name">外部应用目录</div>
+                        <div class="setting-desc">每个插件放在 <code>external/Plugin/&lt;插件id&gt;/</code> 独立子目录中，程序自动发现</div>
+                    </div>
+                    <div class="setting-control">
+                        <button class="btn btn-primary" onclick="loadPluginStatus()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 重新检测</button>
+                    </div>
+                </div>
+                <div id="plugin-list" style="padding:4px 12px 12px">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">正在检测...</div>
+                </div>
+            </div>
+
+            <div class="settings-section" id="vivo-section" style="display:none">
+                <h2 class="section-title"><img src="/icons/ic_globe.svg" alt="" class="icon-sm" style="vertical-align:-3px"> vivo 语音转写（外部应用）</h2>
+                <div style="padding:0 12px;color:var(--text2);font-size:13px;line-height:1.8;margin-bottom:6px">
+                    云端语音转写 CLI。为本软件提供可选识别引擎：
+                    <b>视频字幕生成</b>（无字幕视频转写为原语言字幕）与
+                    <b>有声小说转写</b>（音频 → .mtxt 有声小说）。
+                    仅当检测到插件后，上述两处才会出现“vivo 引擎”入口。
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:0 12px 10px" id="vivo-caps"></div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">自检（probe）</div>
+                        <div class="setting-desc">检查签名/网关连通性/账号/LLM 翻译配置</div>
+                    </div>
+                    <div class="setting-control" style="align-items:flex-end;flex-direction:column;gap:6px">
+                        <button class="btn btn-secondary btn-sm" onclick="probeVivo()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 运行自检</button>
+                        <div id="vivo-probe-result" style="font-size:12px;color:var(--text3);max-width:520px"></div>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">账号会话</div>
+                        <div class="setting-desc" id="vivo-account-desc">未检测</div>
+                    </div>
+                    <div class="setting-control" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                            <button class="btn btn-primary btn-sm" onclick="vivoLogin()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 登录账号</button>
+                            <button class="btn btn-secondary btn-sm" onclick="vivoAccountStatus(true)"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新状态</button>
+                            <button class="btn btn-danger btn-sm" onclick="vivoLogout()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 退出登录</button>
+                        </div>
+                        <div id="vivo-account-tip" style="font-size:12px;color:var(--text3)"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">如何加入一个外部应用插件</h2>
+                <div style="padding:0 12px;color:var(--text2);font-size:13px;line-height:1.9">
+                    <p>1. 在 <code>external/Plugin</code> 下新建以插件 id 命名的子目录，例如 <code>external/Plugin/&lt;插件id&gt;/</code>。</p>
+                    <p>2. 放入外部应用的<b>可执行文件</b>（exe/脚本），并写一份 <code>head.json</code> 自述清单：</p>
+                    <pre style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;color:var(--text);line-height:1.6">{
+  "schema": "pcloud.plugin.head/1",
+  "id": "&lt;插件id&gt;",                  // 必须与目录名一致
+  "name": "插件名称",
+  "version": "1.0.0",
+  "kind": "asr",                       // tts | asr | source | books_source | generic
+  "summary": "一句话介绍插件能力",
+  "exec": "&lt;入口文件&gt;",              // 相对本目录的可执行文件
+  "capabilities": ["asr_file_zh_en", "asr_stream_zh_en_ja_ko", "translate"]
+}</pre>
+                    <p>3. 需要宿主调用的 Python 逻辑放 <code>&lt;插件目录&gt;/plugin_src/</code>，
+                        并在 <code>head.json</code> 的 <code>adapters.python</code> 里声明 —— 宿主按路径动态加载，不写入主程序源码。</p>
+                    <p>4. 需要自带前端界面时，把页面/脚本放 <code>&lt;插件目录&gt;/web/</code>，
+                        并在 <code>head.json</code> 的 <code>ui.entries</code> 里声明角色（page / script）。</p>
+                    <p>5. 重启软件后，此处即会列出新插件；未被程序识别的插件仅作展示，不会影响运行。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 页面功能脚本：插件列表 / vivo 状态 / 登录退出
+(function() {
+    var _csrf = '';
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) _csrf = meta.content || '';
+    window._pluginCsrf = _csrf;
+    window._pluginPost = function(url, body) {
+        var headers = {'Content-Type': 'application/json'};
+        if (_csrf) headers['X-CSRF-Token'] = _csrf;
+        return fetch(url, {method: 'POST', headers: headers, body: body ? JSON.stringify(body) : undefined});
+    };
+    window._pluginToast = function(msg, type) {
+        if (typeof showToast === 'function') { try { showToast(msg, type); return; } catch (e) {} }
+        if (typeof auroraToast === 'function') { try { auroraToast(msg, type); return; } catch (e) {} }
+        alert(msg);
+    };
+})();
+</script>
+<script src="{{ asset('/js/plugin_settings.js') }}"></script>
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,786 @@
+{% extends "layout.html" %}
+{% block title %}管理控制台 - Smedia{% endblock %}
+{% block content %}
+<meta name="csrf-token" content="{{ session.csrf_token }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+.fas{font-size:15px;width:18px;text-align:center;display:inline-block;vertical-align:middle;}
+</style>
+<style>
+.dashboard-layout{display:flex;gap:0;min-height:calc(100vh - 60px)}
+.sidebar{width:200px;background:var(--glass);border-right:1px solid var(--border);padding:12px 0;flex-shrink:0;position:sticky;top:0;max-height:100vh;overflow-y:auto}
+.sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;color:var(--text2);font-size:13px;transition:all var(--dur);border-left:3px solid transparent}
+.sidebar-item:hover{background:var(--glass-hover);color:var(--text)}
+.sidebar-item.active{background:var(--active);color:var(--accent);border-left-color:var(--accent);font-weight:600}
+.sidebar-item .si-icon{font-size:16px;width:20px;text-align:center}
+.main-panel{flex:1;padding:20px 24px;overflow-x:hidden}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+.section-title{font-size:16px;font-weight:600;margin-bottom:16px;color:var(--text);display:flex;align-items:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.form-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.form-label{font-size:12px;color:var(--text2);min-width:120px;text-align:right}
+.form-input,.form-select{background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:12px;color:var(--text);min-width:200px}
+.form-select option{background:var(--card);color:var(--text)}
+.form-input:focus,.form-select:focus{outline:none;border-color:var(--accent)}
+.form-checkbox{width:16px;height:16px;cursor:pointer;accent-color:var(--accent)}
+.btn{padding:6px 16px;border-radius:8px;font-size:12px;cursor:pointer;transition:all var(--dur);border:1px solid var(--border)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{opacity:0.9}
+.btn-ghost{background:var(--glass);color:var(--text2)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--text)}
+.btn-danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+.btn-danger:hover{background:rgba(229,83,91,0.1)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.switch{position:relative;width:40px;height:22px;background:var(--border);border-radius:11px;cursor:pointer;transition:background var(--dur);flex-shrink:0}
+.switch.active{background:var(--accent)}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform var(--dur)}
+.switch.active::after{transform:translateX(18px)}
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{text-align:left;padding:8px 12px;color:var(--text3);border-bottom:1px solid var(--border);font-weight:600;white-space:nowrap}
+.data-table td{padding:8px 12px;color:var(--text);border-bottom:1px solid var(--border)}
+.data-table tr:hover td{background:var(--glass-hover)}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+.badge-success{background:rgba(67,233,123,0.12);color:#43e97b}
+.badge-danger{background:rgba(229,83,91,0.12);color:var(--danger)}
+.badge-warning{background:rgba(255,165,2,0.12);color:#ffa502}
+.badge-info{background:var(--accent-soft);color:var(--accent)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.stat-label{font-size:10px;color:var(--text3);margin-bottom:4px}
+.stat-value{font-size:20px;font-weight:700;color:var(--text)}
+.stat-unit{font-size:12px;color:var(--text2);margin-left:4px}
+.progress-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;border-radius:3px;transition:width 0.5s}
+.log-viewer{background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:var(--radius);padding:12px;max-height:500px;overflow-y:auto;font-family:'Consolas',monospace;font-size:11px;color:var(--text2);line-height:1.6}
+.log-viewer .log-line{margin:0;white-space:pre-wrap;word-break:break-all}
+.log-viewer .log-line.error{color:var(--danger)}
+.log-viewer .log-line.warning{color:#ffa502}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:none;align-items:center;justify-content:center;z-index:9999}
+.modal-overlay.active{display:flex}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;min-width:400px;max-width:600px;max-height:80vh;overflow-y:auto}
+.modal-title{font-size:15px;font-weight:600;margin-bottom:16px;color:var(--text)}
+.toast{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:13px;z-index:10000;animation:slideIn 0.3s ease}
+.toast-success{background:#43e97b;color:#fff}
+.toast-error{background:var(--danger);color:#fff}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.checkbox-group{display:flex;gap:12px;flex-wrap:wrap}
+.checkbox-item{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);cursor:pointer}
+.checkbox-item input{accent-color:var(--accent)}
+.engine-card{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:8px}
+.engine-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.engine-name{font-size:13px;font-weight:600;color:var(--text)}
+.engine-desc{font-size:11px;color:var(--text3);margin-bottom:8px}
+.model-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.model-chip{background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:4px 10px;font-size:11px;display:flex;align-items:center;gap:4px}
+.model-chip.downloaded{border-color:#43e97b;background:rgba(67,233,123,0.08)}
+.diag-section{margin-bottom:16px}
+.diag-section h4{font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:600}
+.diag-item{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
+.diag-item:last-child{border-bottom:none}
+.diag-item .di-label{color:var(--text2)}
+.diag-item .di-value{font-weight:600}
+.score-circle{display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;font-size:18px;font-weight:700;border:3px solid}
+.score-circle.good{border-color:#43e97b;color:#43e97b}
+.score-circle.warn{border-color:#ffa502;color:#ffa502}
+.score-circle.bad{border-color:var(--danger);color:var(--danger)}
+@media(max-width:768px){.sidebar{width:60px}.sidebar-item span:not(.si-icon){display:none}.main-panel{padding:12px}}
+</style>
+
+<div class="dashboard-layout">
+  <div class="sidebar" id="admin-sidebar">
+    <div class="sidebar-item"
+         v-for="item in navItems"
+         :key="item.key"
+         :class="{ active: activeTab === item.key }"
+         :data-tab="item.key"
+         @click="switchTab(item.key)">
+      <img :src="'/icons/' + item.icon" alt="" class="icon-md si-icon"><span>${ item.label }</span>
+    </div>
+  </div>
+  <div class="main-panel">
+
+    <!-- HLS服务设置 -->
+    <div class="tab-panel active" id="tab-hls">
+      <div class="section-title"><img src="/icons/ic_zap.svg" alt="" class="icon-md"> HLS服务设置</div>
+      <div class="card">
+        <div class="card-title">基础配置</div>
+        <div class="form-row">
+          <span class="form-label">HLS服务</span>
+          <div class="switch" id="sw-hls_enabled" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">缓存目录</span>
+          <input class="form-input" id="cfg-hls_cache_dir" style="flex:1;min-width:300px">
+        </div>
+        <div class="form-row">
+          <span class="form-label">最大缓存(GB)</span>
+          <input class="form-input" id="cfg-hls_max_cache_size_gb" type="number" style="width:80px;min-width:80px">
+          <span class="form-label" style="min-width:100px">分片时长(秒)</span>
+          <input class="form-input" id="cfg-hls_time" type="number" style="width:80px;min-width:80px">
+        </div>
+        <div class="form-row">
+          <span class="form-label">清晰度选项</span>
+          <div class="checkbox-group" id="hls_qualities_group">
+            <label class="checkbox-item"><input type="checkbox" value="480p">480p</label>
+            <label class="checkbox-item"><input type="checkbox" value="720p">720p</label>
+            <label class="checkbox-item"><input type="checkbox" value="1080p">1080p</label>
+            <label class="checkbox-item"><input type="checkbox" value="original">原画</label>
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">小视频阈值(MB)</span>
+          <input class="form-input" id="cfg-hls_small_video_threshold_mb" type="number" style="width:80px;min-width:80px">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">GPU加速</div>
+        <div class="form-row">
+          <span class="form-label">GPU编码</span>
+          <div class="switch" id="sw-hls_gpu" onclick="toggleSwitch(this)"></div>
+          <span class="form-label" style="min-width:100px">显存限制(MB)</span>
+          <input class="form-input" id="cfg-hls_gpu_memory_mb" type="number" style="width:80px;min-width:80px">
+        </div>
+        <div class="form-row">
+          <span class="form-label">实时转码</span>
+          <div class="switch" id="sw-hls_real_time_enabled" onclick="toggleSwitch(this)"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">自动监控</div>
+        <div class="form-row">
+          <span class="form-label">自动转码</span>
+          <div class="switch" id="sw-hls_auto_enabled" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">监控目录</span>
+          <input class="form-input" id="cfg-hls_auto_watch_dir" style="flex:1;min-width:300px">
+        </div>
+        <div class="form-row">
+          <span class="form-label">递归子目录</span>
+          <div class="switch" id="sw-hls_auto_recursive" onclick="toggleSwitch(this)"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+        <button class="btn btn-ghost" onclick="loadConfig()">重新加载</button>
+      </div>
+    </div>
+
+    <!-- 字幕生成设置 -->
+    <div class="tab-panel" id="tab-subtitle">
+      <div class="section-title"><img src="/icons/ic_edit.svg" alt="" class="icon-md"> 字幕生成设置</div>
+      <div class="card">
+        <div class="card-title">引擎配置</div>
+        <div class="form-row">
+          <span class="form-label">字幕功能</span>
+          <div class="switch" id="sw-subtitle_enabled" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">识别引擎</span>
+          <select class="form-select" id="cfg-subtitle_engine" onchange="populateSubtitleModelSelect()">
+            <option value="faster-whisper">Faster Whisper</option>
+            <option value="openai-whisper">OpenAI Whisper</option>
+            <option value="SenseVoice">SenseVoice</option>
+            <option value="Fun-ASR-Nano">Fun-ASR-Nano</option>
+            <option value="Paraformer">Paraformer</option>
+          </select>
+          <span class="form-label" style="min-width:80px">模型</span>
+          <select class="form-select" id="cfg-subtitle_model">
+            <option value="tiny">tiny</option>
+            <option value="base">base</option>
+            <option value="small">small</option>
+            <option value="medium">medium</option>
+            <option value="large">large</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">ASR模式</span>
+          <select class="form-select" id="cfg-asr_mode" onchange="toggleASRMode()">
+            <option value="local">本地模型</option>
+            <option value="cloud">云端API</option>
+          </select>
+          <span class="form-label" style="min-width:80px">API服务商</span>
+          <select class="form-select" id="cfg-asr_cloud_provider" onchange="loadASRProviderFields()">
+            <option value="">请选择</option>
+          </select>
+        </div>
+        <div id="asr-api-config" style="display:none;margin-top:8px;padding:12px;background:var(--glass);border-radius:8px;border:1px solid var(--border)">
+          <div id="asr-api-fields"></div>
+          <div class="form-row" style="margin-top:12px">
+            <button class="btn btn-primary btn-sm" onclick="saveASRCloudConfig()">保存ASR配置</button>
+            <button class="btn btn-ghost btn-sm" onclick="testASRCloud()">测试连接</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">计算设备</span>
+          <select class="form-select" id="cfg-subtitle_device">
+            <option value="auto">自动</option>
+            <option value="cpu">CPU</option>
+            <option value="cuda">CUDA (GPU)</option>
+          </select>
+          <span class="form-label" style="min-width:80px">字幕格式</span>
+          <select class="form-select" id="cfg-subtitle_format">
+            <option value="vtt">VTT</option>
+            <option value="srt">SRT</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">输出目录</span>
+          <input class="form-input" id="cfg-subtitle_output_dir" style="flex:1;min-width:300px">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">翻译配置</div>
+        <div class="form-row">
+          <span class="form-label">自动翻译</span>
+          <div class="switch" id="sw-subtitle_auto_translate" onclick="toggleSwitch(this)"></div>
+          <span class="form-label" style="min-width:80px">翻译模式</span>
+          <select class="form-select" id="cfg-translate_mode">
+            <option value="local">本地模型</option>
+            <option value="api">API翻译</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">目标语言</span>
+          <select class="form-select" id="cfg-translate_target">
+            <option value="zh">中文</option>
+            <option value="en">英文</option>
+            <option value="ja">日文</option>
+          </select>
+          <span class="form-label" style="min-width:100px">日语翻译模型</span>
+          <select class="form-select" id="cfg-translate_ja_model">
+            <option value="nllb200">NLLB-200</option>
+            <option value="m2m100">M2M100</option>
+          </select>
+        </div>
+        <div id="translate-api-config" style="display:none;margin-top:12px;padding:12px;background:var(--glass);border-radius:8px;border:1px solid var(--border)">
+          <div style="font-size:12px;color:var(--text2);margin-bottom:8px">API翻译配置（更多设置请到「模型管理」）</div>
+          <div class="form-row">
+            <span class="form-label">服务商</span>
+            <select class="form-select" id="cfg-translate_api_provider_sub" onchange="loadTransApiFieldsSub()">
+              <option value="">请选择</option>
+            </select>
+          </div>
+          <div id="trans-api-fields-sub" style="margin-top:8px"></div>
+          <div class="form-row" style="margin-top:12px">
+            <button class="btn btn-primary btn-sm" onclick="saveTransApiConfigSub()">保存配置</button>
+            <button class="btn btn-ghost btn-sm" onclick="testTransApiSub()">测试连接</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">自动字幕</div>
+        <div class="form-row">
+          <span class="form-label">自动生成</span>
+          <div class="switch" id="sw-auto_subtitle_enabled" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">监控目录</span>
+          <input class="form-input" id="cfg-auto_subtitle_dir" style="flex:1;min-width:300px">
+        </div>
+        <div class="form-row">
+          <span class="form-label">递归子目录</span>
+          <div class="switch" id="sw-auto_subtitle_recursive" onclick="toggleSwitch(this)"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">科研模式</div>
+        <div class="form-row">
+          <span class="form-label">科研模式</span>
+          <div class="switch" id="sw-research_mode" onclick="toggleSwitch(this)"></div>
+          <span style="font-size:11px;color:var(--text3)">禁用内容过滤，保留低俗词汇识别</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+        <button class="btn btn-ghost" onclick="loadConfig()">重新加载</button>
+      </div>
+    </div>
+
+    <!-- 扩展服务设置 -->
+    <div class="tab-panel" id="tab-extservice">
+      <div class="section-title"><img src="/icons/ic_link.svg" alt="" class="icon-md"> 扩展服务设置</div>
+
+      <!-- 下载与安全 -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-shield-alt"></i> 下载与安全</div>
+        <div class="form-row">
+          <span class="form-label">启用离线下载</span>
+          <div class="switch" id="gsw-gopeed_downloader_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">关闭后前端将隐藏所有离线下载入口</span>
+        </div>
+        <div class="form-row">
+          <span class="form-label">自动启动服务</span>
+          <div class="switch" id="gsw-gopeed_auto_start" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">启用后访问下载页面时自动启动下载器服务</span>
+        </div>
+        <div class="form-row">
+          <span class="form-label">最大并发数</span>
+          <input class="form-input" id="gcfg-gopeed_max_concurrent" type="number" style="width:80px;min-width:80px" value="3">
+        </div>
+        <div class="form-row">
+          <span class="form-label">启用文件安全扫描</span>
+          <div class="switch" id="gsw-security_scan_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">下载完成后自动扫描文件安全性</span>
+        </div>
+        <div class="form-row">
+          <span class="form-label">扫描引擎路径</span>
+          <input class="form-input" id="gcfg-clamav_path" style="flex:1;min-width:300px" placeholder="留空则自动查找系统 PATH">
+        </div>
+        <div class="form-row">
+          <span class="form-label">隔离保留天数</span>
+          <input class="form-input" id="gcfg-quarantine_retention_days" type="number" style="width:80px;min-width:80px" value="30">
+        </div>
+        <div class="form-row" style="margin-top:8px">
+          <button class="btn btn-primary" onclick="saveGopeedConfig()"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 保存下载与安全配置</button>
+          <button class="btn btn-ghost" onclick="loadGopeedConfig()">重新加载</button>
+        </div>
+      </div>
+
+      <!-- 联网搜索字幕 -->
+      <div class="card">
+        <div class="card-title">联网搜索字幕</div>
+        <div class="form-row">
+          <span class="form-label">联网搜索字幕功能</span>
+          <div class="switch" id="sw-online_subtitle_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">关闭后前端将隐藏所有联网搜索字幕按钮</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">字幕资源库</div>
+        <div class="form-row">
+          <span class="form-label">字幕插件</span>
+          <div class="switch" id="sw-subtitle_source_plugin_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">需侧载到 external/Plugin/</span>
+        </div>
+        <div class="form-row">
+          <span class="form-label">AVSubtitles</span>
+          <div class="switch" id="sw-subtitle_source_avsub_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">无需 API Key</span>
+        </div>
+        <div class="form-row">
+          <span class="form-label">OpenSubtitles</span>
+          <div class="switch" id="sw-subtitle_source_opensubtitles_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">需要 API Key</span>
+        </div>
+        <div class="form-row" style="margin-left:20px">
+          <span class="form-label">API Key</span>
+          <input class="form-input" id="cfg-opensubtitles_api_key" type="password" placeholder="在 opensubtitles.com 注册获取" style="flex:1;min-width:300px">
+        </div>
+        <div class="form-row">
+          <span class="form-label">射手网 (assrt.net)</span>
+          <div class="switch" id="sw-subtitle_source_shooter_enabled" onclick="toggleSwitch(this)"></div>
+          <span class="form-hint" style="font-size:11px;color:var(--text3)">需要 API Token</span>
+        </div>
+        <div class="form-row" style="margin-left:20px">
+          <span class="form-label">API Token</span>
+          <input class="form-input" id="cfg-assrt_api_token" type="password" placeholder="在 assrt.net 注册获取" style="flex:1;min-width:300px">
+        </div>
+      </div>
+
+      <!-- 分词引擎 -->
+      <div class="card">
+        <div class="card-title"><img src="/icons/ic_package.svg" alt="" class="icon-md"> 分词引擎</div>
+        <div class="form-row">
+          <div style="flex:1;min-width:300px;">
+            <div style="margin-bottom:12px;padding:12px;background:var(--bg2);border-radius:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div>
+                  <strong>jieba</strong>
+                  <span style="font-size:12px;color:var(--text3);margin-left:8px;">中文分词基础库</span>
+                </div>
+                <span id="segmenter-jieba-status" class="badge" style="background:#6b7280;">检测中</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary btn-sm" onclick="installSegmenter('jieba')">安装</button>
+                <button class="btn btn-danger btn-sm" onclick="uninstallSegmenter('jieba')">卸载</button>
+                <button class="btn btn-ghost btn-sm" onclick="checkSegmenterStatus()">刷新状态</button>
+              </div>
+            </div>
+            <div style="margin-bottom:12px;padding:12px;background:var(--bg2);border-radius:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div>
+                  <strong>HanLP 2.x</strong>
+                  <span style="font-size:12px;color:var(--text3);margin-left:8px;">高级中文分词（需 Java 运行时）</span>
+                </div>
+                <span id="segmenter-hanlp-status" class="badge" style="background:#6b7280;">检测中</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary btn-sm" onclick="installSegmenter('hanlp')">安装</button>
+                <button class="btn btn-danger btn-sm" onclick="uninstallSegmenter('hanlp')">卸载</button>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--text3);margin-top:8px;">
+              分词引擎用于书籍管理中的高频词提取，支持 jieba（轻量）和 HanLP 2.x（精准）两种后端。
+            </div>
+            <div id="segmenter-progress-panel" style="display:none;margin-top:12px;padding:12px;background:var(--glass);border-radius:8px;border:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <strong id="segmenter-progress-title">安装进度</strong>
+                  <span id="segmenter-progress-status" class="badge" style="background:#6b7280;">空闲</span>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="closeSegmenterProgressPanel()">关闭</button>
+              </div>
+              <div id="segmenter-progress-log" style="background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;padding:8px;max-height:240px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;color:var(--text2);line-height:1.5;white-space:pre-wrap;word-break:break-all;">(暂无日志)</div>
+              <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10px;color:var(--text3);flex-wrap:wrap;gap:8px;">
+                <span id="segmenter-progress-time"></span>
+                <span id="segmenter-progress-file" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="saveConfig()"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 保存设置</button>
+          <button class="btn btn-ghost" onclick="loadConfig()">重新加载</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模型管理 -->
+    <div class="tab-panel" id="tab-model">
+      <div class="section-title">
+        <img src="/icons/ic_package.svg" alt="" class="icon-md"> 模型管理
+        <button class="btn btn-ghost btn-sm" onclick="loadModels()" style="margin-left:auto">刷新</button>
+      </div>
+      <div class="card">
+        <div class="card-title">ASR引擎与模型</div>
+        <div id="engine-list" style="min-height:100px"><p style="color:var(--text3);font-size:12px">点击刷新加载...</p></div>
+      </div>
+      <div class="card">
+        <div class="card-title">翻译模型</div>
+        <div id="translate-model-list" style="min-height:60px"><p style="color:var(--text3);font-size:12px">点击刷新加载...</p></div>
+      </div>
+      <div class="card">
+        <div class="card-title">翻译API配置</div>
+        <div class="form-row">
+          <span class="form-label">启用API翻译</span>
+          <div class="switch" id="sw-translate_api_enabled" onclick="toggleSwitch(this)"></div>
+          <div class="prompt-menu-container" style="margin-left:12px;">
+            <select class="form-select" id="cfg-translate_prompt" onchange="loadPromptContent()" style="min-width:150px">
+              <option value="">默认提示词</option>
+            </select>
+            <button class="btn btn-sm btn-ghost" onclick="showPromptManager()" style="margin-left:4px"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"></button>
+          </div>
+        </div>
+        <div class="form-row">
+          <span class="form-label">服务商</span>
+          <select class="form-select" id="cfg-translate_api_provider" onchange="loadProviderFields()"></select>
+        </div>
+        <div id="api-config-fields" style="margin-top:12px"></div>
+        <div class="form-row" style="margin-top:12px">
+          <button class="btn btn-primary btn-sm" onclick="saveTranslateApiConfig()">保存API配置</button>
+          <button class="btn btn-ghost btn-sm" onclick="testTranslateApi()">测试连接</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下载源设置 -->
+    <div class="tab-panel" id="tab-download">
+      <div class="section-title"><img src="/icons/ic_globe.svg" alt="" class="icon-md"> 下载源设置</div>
+      <div class="card">
+        <div class="card-title">模型下载源</div>
+        <div class="form-row">
+          <span class="form-label">HuggingFace源</span>
+          <select class="form-select" id="cfg-download_source" style="flex:1;min-width:300px"></select>
+        </div>
+        <div class="form-row">
+          <span class="form-label">HF Token</span>
+          <input class="form-input" id="cfg-hf_token" type="password" style="flex:1;min-width:300px" placeholder="可选，用于下载受限模型">
+        </div>
+        <div class="form-row">
+          <span class="form-label">代理地址</span>
+          <input class="form-input" id="cfg-proxy" style="flex:1;min-width:300px" placeholder="http://127.0.0.1:7890">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">PyPI镜像源</div>
+        <div id="pypi-mirrors" style="font-size:12px;color:var(--text2);line-height:2"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">PyTorch安装源</div>
+        <div id="pytorch-mirrors" style="font-size:12px;color:var(--text2);line-height:2"></div>
+      </div>
+      <div class="form-row">
+        <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+        <button class="btn btn-ghost" onclick="loadConfig()">重新加载</button>
+      </div>
+    </div>
+
+    <!-- 环境诊断 -->
+    <div class="tab-panel" id="tab-network">
+      <div class="section-title"><img src="/icons/ic_globe.svg" alt="" class="icon-md"> 网络与服务</div>
+      <div class="card">
+        <div class="card-title">监听设置</div>
+        <div class="form-row">
+          <span class="form-label">端口号</span>
+          <input class="form-input" id="net-port" type="number" min="1024" max="65535" style="width:110px;min-width:110px">
+          <span style="font-size:12px;color:var(--text3)">1024–65535，默认 5000</span>
+        </div>
+        <div class="form-row">
+          <span class="form-label">局域网访问</span>
+          <div class="switch" id="sw-net-lan" onclick="toggleSwitch(this)"></div>
+          <span style="font-size:12px;color:var(--text3)">开启后监听 0.0.0.0，手机/平板可用本机 IP 访问</span>
+        </div>
+        <div class="form-hint" id="net-current" style="font-size:12px;color:var(--text2);line-height:1.8;margin-top:6px"></div>
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+          <button class="btn btn-primary btn-sm" onclick="saveNetwork()">保存</button>
+          <span id="net-save-hint" style="font-size:12px;color:var(--warning,#f0a020)"></span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">说明</div>
+        <div style="font-size:12px;color:var(--text2);line-height:1.9">
+          · 端口与局域网开关**保存后需要重启 Smedia 才生效**（监听套接字已经绑定）。<br>
+          · 关闭局域网访问时只监听 <code>127.0.0.1</code>，其他设备无法连接。<br>
+          · 若端口被占用，启动器会自动顺延到下一个可用端口，实际端口以日志为准。
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-diag">
+      <div class="section-title">
+        <img src="/icons/ic_search.svg" alt="" class="icon-md"> 环境诊断
+        <button class="btn btn-ghost btn-sm" onclick="runDiagnosis(false)" style="margin-left:auto">刷新诊断</button>
+        <button class="btn btn-primary btn-sm" onclick="runDiagnosis(true)">重新检测</button>
+      </div>
+      <div class="card">
+        <div class="card-title">综合评分</div>
+        <div id="diag-score" style="display:flex;align-items:center;gap:16px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">系统信息</div>
+        <div id="diag-system"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">GPU检测</div>
+        <div id="diag-gpu"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Python依赖包</div>
+        <div id="diag-packages"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">FFmpeg健康检查</div>
+        <div id="diag-ffmpeg"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">模型文件</div>
+        <div id="diag-models"></div>
+      </div>
+    </div>
+
+    <!-- 资源占用 -->
+    <div class="tab-panel" id="tab-resource">
+      <div class="section-title">
+        <img src="/icons/ic_bar_chart_2.svg" alt="" class="icon-md"> 资源占用
+        <button class="btn btn-ghost btn-sm" onclick="loadResource()" style="margin-left:auto">刷新</button>
+        <label class="checkbox-item" style="margin-left:8px"><input type="checkbox" id="auto-refresh-resource" onchange="toggleAutoRefresh()"> 自动刷新(3秒)</label>
+      </div>
+      <div class="stat-grid" id="resource-stats"></div>
+      <div class="card">
+        <div class="card-title">硬件信息</div>
+        <div id="hardware-info"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">限速设置</div>
+        <div class="form-row">
+          <span class="form-label">下载限速(KB/s)</span>
+          <input class="form-input" id="cfg-download_speed_limit_kb" type="number" style="width:100px;min-width:100px" value="0">
+          <span style="font-size:11px;color:var(--text3)">0=不限速；按单条连接计</span>
+        </div>
+        <div class="form-row">
+          <button class="btn btn-primary btn-sm" onclick="saveSpeedLimit()">保存限速</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">目录占用</div>
+        <div id="disk-usage"></div>
+      </div>
+    </div>
+
+    <!-- 用户管理 -->
+    <div class="tab-panel" id="tab-user">
+      <div class="section-title">
+        <img src="/icons/ic_user.svg" alt="" class="icon-md"> 用户管理
+        <button class="btn btn-ghost btn-sm" onclick="loadUsers()" style="margin-left:auto">刷新</button>
+        <button class="btn btn-primary btn-sm" onclick="showAddUserModal()">添加用户</button>
+      </div>
+      <div class="card">
+        <table class="data-table" id="user-table">
+          <thead><tr><th>用户名</th><th>角色</th><th>权限</th><th>路径</th><th>操作</th></tr></thead>
+          <tbody id="user-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 访问日志 -->
+    <div class="tab-panel" id="tab-log">
+      <div class="section-title">
+        <img src="/icons/ic_clipboard.svg" alt="" class="icon-md"> 访问日志
+        <button class="btn btn-ghost btn-sm" onclick="loadAccessLog()" style="margin-left:auto">刷新</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportLog()">导出CSV</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAccessLog()">清空</button>
+      </div>
+      <div class="card">
+        <div class="card-title">访问记录</div>
+        <table class="data-table" id="access-log-table">
+          <thead><tr><th>用户名</th><th>操作</th><th>IP地址</th><th>时间</th></tr></thead>
+          <tbody id="access-log-tbody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">系统日志 (最近200条)</div>
+        <div class="log-viewer" id="system-log-viewer"><p style="color:var(--text3)">点击刷新加载...</p></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 用户编辑弹窗 -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal-box" style="width:580px">
+    <div class="modal-title" id="user-modal-title">添加用户</div>
+    <div class="form-row"><span class="form-label">用户名</span><input class="form-input" id="um-username" style="flex:1"></div>
+    <div class="form-row" id="um-password-row"><span class="form-label">密码</span><input class="form-input" id="um-password" type="password" style="flex:1"></div>
+    <div class="form-row"><span class="form-label">权限</span></div>
+    <div class="checkbox-group" style="margin-left:120px;margin-bottom:12px">
+      <label class="checkbox-item"><input type="checkbox" id="um-perm-upload">上传</label>
+      <label class="checkbox-item"><input type="checkbox" id="um-perm-download">下载</label>
+      <label class="checkbox-item"><input type="checkbox" id="um-perm-video">影视</label>
+      <label class="checkbox-item"><input type="checkbox" id="um-perm-gallery">图库</label>
+      <label class="checkbox-item"><input type="checkbox" id="um-perm-torrent">种子</label>
+    </div>
+    <div class="form-row" style="align-items:flex-start">
+      <span class="form-label" style="min-width:80px">允许路径</span>
+      <div style="flex:1">
+        <div id="um-paths-tags" style="display:flex;flex-wrap:wrap;gap:6px;min-height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--glass);margin-bottom:6px"></div>
+        <div style="display:flex;gap:6px">
+          <input class="form-input" id="um-path-input" style="flex:1" placeholder="输入目录路径后按回车添加，如 <MEDIA_ROOT>">
+          <button class="btn btn-sm btn-ghost" onclick="addPathTag()">添加</button>
+          <button class="btn btn-sm btn-ghost" onclick="browseForPath()">浏览</button>
+        </div>
+        <input type="hidden" id="um-paths">
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">用户只能访问这些目录（支持多个），管理员用户不受限制</div>
+      </div>
+    </div>
+    <div class="form-row" style="justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-ghost" onclick="closeUserModal()">取消</button>
+      <button class="btn btn-primary" onclick="submitUserModal()">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 提示词管理弹窗 -->
+<div class="modal-overlay" id="prompt-modal">
+  <div class="modal-box" style="width:680px">
+    <div class="modal-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>提示词预设管理</span>
+      <button class="btn btn-sm btn-danger" onclick="closePromptModal()" style="margin-left:auto"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:16px">
+      <div style="width:200px;flex-shrink:0">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px">预设列表</div>
+        <div style="display:flex;gap:4px;margin-bottom:8px">
+          <select id="prompt-category-filter" onchange="loadPromptList()" style="flex:1;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--glass);color:var(--text);font-size:12px">
+            <option value="">全部分类</option>
+            <option value="general">通用</option>
+            <option value="subtitle">字幕翻译</option>
+            <option value="scrape_title">刮削-标题</option>
+            <option value="scrape_description">刮削-简介</option>
+            <option value="scrape_tags">刮削-标签</option>
+          </select>
+        </div>
+        <div id="prompt-list" style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:4px">
+          <div style="padding:8px;text-align:center;color:var(--text3);font-size:12px">加载中...</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="addNewPrompt()" style="width:100%;margin-top:8px"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 添加提示词</button>
+      </div>
+      <div style="flex:1">
+        <div class="form-row" style="margin-bottom:8px">
+          <span class="form-label" style="min-width:60px">名称</span>
+          <input class="form-input" id="prompt-name" style="flex:1" placeholder="输入预设名称">
+          <button class="btn btn-sm btn-danger" id="prompt-delete-btn" onclick="deleteCurrentPrompt()" style="display:none"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除</button>
+        </div>
+        <div class="form-row" style="margin-bottom:8px">
+          <span class="form-label" style="min-width:60px">用途分类</span>
+          <select id="prompt-category" style="flex:1;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--glass);color:var(--text);font-size:12px">
+            <option value="general">通用</option>
+            <option value="subtitle">字幕翻译</option>
+            <option value="scrape_title">刮削-标题</option>
+            <option value="scrape_description">刮削-简介</option>
+            <option value="scrape_tags">刮削-标签</option>
+          </select>
+          <button class="btn btn-sm btn-secondary" id="prompt-set-default-btn" onclick="setPromptDefaultForCategory()" style="display:none" title="设为当前分类的默认提示词">设为默认</button>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px">提示词内容</div>
+        <textarea id="prompt-content" style="width:100%;height:220px;background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:12px;color:var(--text);font-family:monospace;resize:none"></textarea>
+        <div class="form-row" style="justify-content:flex-end;margin-top:12px">
+          <button class="btn btn-ghost" onclick="closePromptModal()">取消</button>
+          <button class="btn btn-primary" onclick="savePrompt()">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ asset('/js/admin_dashboard.js') }}"></script>
+<script src="{{ asset('/js/guaxiao.js') }}"></script>
+<script src="{{ asset('/js/admin_dashboard_inline.js') }}"></script>
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script>
+/* admin 控制台 Vue 挂载：侧边栏 9 个 tab 渲染与激活态（样板页第 2 站）。
+ * - delimiters 用 ${ } 避开 Jinja 花括号
+ * - switchTab 复用既有全局 switchTab（admin_dashboard.js），保留懒加载/轮询副作用
+ * - 包装全局 switchTab 使外部 onclick 后 Vue 高亮同步
+ */
+(function () {
+    var adminApp = Vue.createApp({
+        delimiters: ['${', '}'],
+        data: function () {
+            return {
+                activeTab: 'hls',
+                navItems: [
+                    { key: 'hls', label: 'HLS服务', icon: 'ic_zap.svg' },
+                    { key: 'subtitle', label: '字幕生成', icon: 'ic_edit.svg' },
+                    { key: 'extservice', label: '扩展服务', icon: 'ic_link.svg' },
+                    { key: 'model', label: '模型管理', icon: 'ic_package.svg' },
+                    { key: 'download', label: '下载源', icon: 'ic_globe.svg' },
+                    { key: 'network', label: '网络', icon: 'ic_globe.svg' },
+                    { key: 'diag', label: '环境诊断', icon: 'ic_search.svg' },
+                    { key: 'resource', label: '资源占用', icon: 'ic_bar_chart_2.svg' },
+                    { key: 'user', label: '用户管理', icon: 'ic_user.svg' },
+                    { key: 'log', label: '访问日志', icon: 'ic_clipboard.svg' }
+                ]
+            };
+        },
+        methods: {
+            switchTab: function (key) {
+                this.activeTab = key;
+                if (typeof window.switchTab === 'function') {
+                    window.switchTab(key);
+                }
+            }
+        },
+        mounted: function () {
+            var self = this;
+            if (typeof window.switchTab === 'function') {
+                var orig = window.switchTab;
+                window.switchTab = function (key) {
+                    self.activeTab = key;
+                    return orig(key);
+                };
+                window.switchTab(this.activeTab);
+            }
+        }
+    });
+    adminApp.mount('#admin-sidebar');
+})();
+</script>
+{% endblock %}

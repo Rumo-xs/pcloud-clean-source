@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+<script>
+/* 主题图标（内联 SVG，不用 emoji） */
+var _SVG_SUN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>';
+var _SVG_MOON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+</script>
+<script>
+/* 早期主题判定：这些模板的 <html> 曾硬编码 class="theme-dark"，导致切到亮色后进来又变深色。
+   必须在 <head> 最前执行，避免先画深色再翻白（闪一下）。 */
+(function () {
+    try {
+        var m = document.cookie.match(/(?:^|; )pcloud_theme=([^;]+)/);
+        var t = m ? decodeURIComponent(m[1])
+                  : (localStorage.getItem('pcloud:theme') || localStorage.getItem('theme') || 'dark');
+        if (t === 'system') {
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                ? 'dark' : 'light';
+        }
+        var h = document.documentElement;
+        h.classList.remove('theme-dark', 'theme-light');
+        h.classList.add(t === 'light' ? 'theme-light' : 'theme-dark');
+        h.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    } catch (e) { /* 隐私模式等，保持默认深色 */ }
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>影视库 - Smedia</title>
+    <link rel="icon" href="/icons/ic_video.svg">
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/aurora_interactive.css') }}" rel="stylesheet">
+    <!-- 悬浮窗播放器 -->
+    <link href="{{ asset('/css/floating_player.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <!-- 底部导航（与书城/漫画/图库等手机端一致） -->
+    <link href="{{ asset('/css/mobile_nav.css') }}" rel="stylesheet">
+    <script>
+    </script>
+    <style>
+:root {
+    --bg: #0a0e17;
+    --bg2: #111827;
+    --bg-card: #141b2d;
+    --border: #2d3748;
+    --accent: #6366f1;
+    --text: #f9fafb;
+    --text2: #9ca3af;
+    --text3: #6b7280;
+    --header-bg: rgba(17,24,39,0.96);
+    --panel-bg: #131722;
+    --panel-border: #252d3f;
+    --input-bg: #0b0e14;
+    --overlay-bg: rgba(0,0,0,0.15);
+    --glass-input: rgba(255,255,255,0.04);
+    --spinner-track: rgba(255,255,255,0.1);
+}
+html.theme-light {
+    --bg: #f6f9fd;
+    --bg2: #ffffff;
+    --bg-card: #ffffff;
+    --border: rgba(30,64,124,0.10);
+    --accent: #6366f1;
+    --text: #16263f;
+    --text2: #4a5d7a;
+    --text3: #8a9bb5;
+    --header-bg: rgba(255,255,255,0.92);
+    --panel-bg: #ffffff;
+    --panel-border: #e2e8f0;
+    --input-bg: #f1f5f9;
+    --overlay-bg: rgba(0,0,0,0.04);
+    --glass-input: rgba(0,0,0,0.04);
+    --spinner-track: rgba(0,0,0,0.1);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; overflow-x: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+/* body 上的 overflow-x:hidden 会让 overflow-y 计算成 auto ⇒ body 变成滚动容器，
+   页面实际滚的是 body，window.scrollY / window.scrollTo 全部失效
+   （"从播放页返回后恢复滚动位置"就永远读到 0）。clip 不创建滚动容器。
+   注意只能用在 body：html 上用 clip 会直接禁止视口滚动。 */
+@supports (overflow-x: clip) {
+    body { overflow-x: clip; }
+}
+a { text-decoration: none; color: inherit; }
+button { font-family: inherit; }
+
+.m-app { min-height: 100vh; padding-bottom: 64px; }
+
+.m-header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: var(--header-bg); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px 8px;
+    transition: transform 0.35s var(--ease), opacity 0.35s var(--ease);
+}
+.m-header.scrolled-down {
+    transform: translateY(-100%);
+    opacity: 0;
+}
+
+.m-header-main {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+}
+.m-header-title {
+    font-size: 17px; font-weight: 700; white-space: nowrap;
+    display: flex; align-items: center; gap: 5px; color: var(--text);
+    flex-shrink: 0;
+}
+.m-header-title img { width: 20px; height: 20px; object-fit: contain; }
+
+.m-search {
+    display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;
+}
+
+.m-search input {
+    flex: 1; min-width: 0; height: 36px; padding: 0 14px;
+    background: var(--glass-input);
+    border: 1px solid var(--border); border-radius: 12px;
+    color: var(--text); font-size: 14px; outline: none;
+}
+.m-search input::placeholder { color: var(--text3); }
+
+.m-tags {
+    display: flex; gap: 6px; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.m-tags::-webkit-scrollbar { display: none; }
+
+.m-tag {
+    padding: 5px 14px; border-radius: 16px;
+    font-size: 12px; color: var(--text2);
+    background: var(--glass-input); border: 1px solid var(--border);
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    font-weight: 500;
+}
+.m-tag.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.m-tag-more { border: 1px dashed var(--border); color: var(--text3); }
+
+.m-grid-wrap { padding: 90px 10px 10px; }
+
+.m-carousel-section {
+    margin-bottom: 16px;
+}
+
+.m-carousel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 0 4px;
+}
+
+.m-carousel-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.m-carousel-title svg {
+    width: 18px;
+    height: 18px;
+    color: var(--accent);
+}
+
+.m-carousel-nav {
+    display: flex;
+    gap: 6px;
+}
+
+.m-carousel-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.m-carousel-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* 焦点轮播容器 */
+.m-carousel-stage {
+    position: relative;
+    height: 28vh;
+    min-height: 168px;
+    max-height: 280px;
+    perspective: 1000px;
+    overflow: hidden;
+}
+
+/* 每张卡片绝对定位交叠 */
+.m-carousel-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 224px;
+    height: 154px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.55s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+
+/* 焦点卡片 */
+.m-carousel-card.focus {
+    z-index: 10;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    box-shadow: 0 16px 48px rgba(99, 102, 241, 0.25), 0 6px 24px rgba(0, 0, 0, 0.5);
+    border-color: var(--accent);
+}
+
+/* 左侧卡片 */
+.m-carousel-card.left-1 {
+    z-index: 8;
+    transform: translate(calc(-50% - 120px), -50%) scale(0.75);
+    opacity: 0.6;
+    filter: brightness(0.5);
+}
+
+/* 右侧卡片 */
+.m-carousel-card.right-1 {
+    z-index: 8;
+    transform: translate(calc(-50% + 120px), -50%) scale(0.75);
+    opacity: 0.6;
+    filter: brightness(0.5);
+}
+
+/* 左侧第二张 */
+.m-carousel-card.left-2 {
+    z-index: 6;
+    transform: translate(calc(-50% - 200px), -50%) scale(0.5);
+    opacity: 0.3;
+    filter: brightness(0.35);
+}
+
+/* 右侧第二张 */
+.m-carousel-card.right-2 {
+    z-index: 6;
+    transform: translate(calc(-50% + 200px), -50%) scale(0.5);
+    opacity: 0.3;
+    filter: brightness(0.35);
+}
+
+/* 隐藏的卡片 */
+.m-carousel-card.hidden {
+    z-index: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.m-carousel-thumb {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.m-carousel-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.m-carousel-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 14px 16px;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 60%, transparent 100%);
+}
+
+.m-carousel-duration {
+    font-size: 12px;
+    color: #fff;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-bottom: 6px;
+}
+
+.m-carousel-duration svg {
+    width: 12px;
+    height: 12px;
+}
+
+.m-carousel-title-text {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+
+.m-carousel-stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.7);
+}
+
+.m-carousel-stat {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.m-carousel-stat svg {
+    width: 12px;
+    height: 12px;
+}
+
+.m-carousel-card:not(.focus) .m-carousel-title-text,
+.m-carousel-card:not(.focus) .m-carousel-stats {
+    display: none;
+}
+
+/* 指示器 */
+.m-carousel-indicators {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.m-carousel-indicator {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.m-carousel-indicator.active {
+    width: 20px;
+    border-radius: 3px;
+    background: var(--accent);
+}
+
+.m-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.m-card {
+    background: var(--bg-card); border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border); cursor: pointer;
+    transition: transform 0.2s, border-color 0.2s;
+    display: flex; flex-direction: column;
+    height: 180px;
+}
+.m-card:active { opacity: 0.9; transform: scale(0.98); }
+
+.m-thumb {
+    position: relative; flex: 4 1 0;
+    background: var(--bg); overflow: hidden;
+}
+.m-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.m-dur {
+    position: absolute; bottom: 4px; right: 4px;
+    padding: 2px 6px; background: rgba(0,0,0,0.85);
+    color: #fff; font-size: 10px; border-radius: 4px;
+    display: flex; align-items: center; gap: 3px;
+}
+
+.m-progress-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 3px; background: rgba(255,255,255,0.1); z-index: 2;
+}
+.m-progress-fill {
+    height: 100%; background: var(--accent); border-radius: 0 2px 2px 0;
+}
+.m-progress-time {
+    position: absolute; bottom: 7px; left: 4px;
+    padding: 1px 4px; background: rgba(0,0,0,0.85);
+    color: var(--accent); font-size: 9px; border-radius: 3px;
+    font-variant-numeric: tabular-nums; z-index: 3;
+}
+
+.m-actors-overlay {
+    position: absolute; bottom: 0; right: 0;
+    height: 10%; width: 20%;
+    background: linear-gradient(to top left, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.65) 60%, transparent 100%);
+    color: #fff; font-size: 9px; font-weight: 500;
+    display: flex; align-items: flex-end; justify-content: flex-end;
+    padding: 2px 4px; box-sizing: border-box;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    z-index: 3;
+    border-radius: 0 0 0 6px;
+}
+.m-actors-overlay .m-actors-text {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.m-sub {
+    position: absolute; top: 4px; left: 4px;
+    padding: 2px 6px; background: rgba(99,102,241,0.9);
+    color: #fff; font-size: 9px; border-radius: 4px; font-weight: 600;
+}
+
+.m-tagbtn {
+    position: absolute; top: 4px; right: 4px;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(0,0,0,0.6); border: none; color: #fff;
+    font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+}
+
+.m-info { padding: 4px 8px 5px; flex: 1 1 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+
+.m-title {
+    font-size: 12px; font-weight: 500; color: var(--text);
+    line-height: 1.3; display: -webkit-box;
+    -webkit-line-clamp: 1; -webkit-box-orient: vertical;
+    overflow: hidden; margin-bottom: 2px;
+    word-break: break-word;
+}
+
+.m-meta-row {
+    display: none;
+}
+
+.m-meta-item {
+    font-size: 11px; color: var(--text3);
+    display: flex; align-items: center; gap: 3px;
+}
+
+.m-meta-item .meta-value {
+    color: var(--text2); font-weight: 500;
+}
+
+.m-tags {
+    display: none;
+}
+
+.m-card-tag {
+    padding: 2px 8px; background: rgba(255,255,255,0.04);
+    border-radius: 10px; font-size: 10px; color: var(--text2);
+    border: 1px solid var(--border);
+}
+
+.m-stats {
+    display: flex; gap: 8px; font-size: 9px; color: var(--text3);
+}
+
+.m-stat {
+    display: flex; align-items: center; gap: 3px;
+}
+
+.m-empty { text-align: center; padding: 60px 20px; }
+.m-empty-icon { font-size: 40px; opacity: 0.4; margin-bottom: 10px; }
+.m-empty-text { font-size: 14px; color: var(--text3); }
+
+.modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.65); z-index: 2000;
+    display: none; align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+
+.modal-panel {
+    width: 90%; max-width: 400px;
+    background: var(--panel-bg); border-radius: 12px;
+    border: 1px solid var(--panel-border); overflow: hidden;
+}
+
+.modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; border-bottom: 1px solid var(--panel-border);
+}
+.modal-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.modal-close {
+    background: none; border: none; color: var(--text2);
+    font-size: 16px; cursor: pointer; padding: 4px;
+}
+
+.modal-body { padding: 16px; }
+
+.btn {
+    padding: 8px 18px; border-radius: 8px; border: none;
+    font-size: 14px; cursor: pointer; font-weight: 500;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-ghost { background: var(--glass-input); color: var(--text2); }
+
+.m-load-more { height: 1px; }
+.m-loading {
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 16px; color: var(--text3); font-size: 13px;
+}
+.m-loading-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--spinner-track);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.m-load-end {
+    text-align: center; padding: 16px; color: var(--text3); font-size: 13px;
+}
+.m-card.batch-mode { cursor: pointer; }
+.m-card.selected { outline: 3px solid var(--accent); outline-offset: -3px; }
+.m-check {
+    position: absolute; top: 6px; left: 6px;
+    width: 22px; height: 22px;
+    background: rgba(0,0,0,0.6); border: 2px solid #fff;
+    border-radius: 4px; z-index: 2;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: #fff;
+}
+.m-check.on { background: var(--accent); border-color: var(--accent); }
+
+/* 分页控件 */
+.m-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 12px 8px;
+    flex-wrap: wrap;
+}
+.m-page-btn {
+    min-width: 40px; height: 36px; padding: 0 10px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 500;
+}
+.m-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.m-page-btn svg { width: 16px; height: 16px; }
+.m-page-info {
+    font-size: 13px; color: var(--text2);
+    min-width: 56px; text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.m-page-jump-btn {
+    height: 36px; padding: 0 14px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); cursor: pointer; font-size: 13px;
+}
+
+/* 跳页弹窗 */
+.m-jump-modal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.65); z-index: 2000;
+    display: none; align-items: center; justify-content: center;
+}
+.m-jump-modal.show { display: flex; }
+.m-jump-panel {
+    width: 80%; max-width: 300px;
+    background: var(--panel-bg); border-radius: 12px;
+    border: 1px solid var(--panel-border); padding: 18px;
+}
+.m-jump-panel-title { font-size: 15px; color: var(--text); margin-bottom: 12px; text-align: center; }
+.m-jump-input-row { display: flex; gap: 8px; }
+.m-jump-input {
+    flex: 1; height: 38px; padding: 0 12px;
+    background: var(--input-bg); border: 1px solid var(--panel-border); border-radius: 8px;
+    color: var(--text); font-size: 15px; outline: none; text-align: center;
+}
+.m-jump-go {
+    height: 38px; padding: 0 16px;
+    background: var(--accent); border: none; border-radius: 8px;
+    color: #fff; font-size: 14px; cursor: pointer; font-weight: 500;
+}
+
+/* 筛选按钮 */
+.m-filter-btn {
+    width: 36px; height: 36px; border-radius: 12px;
+    background: var(--glass-input); border: 1px solid var(--border);
+    color: var(--text2); cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.m-filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.m-filter-btn svg { width: 18px; height: 18px; }
+#m-theme-btn { font-size: 16px; line-height: 1; }
+
+/* 筛选面板 */
+.m-filter-panel {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 150;
+    background: var(--header-bg); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    transform: translateY(-100%);
+    transition: transform 0.3s var(--ease);
+    max-height: 80vh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.m-filter-panel.show { transform: translateY(0); }
+.m-filter-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--header-bg);
+}
+.m-filter-header-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.m-filter-close {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--glass-input); border: none; color: var(--text2);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.m-filter-close svg { width: 16px; height: 16px; }
+.m-filter-body { padding: 14px; }
+.m-filter-group { margin-bottom: 16px; }
+.m-filter-label {
+    display: block; font-size: 12px; color: var(--text2);
+    margin-bottom: 8px; font-weight: 500;
+}
+.m-filter-select {
+    width: 100%; height: 38px; padding: 0 12px;
+    background: var(--glass-input); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 14px; outline: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    padding-right: 32px;
+}
+.m-filter-tags-list {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    max-height: 150px; overflow-y: auto;
+    padding: 4px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--overlay-bg);
+}
+.m-filter-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 14px;
+    background: var(--glass-input); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text2); cursor: pointer;
+    user-select: none;
+}
+.m-filter-tag.on {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+}
+.m-filter-tag input { display: none; }
+.m-filter-actions {
+    display: flex; gap: 8px; padding-top: 8px;
+    border-top: 1px solid var(--border);
+}
+.m-filter-actions button {
+    flex: 1; height: 40px; border-radius: 8px; border: none;
+    font-size: 14px; cursor: pointer; font-weight: 500;
+}
+.m-filter-clear { background: rgba(255,255,255,0.06); color: var(--text2); }
+.m-filter-apply { background: var(--accent); color: #fff; }
+
+.m-filter-backdrop {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.4); z-index: 140;
+    display: none;
+}
+.m-filter-backdrop.show { display: block; }
+    
+/* ===== Hero（移动端） ===== */
+.m-vhero {
+    position: relative;
+    height: 268px;
+    border-radius: 18px;
+    overflow: hidden;
+    margin: 10px 12px 16px;
+    background: #0b0d14;
+}
+.m-vhero .vhero-bg {
+    position: absolute; inset: 0;
+    background-size: cover; background-position: center 35%;
+    z-index: 0;
+}
+.m-vhero .vhero-shade {
+    position: absolute; inset: 0; z-index: 1;
+    background:
+        linear-gradient(0deg, rgba(7,9,15,.94) 0%, rgba(7,9,15,.35) 46%, rgba(7,9,15,0) 78%),
+        linear-gradient(90deg, rgba(7,9,15,.72) 0%, rgba(7,9,15,0) 62%);
+}
+.m-vhero .vhero-body { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 2; }
+.m-vhero .vhero-kicker {
+    display: inline-block; height: 22px; line-height: 22px;
+    padding: 0 9px; border-radius: 999px;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.18);
+    backdrop-filter: blur(8px);
+    color: #ffd6a5; font-size: 10.5px; font-weight: 600;
+}
+.m-vhero .vhero-title {
+    margin: 8px 0 0; font-size: 21px; line-height: 1.2; font-weight: 800;
+    letter-spacing: -.5px; color: #fff;
+    text-shadow: 0 3px 18px rgba(0,0,0,.7);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.m-vhero .vhero-meta {
+    margin-top: 6px; font-size: 11.5px; color: rgba(232,238,250,.8);
+}
+.m-vhero .vhero-actions { margin-top: 11px; }
+.m-vhero .vhero-play {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 38px; padding: 0 18px; border: 0; border-radius: 11px;
+    background: #fff; color: #0b0d14; font-size: 13px; font-weight: 700;
+    box-shadow: 0 8px 22px rgba(0,0,0,.5);
+}
+.m-vhero .vhero-play svg { width: 15px; height: 15px; }
+.m-vhero .vhero-dots {
+    position: absolute; right: 14px; bottom: 14px; z-index: 2;
+    display: flex; gap: 5px;
+}
+.m-vhero .vhero-dots i {
+    width: 6px; height: 6px; border-radius: 999px;
+    background: rgba(255,255,255,.34);
+}
+.m-vhero .vhero-dots i.on { width: 16px; background: #fff; }
+
+/* 原「热门播放」3D 轮播只作数据源不再显示（Hero 已承载同一内容，避免重复展示） */
+#m-carousel-section { display: none !important; }
+</style>
+    <!-- 统一移动端设计层：必须放在本页内联样式之后才有覆盖力 -->
+    <link href="{{ asset('/css/mobile_ui.css') }}" rel="stylesheet">
+
+<!-- 外部影视源（协议 v1）占位样式：未探测到外部源时入口整组隐藏 -->
+<link href="{{ asset('/css/video_source.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/accent_unify.css') }}" rel="stylesheet">
+<link href="{{ asset('/css/redesign.css') }}" rel="stylesheet">
+</head>
+<body class="is-mobile-page">
+<div class="m-app">
+    <header class="m-header">
+        <div class="m-header-main">
+            <span class="m-header-title"><img src="/icons/nav_video.svg" alt="">影视</span>
+            <div class="m-search">
+                <input type="text" id="video-search" placeholder="搜索视频...">
+                <button class="m-filter-btn" id="m-filter-btn" onclick="toggleFilterPanel()" title="筛选">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                </button>
+                <button class="m-filter-btn" id="m-theme-btn" onclick="toggleTheme()" aria-label="切换主题"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+                <button class="m-filter-btn" id="m-logout-btn" onclick="smediaLogout()" aria-label="退出登录" title="退出登录"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+            </div>
+        </div>
+        <!-- 本地 / 外部影视源 切换（video_source.js 探测到源后才显示） -->
+        <div class="m-mode-tabs" id="m-mode-tabs">
+            <button class="m-mode-tab active" data-mode="local">本地影视</button>
+            <button class="m-mode-tab" data-mode="source" data-source-entry>外部影视源</button>
+        </div>
+        <div class="m-tags" id="channel-tabs">
+            <button class="m-tag active" data-tag="">全部</button>
+            <button class="m-tag m-tag-more" onclick="rotateTags()">换一批</button>
+        </div>
+    </header>
+
+    <div class="m-filter-backdrop" id="m-filter-backdrop" onclick="closeFilterPanel()"></div>
+    <div class="m-filter-panel" id="m-filter-panel">
+        <div class="m-filter-header">
+            <span class="m-filter-header-title">筛选</span>
+            <button class="m-filter-close" onclick="closeFilterPanel()">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+        </div>
+        <div class="m-filter-body">
+            <div class="m-filter-group">
+                <label class="m-filter-label">排序</label>
+                <select class="m-filter-select" id="filter-sort" onchange="onFilterDropdownChange()">
+                    <option value="index">序号</option>
+                    <option value="size">大小</option>
+                    <option value="title">标题</option>
+                    <option value="rating">评分</option>
+                    <option value="year">年份</option>
+                </select>
+            </div>
+            <div class="m-filter-group">
+                <label class="m-filter-label">标签（可多选）</label>
+                <div class="m-filter-tags-list" id="filter-tags-list"></div>
+            </div>
+            <div class="m-filter-group">
+                <label class="m-filter-label">主演</label>
+                <select class="m-filter-select" id="filter-actor" onchange="onFilterDropdownChange()">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <div class="m-filter-group">
+                <label class="m-filter-label">年份</label>
+                <select class="m-filter-select" id="filter-year" onchange="onFilterDropdownChange()">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <div class="m-filter-actions">
+                <button class="m-filter-clear" onclick="clearFilters()">清除筛选</button>
+                <button class="m-filter-apply" onclick="applyFilters()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="m-grid-wrap">
+        <!-- Hero：全宽大图（数据由 video_mobile_inline.js::syncHeroM 同步） -->
+        <section class="vhero m-vhero" id="vhero">
+            <div class="vhero-bg" id="vhero-bg"></div>
+            <div class="vhero-shade"></div>
+            <div class="vhero-body">
+                <h1 class="vhero-title" id="vhero-title">加载中…</h1>
+                <div class="vhero-meta" id="vhero-meta"></div>
+                <div class="vhero-actions">
+                    <button class="vhero-play" onclick="vheroPlay()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        播放
+                    </button>
+                </div>
+            </div>
+            <div class="vhero-dots" id="vhero-dots"></div>
+        </section>
+
+        <div class="m-carousel-section" id="m-carousel-section">
+            <div class="m-carousel-header">
+                <div class="m-carousel-title">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    热门播放
+                </div>
+                <div class="m-carousel-nav">
+                    <button class="m-carousel-btn" onclick="mCarouselPrev()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                    </button>
+                    <button class="m-carousel-btn" onclick="mCarouselNext()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5 7 7-7 7"/><path d="M5 12h14"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="m-carousel-stage" id="m-carousel-stage"></div>
+            <div class="m-carousel-indicators" id="m-carousel-indicators"></div>
+        </div>
+        <div id="m-batch-bar" style="display:none;padding:8px 12px;background:rgba(91,156,245,0.1);border-bottom:1px solid rgba(91,156,245,0.3);align-items:center;justify-content:space-between;">
+            <span id="m-batch-count" style="font-size:13px;color:#5b9cf5;">已选 0 个</span>
+            <div style="display:flex;gap:8px;">
+                <button class="m-tag" onclick="mToggleBatchSelect()" style="background:rgba(229,83,91,0.2);color:#e55359;">取消</button>
+                <button class="m-tag" onclick="mBatchTranscode()" style="background:rgba(91,156,245,0.2);color:#5b9cf5;"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 转码</button>
+            </div>
+        </div>
+        <div style="padding:6px 12px;display:flex;justify-content:flex-end;">
+            <button class="m-tag" id="m-batch-btn" onclick="mToggleBatchSelect()" style="font-size:12px;"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 批量选择</button>
+        </div>
+        <div class="m-grid" id="video-grid"></div>
+        <div class="m-loading" id="loading-indicator" style="display:none;">
+            <div class="m-loading-spinner"></div>
+            <span>加载中...</span>
+        </div>
+        <div class="m-pagination" id="m-pagination" style="display:none;">
+            <button class="m-page-btn" id="m-prev-page" onclick="prevPage()" title="上一页">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </button>
+            <span class="m-page-info"><span id="m-page-num">1</span> / <span id="m-total-pages">1</span></span>
+            <button class="m-page-btn" id="m-next-page" onclick="nextPage()" title="下一页">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5 7 7-7 7"/><path d="M5 12h14"/></svg>
+            </button>
+            <button class="m-page-jump-btn" onclick="openJumpModal()">跳页</button>
+        </div>
+        <div class="m-load-end" id="load-end" style="display:none;">已加载全部视频</div>
+        <!-- 外部影视源（外部插件适配协议 v1；后端未启用时隐藏且不影响本地影视） -->
+        <div id="m-source-view"></div>
+    </div>
+
+    {% include "_mobile_nav.html" %}
+</div>
+
+<div class="modal-overlay" id="tag-edit-modal" onclick="closeTagEditModal(event)">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <span class="modal-title">管理标签</span>
+            <button class="modal-close" onclick="closeTagEditModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="modal-body">
+            <div id="tag-edit-video-name" style="font-size:13px;color:var(--text3);margin-bottom:12px;word-break:break-all;"></div>
+            <div style="margin-bottom:12px;">
+                <input type="text" id="tag-edit-input" placeholder="输入标签后回车添加" style="width:100%;padding:10px 14px;background:var(--input-bg);border:1px solid var(--panel-border);border-radius:8px;color:var(--text);font-size:16px;outline:none;" onkeydown="if(event.key==='Enter'){addTagToInput();}">
+            </div>
+            <div id="tag-edit-current" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button class="btn btn-ghost" onclick="closeTagEditModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveVideoTags()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="m-jump-modal" id="m-jump-modal">
+    <div class="m-jump-panel">
+        <div class="m-jump-panel-title">跳转到页码</div>
+        <div class="m-jump-input-row">
+            <input type="number" class="m-jump-input" id="m-jump-input" min="1" placeholder="页码" onkeydown="if(event.key==='Enter'){confirmJump();}">
+            <button class="m-jump-go" onclick="confirmJump()">前往</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/csrf_guard.js') }}"></script>
+<script src="{{ asset('/js/utils.js') }}"></script>
+<script>
+// 主题切换（与 layout.html 一致，读写 localStorage）
+function toggleTheme() {
+    var html = document.documentElement;
+    var isDark = html.classList.contains('theme-dark');
+    html.classList.toggle('theme-dark', !isDark);
+    html.classList.toggle('theme-light', isDark);
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+    var btn = document.getElementById('m-theme-btn');
+    if (btn) btn.innerHTML = isDark ? _SVG_SUN : _SVG_MOON;
+}
+(function() {
+    // 只同步图标；html 的 theme-* class 由 <head> 最前的 cookie 判定统一决定
+    if (document.documentElement.classList.contains('theme-light')) {
+        var btn = document.getElementById('m-theme-btn');
+        if (btn) btn.innerHTML = _SVG_SUN;
+    }
+})();
+
+// 退出登录：清服务端 session 后回登录页。
+// 只有手动点这个按钮才生效 —— 返回键、刷新、网络抖动都不该把用户踢出去。
+function smediaLogout() {
+    if (!window.confirm('确认退出登录？')) return;
+    // 必须先清设备令牌：否则登录页会自动用旧令牌把人登回去，表现为"退不出去"。
+    try { localStorage.removeItem('smedia_device_token'); } catch (e) {}
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+        .catch(function () { /* 网络失败也回登录页，别卡在原地 */ })
+        .then(function () { location.replace('/login'); });
+}
+</script>
+<script src="{{ asset('/js/video_mobile_inline.js') }}"></script>
+<script src="{{ asset('/js/video_source.js') }}"></script>
+<!-- 移动端不注册 Service Worker，避免缓存导致的页面空白问题 -->
+<!-- 悬浮窗播放器 -->
+<script src="{{ asset('/js/floating_player.js') }}"></script>
+
+<script>
+/* Hero（移动端）：独立拉一次 top_videos，不依赖列表渲染时机。
+   6 秒自动轮播，点击播放；数据源与 PC 同一接口。 */
+(function () {
+    function _dur(sec) {
+        if (!sec) return '';
+        var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = Math.floor(sec % 60);
+        return h > 0 ? (h + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0'))
+                     : (String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0'));
+    }
+    function _size(b) {
+        if (!b && b !== 0) return '';
+        if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+        if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+        if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+        return b + ' B';
+    }
+    var _vs = [], _i = 0;
+    function paint() {
+        if (!_vs.length) return;
+        var v = _vs[_i];
+        var bg = document.getElementById('vhero-bg');
+        if (bg) bg.style.backgroundImage = 'url("' + (v.thumbnail || v.poster || '/static/default_video.jpg') + '")';
+        var t = document.getElementById('vhero-title');
+        if (t) t.textContent = v.title || (v.path || '').split('/').pop() || '未命名';
+        var p = [];
+        var d = _dur(v.duration); if (d) p.push(d);
+        if (v.play_count) p.push(v.play_count + ' 播放');
+        var sz = _size(v.size); if (sz) p.push(sz);
+        var m = document.getElementById('vhero-meta');
+        if (m) m.textContent = p.join(' · ');
+        var dots = document.getElementById('vhero-dots');
+        if (dots) dots.innerHTML = _vs.map(function (_, k) {
+            return '<i class="' + (k === _i ? 'on' : '') + '"></i>';
+        }).join('');
+    }
+    window.vheroPlay = function () {
+        if (!_vs.length) return;
+        window.location.href = '/player?video=' + encodeURIComponent(_vs[_i].path);
+    };
+    fetch('/api/video/top_videos?limit=5', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            _vs = (d && d.videos) || [];
+            paint();
+            if (_vs.length > 1) setInterval(function () { _i = (_i + 1) % _vs.length; paint(); }, 6000);
+        })
+        .catch(function () { /* 静默：Hero 保留占位，不影响列表 */ });
+})();
+</script>
+</body>
+</html>

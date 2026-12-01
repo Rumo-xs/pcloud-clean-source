@@ -1,0 +1,8 @@
+{
+  "baseline": "<APP_ROOT>\\deliverables\\software-company\\ts-migration-baseline\\pre-migration-originals\\_orig_gallery.js",
+  "candidate": "<APP_ROOT>\\frontend\\web\\js\\gallery.js",
+  "baseline_token_count": 91,
+  "candidate_token_count": 91,
+  "equal": true,
+  "first_diffs": []
+}

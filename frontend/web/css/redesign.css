@@ -1,0 +1,270 @@
+/* ============================================================
+ * redesign.css — 统一视觉层（最后加载，只做覆盖，不改业务布局）
+ *
+ * 为什么需要这一层：
+ *   仓库里同时存在三套颜色来源，且互相打架 ——
+ *     · style.css:16  :root { --bg:#1c1c1e; --card:#2c2c2e }   （旧·macOS 灰）
+ *     · style.css:86 / 534  两处 html.theme-light 覆盖（重复定义）
+ *     · theme/dark.css  --bg:#0F1019  / theme/light.css  --bg:#fff（新·语义令牌）
+ *   同一页面不同区块可能取到不同来源 ⇒ 暗色下深浅不一、亮色下有的白有的灰，
+ *   这就是「背景切换不统一」的实质。
+ *
+ * 本文件把它们全部收敛成三级层次，并且**同时覆盖新旧两套变量名**：
+ *     --bg-app       应用底色（最深）
+ *     --bg-surface   卡片 / 面板
+ *     --bg-elevated  浮层 / 输入框 / 悬浮态
+ *   旧名（--bg/--bg2/--bg3/--card/--surface-card/--bg-soft/--bg-card）全部 alias 过来，
+ *   因此老页面不改一行也会跟着变。
+ *
+ * 另外补一层动效：进入淡入、卡片抬起、主题切换平滑过渡、按钮按压。
+ * ============================================================ */
+
+/* ---------- 1. 暗色（默认） ---------- */
+html,
+html.theme-dark {
+    color-scheme: dark;
+
+    /* 三级层次 */
+    --bg-app: #0A0C13;
+    --bg-surface: #12151F;
+    --bg-elevated: #1A1E2B;
+
+    /* 旧变量名 → 全部指向三级层次（老页面无需改动） */
+    --bg: var(--bg-app);
+    --bg2: var(--bg-surface);
+    --bg3: var(--bg-elevated);
+    --card: var(--bg-surface);
+    --card-hover: var(--bg-elevated);
+    --bg-soft: var(--bg-surface);
+    --bg-card: var(--bg-surface);
+    --surface-card: var(--bg-surface);
+    --surface-modal: var(--bg-elevated);
+
+    /* 描边：暗色下用极低透明白，比纯色边框通透 */
+    --border: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --border-solid: #232838;
+
+    /* 文字 */
+    --text: #EDF0F7;
+    --text2: #A7AEC3;
+    --text3: #6B7288;
+    --ink: #EDF0F7;
+    --ink-soft: #A7AEC3;
+    --ink-mute: #6B7288;
+
+    /* 强调色：靛蓝，比纯 macOS 蓝更有层次 */
+    --accent: #5B8CFF;
+    --accent2: #7BA2FF;
+    --accent-soft: rgba(91, 140, 255, 0.14);
+    --accent-soft-strong: rgba(91, 140, 255, 0.26);
+    --accent-glow: rgba(91, 140, 255, 0.38);
+    --accent-rgb: 91, 140, 255;
+
+    /* 层次阴影（暗色靠阴影+描边区分，不靠提亮） */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.55);
+
+    /* 圆角（比旧值更现代） */
+    --radius-sm: 9px;
+    --radius: 14px;
+    --radius-lg: 20px;
+
+    /* 氛围渐变（背景层用） */
+    --app-glow-1: rgba(91, 140, 255, 0.13);
+    --app-glow-2: rgba(139, 92, 246, 0.10);
+}
+
+/* ---------- 2. 亮色 ---------- */
+html.theme-light {
+    color-scheme: light;
+
+    --bg-app: #F4F6FB;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F7F9FD;
+
+    --bg: var(--bg-app);
+    --bg2: var(--bg-surface);
+    --bg3: var(--bg-elevated);
+    --card: var(--bg-surface);
+    --card-hover: var(--bg-elevated);
+    --bg-soft: #EEF1F8;
+    --bg-card: var(--bg-surface);
+    --surface-card: var(--bg-surface);
+    --surface-modal: var(--bg-surface);
+
+    --border: rgba(15, 23, 42, 0.085);
+    --border-strong: rgba(15, 23, 42, 0.18);
+    --border-solid: #DDE3EF;
+
+    --text: #111827;
+    --text2: #4B5563;
+    --text3: #8A93A6;
+    --ink: #111827;
+    --ink-soft: #4B5563;
+    --ink-mute: #8A93A6;
+
+    --accent: #2F6BFF;
+    --accent2: #5182FF;
+    --accent-soft: rgba(47, 107, 255, 0.10);
+    --accent-soft-strong: rgba(47, 107, 255, 0.20);
+    --accent-glow: rgba(47, 107, 255, 0.28);
+    --accent-rgb: 47, 107, 255;
+
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.09);
+    --shadow-lg: 0 20px 56px rgba(15, 23, 42, 0.14);
+
+    --radius-sm: 9px;
+    --radius: 14px;
+    --radius-lg: 20px;
+
+    --app-glow-1: rgba(47, 107, 255, 0.08);
+    --app-glow-2: rgba(139, 92, 246, 0.06);
+}
+
+/* ---------- 3. 底色 + 氛围 ---------- */
+html,
+html.theme-dark,
+html.theme-light {
+    background: var(--bg-app);
+}
+
+body {
+    background:
+        radial-gradient(1100px 620px at 12% -8%, var(--app-glow-1), transparent 62%),
+        radial-gradient(900px 520px at 92% 4%, var(--app-glow-2), transparent 58%),
+        var(--bg-app);
+    background-attachment: fixed;
+    color: var(--text);
+}
+
+/* ---------- 4. 主题切换平滑过渡 ----------
+   只过渡颜色类属性，别把 transform/opacity 也加上（会拖慢滚动与动画） */
+html.theme-switching,
+html.theme-switching body,
+html.theme-switching .topnav,
+html.theme-switching .fm-sidebar,
+html.theme-switching .fm-content,
+html.theme-switching .mobile-bottom-nav,
+html.theme-switching [class*="card"],
+html.theme-switching [class*="panel"] {
+    transition: background-color .28s ease, border-color .28s ease, color .28s ease !important;
+}
+
+/* ---------- 5. 顶栏 / 底栏 ---------- */
+.topnav {
+    background: color-mix(in srgb, var(--bg-app) 82%, transparent);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    border-bottom: 1px solid var(--border);
+}
+html.theme-light .topnav { background: rgba(255, 255, 255, 0.78); }
+
+/* ---------- 6. 卡片/面板统一观感 ---------- */
+.card,
+.video-card,
+.fm-panel,
+.modal-panel,
+.settings-section,
+.download-panel,
+.transfer-panel,
+.archive-task-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+/* 可点击卡片的抬起反馈（只在支持 hover 的设备上） */
+@media (hover: hover) {
+    .card:hover,
+    .video-card:hover,
+    .fm-grid-item:hover,
+    .mobile-bottom-nav-item:hover {
+        transition: transform .18s cubic-bezier(.2, .8, .3, 1),
+                    box-shadow .18s ease,
+                    border-color .18s ease,
+                    background-color .18s ease;
+    }
+    .card:hover,
+    .video-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow);
+        border-color: var(--border-strong);
+    }
+}
+
+/* ---------- 7. 进入动效 ---------- */
+@keyframes pc-fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pc-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.main-area,
+.page-content {
+    animation: pc-fade-in .26s ease both;
+}
+/* 列表/网格整体轻微上浮（不要让每个子项各自动画，长列表会闪） */
+.fm-grid, .fm-list, .gallery-grid, .comic-grid,
+.video-grid, .books-grid, .cards {
+    animation: pc-fade-up .3s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+/* 浮层：面板从下方/右侧滑入 */
+.transfer-panel.show { animation: pc-fade-up .22s cubic-bezier(.2, .8, .3, 1); }
+.modal-panel { animation: pc-fade-up .22s cubic-bezier(.2, .8, .3, 1); }
+
+/* ---------- 8. 交互反馈 ---------- */
+button, .btn, .fm-toolbar-btn, .nav-btn,
+.mobile-bottom-nav-item, .transfer-tab {
+    transition: background-color .16s ease, color .16s ease,
+                border-color .16s ease, transform .1s ease, box-shadow .16s ease;
+}
+button:active, .btn:active, .fm-toolbar-btn:active, .nav-btn:active {
+    transform: scale(0.97);
+}
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+input, select, textarea {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    outline: none;
+}
+
+/* ---------- 9. 滚动条 / 选中色 ---------- */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 8px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text3); background-clip: content-box; }
+::selection { background: var(--accent-soft-strong); color: var(--text); }
+
+/* ---------- 10. 无障碍：尊重"减少动态效果" ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+    }
+}

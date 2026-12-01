@@ -1,0 +1,46 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="loadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <radialGradient id="loadGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- 背景光晕 -->
+  <circle cx="100" cy="100" r="80" fill="url(#loadGlow)"/>
+  <!-- 外圈虚线 -->
+  <circle cx="100" cy="100" r="70" stroke="url(#loadGrad)" stroke-width="1.5" stroke-dasharray="4 8" opacity="0.4">
+    <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="20s" repeatCount="indefinite"/>
+  </circle>
+  <!-- 中圈 -->
+  <circle cx="100" cy="100" r="55" stroke="url(#loadGrad)" stroke-width="2" stroke-dasharray="80 260" stroke-linecap="round" fill="none" opacity="0.8">
+    <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="3s" repeatCount="indefinite"/>
+  </circle>
+  <!-- 内圈反向 -->
+  <circle cx="100" cy="100" r="40" stroke="#7c6ff7" stroke-width="2" stroke-dasharray="40 200" stroke-linecap="round" fill="none" opacity="0.6">
+    <animateTransform attributeName="transform" type="rotate" from="360 100 100" to="0 100 100" dur="2.5s" repeatCount="indefinite"/>
+  </circle>
+  <!-- 中心云朵 -->
+  <g transform="translate(100, 100)">
+    <circle cx="0" cy="0" r="8" fill="url(#loadGrad)"/>
+    <circle cx="-10" cy="2" r="6" fill="url(#loadGrad)" opacity="0.8"/>
+    <circle cx="10" cy="2" r="6" fill="url(#loadGrad)" opacity="0.8"/>
+    <circle cx="0" cy="6" r="7" fill="url(#loadGrad)" opacity="0.9"/>
+  </g>
+  <!-- 装饰小光点 -->
+  <circle cx="40" cy="40" r="1.5" fill="#22d3ee" opacity="0.7">
+    <animate attributeName="opacity" values="0.2;1;0.2" dur="2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="160" cy="60" r="2" fill="#3b82f6" opacity="0.6">
+    <animate attributeName="opacity" values="0.3;1;0.3" dur="2.5s" repeatCount="indefinite" begin="0.5s"/>
+  </circle>
+  <circle cx="170" cy="150" r="1.5" fill="#7c6ff7" opacity="0.5">
+    <animate attributeName="opacity" values="0.2;0.9;0.2" dur="3s" repeatCount="indefinite" begin="1s"/>
+  </circle>
+  <circle cx="30" cy="160" r="2" fill="#22d3ee" opacity="0.6">
+    <animate attributeName="opacity" values="0.3;1;0.3" dur="2.2s" repeatCount="indefinite" begin="0.7s"/>
+  </circle>
+</svg>

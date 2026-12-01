@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 识别与模型 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <div class="settings-tab" id="tab-aihub">
+            <h1 class="page-title"><img src="/icons/ic_cog.svg" alt="" class="icon-lg"> 识别与模型</h1>
+            <p class="page-desc">统一管理字幕识别引擎、模型与翻译：状态一目了然，配置一处生效（视频字幕与有声小说共用同一引擎体系，外部应用插件检测到即自动出现）。</p>
+
+            <!-- 诊断条 -->
+            <div id="aih-diagnose" class="settings-section" style="display:none"></div>
+
+            <!-- 识别引擎 -->
+            <div class="settings-section">
+                <h2 class="section-title">识别引擎</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">视频字幕 · 默认识别方案</div>
+                        <div class="setting-desc" id="aih-sub-desc">加载中...</div>
+                    </div>
+                    <div class="setting-control" id="aih-sub-control">加载中...</div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">本地 ASR 引擎与模型</div>
+                        <div class="setting-desc">安装/下载/删除仅管理员可操作；状态对所有登录用户可见</div>
+                    </div>
+                    <div class="setting-control" id="aih-asr-models">加载中...</div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">云端 ASR（共享）</div>
+                        <div class="setting-desc" id="aih-cloud-desc">加载中...</div>
+                    </div>
+                    <div class="setting-control" id="aih-cloud-control"></div>
+                </div>
+            </div>
+
+            <!-- 有声小说 -->
+            <div class="settings-section">
+                <h2 class="section-title">有声小说（加工坊）识别</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">有声小说默认识别引擎</div>
+                        <div class="setting-desc">打开加工坊新建任务时的默认选择，任务内仍可临时切换；自动=本地优先→云端兜底</div>
+                    </div>
+                    <div class="setting-control">
+                        <select id="aih-mtxt-engine" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px;min-width:280px" onchange="window.aihSaveSingle('mtxt_default_engine', this.value)"></select>
+                    </div>
+                </div>
+                <div id="aih-mtxt-engines" style="padding:4px 12px 10px;font-size:12px;color:var(--text3)">加载中...</div>
+            </div>
+
+            <!-- 翻译 -->
+            <div class="settings-section">
+                <h2 class="section-title">翻译</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">字幕翻译 · 运行时</div>
+                        <div class="setting-desc">本地模型（NLLB-200 / M2M-100）或 API 翻译（DeepSeek 等 OpenAI 兼容池）</div>
+                    </div>
+                    <div class="setting-control" id="aih-trans-runtime">加载中...</div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">翻译 API 服务池</div>
+                        <div class="setting-desc" id="aih-trans-api-desc">加载中...</div>
+                    </div>
+                    <div class="setting-control" style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+                        <a class="btn btn-secondary btn-sm" href="/settings/ai"><img src="/icons/ic_globe.svg" alt="" class="icon-sm"> 管理 API 服务与提示词</a>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">本地翻译模型</div>
+                        <div class="setting-desc">供字幕「本地翻译」与日语模型使用；下载/删除仅管理员</div>
+                    </div>
+                    <div class="setting-control" id="aih-trans-models">加载中...</div>
+                </div>
+                <div id="aih-vivo-translate" style="display:none"></div>
+            </div>
+
+            <!-- 本地能力（能力包） -->
+            <div class="settings-section">
+                <h2 class="section-title">本地能力（运行时依赖）</h2>
+                <p class="page-desc" style="padding:0 12px">
+                    torch / funasr 这类重依赖按需安装到 <code>runtime/packs/</code>，不进基础安装包；
+                    卸载即删目录，不影响已安装的程序本体。安装/卸载后需重启 Smedia 生效。
+                </p>
+                <div id="aihp-list" style="padding:0 12px 12px">加载中...</div>
+                <div id="aihp-log" style="display:none;padding:0 12px 12px">
+                    <pre id="aihp-log-pre" style="max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;font-size:12px;line-height:1.6;white-space:pre-wrap;margin:0"></pre>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">说明与联动</h2>
+                <div style="padding:0 12px;color:var(--text2);font-size:13px;line-height:1.9">
+                    <p>· <b>一处配置、全局生效</b>：上方对「默认识别方案 / 有声小说默认引擎 / 字幕翻译运行时」的修改会即时写入服务器配置并被后台任务采用；字幕任务与加工坊的任务弹窗仍可临时覆盖。</p>
+                    <p>· <b>引擎随状态出现</b>：本地引擎需先安装、云端 ASR 需管理员配置密钥、vivo 插件需放入 <code>external/Plugin</code>——对应引擎才会出现在字幕/加工坊选项里。</p>
+                    <p>· 管理员可在此页直接安装/下载/删除引擎与模型；普通用户只读状态，操作提示前往管理员。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var _csrf = '';
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) _csrf = meta.content || '';
+    window._aih = { csrf: _csrf, isAdmin: false };
+    window._aihPost = function(url, body) {
+        var headers = {'Content-Type': 'application/json'};
+        if (_csrf) headers['X-CSRF-Token'] = _csrf;
+        return fetch(url, {method: 'POST', headers: headers, body: JSON.stringify(body || {})});
+    };
+    window._aihToast = function(msg, type) {
+        if (typeof showToast === 'function') { try { showToast(msg, type); return; } catch (e) {} }
+        if (typeof auroraToast === 'function') { try { auroraToast(msg, type); return; } catch (e) {} }
+        alert(msg);
+    };
+    // CSRF 兜底（meta 缺失时拉取）
+    if (!_csrf) {
+        fetch('/api/auth/csrf_token').then(function(r) { return r.json(); }).then(function(d) {
+            if (d && d.csrf_token) { window._aih.csrf = d.csrf_token; window._aihPost._csrf = d.csrf_token; }
+        }).catch(function() {});
+    }
+})();
+</script>
+<script src="{{ asset('/js/aihub.js') }}"></script>
+<script src="{{ asset('/js/aihub_packs.js') }}"></script>
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+{% endblock %}

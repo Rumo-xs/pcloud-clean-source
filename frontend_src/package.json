@@ -1,0 +1,14 @@
+{
+  "name": "pcloud-web-ts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "pcloud 前端 TS 编译链（仅 typescript，无打包器 —— tsc 直出 ES2017 到 frontend/web/js/）",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

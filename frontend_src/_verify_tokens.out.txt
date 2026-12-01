@@ -1,0 +1,29 @@
+equal=False
+baseline_tokens=571 candidate_tokens=575
+diff_count_shown=25
+differences (index, baseline, candidate):
+  [147] 'mountSourceEpisodes' != 'window'
+  [148] '===' != '.'
+  [149] "'function'" != 'mountSourceEpisodes'
+  [150] ')' != '==='
+  [151] 'mountSourceEpisodes' != "'function'"
+  [152] '(' != ')'
+  [153] ')' != 'window'
+  [154] ';' != '.'
+  [155] 'restoreFromFloating' != 'mountSourceEpisodes'
+  [159] 'refreshSubtitleStatus' != 'restoreFromFloating'
+  [163] 'checkFavoriteStatus' != 'refreshSubtitleStatus'
+  [167] 'loadVideoMetadata' != 'checkFavoriteStatus'
+  [171] 'loadAllVideosForEpisodes' != 'loadVideoMetadata'
+  [175] 'bindAutoPlayEvents' != 'loadAllVideosForEpisodes'
+  [179] 'setTimeout' != 'bindAutoPlayEvents'
+  [181] 'initSubtitleStyleControls' != ')'
+  [182] ',' != ';'
+  [183] '500' != 'setTimeout'
+  [184] ')' != '('
+  [185] ';' != 'initSubtitleStyleControls'
+  [186] 'document' != ','
+  [187] '.' != '500'
+  [188] 'addEventListener' != ')'
+  [189] '(' != ';'
+  [190] "'fullscreenchange'" != 'document'

@@ -1,0 +1,30 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="clGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <radialGradient id="clGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="80" fill="url(#clGlow)"/>
+  <!-- 主云朵 -->
+  <g>
+    <path d="M55 130 Q35 130 35 110 Q35 88 60 88 Q66 68 90 73 Q115 60 125 88 Q145 92 140 115 Q140 130 120 130 Z"
+          fill="url(#clGrad)" opacity="0.9"/>
+    <path d="M65 125 Q50 125 50 110 Q50 95 65 95 Q72 80 88 85 Q105 78 110 100 Q125 105 120 118 Q120 125 105 125 Z"
+          fill="#0a0e14" opacity="0.25"/>
+  </g>
+  <!-- 上传箭头 -->
+  <g transform="translate(100, 95)">
+    <line x1="0" y1="20" x2="0" y2="-15" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-10 -5 L0 -18 L10 -5" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <!-- 装饰光点 -->
+  <circle cx="40" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="160" cy="60" r="2.5" fill="#3b82f6" opacity="0.5"/>
+  <circle cx="170" cy="150" r="2" fill="#7c6ff7" opacity="0.4"/>
+  <circle cx="30" cy="155" r="2" fill="#22d3ee" opacity="0.5"/>
+</svg>

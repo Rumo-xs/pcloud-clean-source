@@ -1,0 +1,79 @@
+{
+  /* T4-B 域级分编译配置（由 _t4b_ev/gen_domain_tsconfig.py 生成，非手写）
+   *
+   * 为什么需要分域：
+   *   module:"none" 下所有 .ts 共享同一个「脚本全局作用域」。
+   *   player_pc / player_mobile / player_source_m 是**刻意复刻的三套独立副本**
+   *   （各自页面独立加载，运行期从不同时出现），但它们含大量同名顶层 function
+   *   与同名顶层 let/const -> 同池编译必然 TS2393 / TS2451 / TS6200。
+   *   分域编译后每个池内无重名，且与运行期真实加载形态一致。
+   *
+   * 域与页面的对应：
+   *   common           <- 所有非播放器页面（layout / reader / mtxt / 设置 等）
+   */
+  "compilerOptions": {
+    "target": "ES2019",
+    "lib": ["DOM", "DOM.Iterable", "ES2019"],
+    "module": "none",
+    "rootDir": "ts",
+    "outDir": "../frontend/web/js",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "allowUmdGlobalAccess": true,
+    "declaration": false,
+    "sourceMap": false,
+    "inlineSourceMap": false,
+    "inlineSources": false,
+    "removeComments": false,
+    "noEmitOnError": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "files": [
+    "ts/globals.d.ts",
+    "ts/ai_proofread.ts",
+    "ts/ai_settings.ts",
+    "ts/aurora_interactive.ts",
+    "ts/book_clean_rules.ts",
+    "ts/client_caps.ts",
+    "ts/comic_reader_inline.ts",
+    "ts/csrf_guard.ts",
+    "ts/file_inline.ts",
+    "ts/filter_presets_data.ts",
+    "ts/gallery.ts",
+    "ts/guaxiao.ts",
+    "ts/hotword_manage.ts",
+    "ts/i18n.ts",
+    "ts/image_viewer.ts",
+    "ts/keymap.ts",
+    "ts/knowledge_base.ts",
+    "ts/layout_inline.ts",
+    "ts/login_inline.ts",
+    "ts/mtxt_audio_fx.ts",
+    "ts/mtxt_mobile_reader.ts",
+    "ts/mtxt_reader.ts",
+    "ts/mtxt_reader_settings.ts",
+    "ts/mtxt_workshop.ts",
+    "ts/player_mobile_inline.ts",
+    "ts/player_pc_inline.ts",
+    "ts/player_source_inline.ts",
+    "ts/player_source_m_inline.ts",
+    "ts/player_swipe_inline.ts",
+    "ts/player_swipe_xg_inline.ts",
+    "ts/plugin_settings.ts",
+    "ts/reader.ts",
+    "ts/reader_tts.ts",
+    "ts/reader_video_split.ts",
+    "ts/shortcuts.ts",
+    "ts/superres_settings.ts",
+    "ts/utils.ts",
+    "ts/vivo_caps.ts"
+  ],
+  "exclude": ["node_modules", "**/*.generated.d.ts", "ts/theme/**"]
+}

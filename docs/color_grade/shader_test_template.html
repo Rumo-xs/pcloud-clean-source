@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>通透光影滤镜 - WebGL 实测</title>
+<style>
+ body{background:#14181f;color:#dfe6f2;font:13px/1.6 system-ui,"Microsoft YaHei";margin:0;padding:16px}
+ h1{font-size:16px;margin:0 0 8px}
+ #status{padding:8px 10px;border-radius:6px;background:#1e2530;margin-bottom:12px;white-space:pre-wrap;
+         font-family:Consolas,monospace;font-size:12px}
+ .ok{color:#5ff08a}.bad{color:#ff6b6b}
+ .row{display:flex;flex-wrap:wrap;gap:10px}
+ .cell{background:#1e2530;padding:6px;border-radius:8px}
+ .cell canvas{display:block;border-radius:4px;max-width:520px}
+ .cap{font-size:12px;color:#9fb0c8;margin-top:4px}
+</style>
+</head>
+<body>
+<h1>通透光影滤镜 · 真实着色器渲染验证</h1>
+<div id="status">编译中…</div>
+<div class="row" id="row"><div class="cell"><canvas id="cv-src"></canvas><div class="cap">原图</div></div></div>
+
+<script>__PROFILE_FN__</script>
+<script>
+const VERT = `__VERT__`;
+const FRAG = `__FRAG__`;
+const PRESETS = __PRESETS__;
+const PROFILES = __PROFILES__;
+const IMG_B64 = "__IMG__";
+
+const params = [
+ ['u_exposure','exposure',0],['u_contrast','contrast',0],['u_highlights','highlights',0],
+ ['u_shadows','shadows',0],['u_whites','whites',0],['u_blacks','blacks',0],
+ ['u_temperature','temperature',0],['u_tint','tint',0],['u_saturation','saturation',0],
+ ['u_vibrance','vibrance',0],['u_fadedFilm','fadedFilm',0],['u_sharpen','sharpen',0],
+ ['u_vignette','vignette',0],['u_grain','grain',0],
+ ['u_splitToneHighlightHue','splitToneHighlightHue',0],['u_splitToneHighlightSat','splitToneHighlightSat',0],
+ ['u_splitToneShadowHue','splitToneShadowHue',0],['u_splitToneShadowSat','splitToneShadowSat',0],
+ ['u_shadowR','shadowR',0],['u_shadowG','shadowG',0],['u_shadowB','shadowB',0],
+ ['u_midtoneR','midtoneR',0],['u_midtoneG','midtoneG',0],['u_midtoneB','midtoneB',0],
+ ['u_highlightR','highlightR',0],['u_highlightG','highlightG',0],['u_highlightB','highlightB',0],
+ ['u_clarity','clarity',0],['u_hslHue','hslHue',0],['u_hslHueRange','hslHueRange',30],
+ ['u_hslSat','hslSat',0],['u_hslLight','hslLight',0],['u_hslHueRotate','hslHueRotate',0],
+ ['u_cstStrength','cstStrength',100],['u_lutStrength','lutStrength',100],
+ ['u_sharpenRadius','usmRadius',2],['u_sharpenThreshold','usmThreshold',0],
+ ['u_localContrast','localContrast',0],['u_dehaze','dehaze',0],
+ ['u_bloom','bloom',0],['u_skinSmooth','skinSmooth',0]
+];
+
+function buildAtlas(key){
+  const N=33, prof=PROFILES[key], fn=window.__tgProfile(prof);
+  const tpr=Math.ceil(Math.sqrt(N)), rows=Math.ceil(N/tpr), W=tpr*N, H=rows*N;
+  const data=new Uint8Array(W*H*4);
+  for(let b=0;b<N;b++){ for(let g=0;g<N;g++){ for(let r=0;r<N;r++){
+     const o=fn(r/(N-1), g/(N-1), b/(N-1));
+     const tx=(b%tpr)*N, ty=Math.floor(b/tpr)*N;
+     const i=((ty+r)*W + (tx+g))*4;
+     data[i]=Math.round(o[0]*255); data[i+1]=Math.round(o[1]*255); data[i+2]=Math.round(o[2]*255); data[i+3]=255;
+  }}}
+  return {data:data,w:W,h:H,size:N};
+}
+
+function mkCtx(canvas,W,H){
+  const gl=canvas.getContext('webgl');
+  if(!gl) return null;
+  function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error((t===gl.VERTEX_SHADER?'VERT: ':'FRAG: ')+gl.getShaderInfoLog(s));
+    return s;}
+  const p=gl.createProgram();
+  gl.attachShader(p,sh(gl.VERTEX_SHADER,VERT));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FRAG));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error('LINK: '+gl.getProgramInfoLog(p));
+  gl.useProgram(p);
+  const pos=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,pos);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const pl=gl.getAttribLocation(p,'a_position'); gl.enableVertexAttribArray(pl);
+  gl.vertexAttribPointer(pl,2,gl.FLOAT,false,0,0);
+  const tc=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,tc);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,1,1,1,0,0,1,0]),gl.STATIC_DRAW);
+  const tl=gl.getAttribLocation(p,'a_texCoord'); gl.enableVertexAttribArray(tl);
+  gl.vertexAttribPointer(tl,2,gl.FLOAT,false,0,0);
+  return {gl:gl,p:p};
+}
+
+function setup(img){
+  const W=img.width, H=img.height;
+  const cvSrc=document.getElementById('cv-src');
+  cvSrc.width=W; cvSrc.height=H;
+  cvSrc.getContext('2d').drawImage(img,0,0);
+  const row=document.getElementById('row');
+  const log=[];
+  let idx=0;
+  for(const pid in PRESETS){
+    const cfg=PRESETS[pid];
+    const wrap=document.createElement('div'); wrap.className='cell';
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    const cap=document.createElement('div'); cap.className='cap'; cap.textContent=cfg.name+'（'+pid+'）';
+    wrap.appendChild(cv); wrap.appendChild(cap); row.appendChild(wrap);
+    let ctx;
+    try{ ctx=mkCtx(cv,W,H); }catch(e){ log.push(pid+' 编译失败: '+e.message); continue; }
+    const gl=ctx.gl, pr=ctx.p;
+    gl.viewport(0,0,W,H);
+    const tex=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_texture'),0);
+    const ctex=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,ctex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+    gl.uniform1i(gl.getUniformLocation(pr,'u_curveTex'),1);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_curveEnabled'),0);
+    const atlas=buildAtlas(cfg.lut);
+    const ltex=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,ltex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,atlas.w,atlas.h,0,gl.RGBA,gl.UNSIGNED_BYTE,atlas.data);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_lutTex'),2);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_lutEnabled'),1);
+    gl.uniform1f(gl.getUniformLocation(pr,'u_lutSize'),atlas.size);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_hslEnabled'),0);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_preserveLuminance'),1);
+    gl.uniform1i(gl.getUniformLocation(pr,'u_inputSpace'),0);
+    gl.uniform2f(gl.getUniformLocation(pr,'u_texelSize'),1/W,1/H);
+    gl.uniform2f(gl.getUniformLocation(pr,'u_texSize'),W,H);
+    params.forEach(function(t){
+      const loc=gl.getUniformLocation(pr,t[0]);
+      if(!loc) return;
+      let v=(cfg.params[t[1]]!==undefined)?cfg.params[t[1]]:t[2];
+      // 与 runtime.js 的归一化保持一致（0-100 → 0-1），否则强度会被放大 100 倍
+      if(t[0]==='u_lutStrength'||t[0]==='u_cstStrength') v=(typeof v==='number'?v:100)/100;
+      if(t[0]==='u_sharpenThreshold') v=(typeof v==='number'?v:0)/100*0.3;
+      gl.uniform1f(loc, (typeof v==='number')?v:0);
+    });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    const err=gl.getError();
+    if(err) log.push(pid+' drawError=0x'+err.toString(16));
+    idx++;
+  }
+  const st=document.getElementById('status');
+  st.innerHTML = log.length
+    ? '<span class="bad">❌ 着色器编译/运行报错：\n'+log.join('\n')+'</span>'
+    : '<span class="ok">✅ 着色器编译通过 · 链接通过 · 渲染 '+idx+' 个预设无 GL 错误</span>';
+  window.__testDone = (log.length? 'FAIL: '+log.join(' | ') : 'PASS');
+  document.title = 'ready';
+}
+const im=new Image();
+im.onload=function(){ try{ setup(im); }catch(e){
+  document.getElementById('status').innerHTML='<span class="bad">'+e.message+'</span>';
+  window.__testDone='EXC: '+e.message; } };
+im.src='data:image/jpeg;base64,'+IMG_B64;
+</script>
+</body>
+</html>

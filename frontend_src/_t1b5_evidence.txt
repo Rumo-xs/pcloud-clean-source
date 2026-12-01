@@ -1,0 +1,55 @@
+========================================================================
+T1 BATCH-5 VERIFICATION EVIDENCE  (6 files, pre-migration-originals baseline)
+========================================================================
+
+---- GATE 2  node --check <artifact> ----
+  client_caps            exit=0  bytes=5390
+  image_viewer           exit=0  bytes=10941
+  aurora_interactive     exit=0  bytes=9416
+  knowledge_base         exit=0  bytes=7729
+  book_clean_rules       exit=0  bytes=15017
+  guaxiao                exit=0  bytes=2997
+
+---- GATE 3  verify_tokens.py  (_orig baseline vs artifact) ----
+  client_caps            baseline_tokens=814 candidate_tokens=814  equal=True
+  image_viewer           baseline_tokens=1468 candidate_tokens=1468  equal=True
+  aurora_interactive     baseline_tokens=1313 candidate_tokens=1313  equal=True
+  knowledge_base         baseline_tokens=1007 candidate_tokens=1007  equal=True
+  book_clean_rules       baseline_tokens=2536 candidate_tokens=2536  equal=True
+  guaxiao                baseline_tokens=217 candidate_tokens=217  equal=True
+
+---- GATE 4  sha256(artifact)[:8] vs assets.asset_version ----
+  js/client_caps.js            sha=1fffbe87 asset_version=1fffbe87 match=True bytes=5390
+  js/image_viewer.js           sha=ee74669e asset_version=ee74669e match=True bytes=10941
+  js/aurora_interactive.js     sha=57f82d08 asset_version=57f82d08 match=True bytes=9416
+  js/knowledge_base.js         sha=bb54f112 asset_version=bb54f112 match=True bytes=7729
+  js/book_clean_rules.js       sha=cca65b59 asset_version=cca65b59 match=True bytes=15017
+  js/guaxiao.js                sha=109a0258 asset_version=109a0258 match=True bytes=2997
+
+---- GATE 5  Flask test_client GET -> 200 & byte-count == artifact ----
+  /js/client_caps.js           status=200 resp_bytes=5390 artifact_bytes=5390 ok=True
+  /js/image_viewer.js          status=200 resp_bytes=10941 artifact_bytes=10941 ok=True
+  /js/aurora_interactive.js    status=200 resp_bytes=9416 artifact_bytes=9416 ok=True
+  /js/knowledge_base.js        status=200 resp_bytes=7729 artifact_bytes=7729 ok=True
+  /js/book_clean_rules.js      status=200 resp_bytes=15017 artifact_bytes=15017 ok=True
+  /js/guaxiao.js               status=200 resp_bytes=2997 artifact_bytes=2997 ok=True
+
+---- GATE 6  hardcoded /js/ or /static/js/ path literals (non-?v=) ----
+  client_caps            hits=[] without_v=[]
+  image_viewer           hits=[] without_v=[]
+  aurora_interactive     hits=[] without_v=[]
+  knowledge_base         hits=[] without_v=[]
+  book_clean_rules       hits=[] without_v=[]
+  guaxiao                hits=['/js/guaxiao/', '/js/guaxiao.js', '/js/guaxiao.js', '/js/guaxiao/common.js?v=', '/js/guaxiao/list.js?v=', '/js/guaxiao/workflow.js?v=', '/js/guaxiao/poster.js?v=', '/js/guaxiao/dynamic.js?v=', '/js/guaxiao/table.js?v='] without_v=['/js/guaxiao/', '/js/guaxiao.js', '/js/guaxiao.js'] [loader: submodule-URL prefix, by design]
+
+========================================================================
+SUMMARY  (G2 node--check=0 ; G3 tokens ; G4 hash ; G5 http)
+========================================================================
+file                        G2      G3      G4      G5
+client_caps                  0    True    True    True
+image_viewer                 0    True    True    True
+aurora_interactive           0    True    True    True
+knowledge_base               0    True    True    True
+book_clean_rules             0    True    True    True
+guaxiao                      0    True    True    True
+

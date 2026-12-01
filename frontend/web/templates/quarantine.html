@@ -1,0 +1,790 @@
+{% extends "layout.html" %}
+{% block title %}隔离区管理 - Smedia{% endblock %}
+{% block head_extra %}
+<style>
+.quarantine-page {
+    padding: 24px;
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.quarantine-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.quarantine-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.quarantine-header h1 i {
+    color: var(--accent);
+    font-size: 24px;
+}
+
+.stats-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all var(--dur) var(--ease);
+}
+
+.stat-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+}
+
+.stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.stat-icon.total { background: rgba(91, 156, 245, 0.12); color: var(--accent); }
+.stat-icon.pending { background: rgba(155, 163, 186, 0.15); color: var(--text3); }
+.stat-icon.safe { background: rgba(63, 185, 80, 0.12); color: var(--success); }
+.stat-icon.dangerous { background: rgba(248, 81, 73, 0.12); color: var(--danger); }
+
+.stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+}
+
+.stat-label {
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 2px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.filter-btns {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.filter-btn {
+    padding: 6px 14px;
+    font-size: 12px;
+    border-radius: var(--radius-pill);
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+    font-weight: 500;
+}
+
+.filter-btn:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.filter-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent-soft-strong);
+}
+
+.batch-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.batch-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    user-select: none;
+    margin-right: 4px;
+}
+
+.batch-check input {
+    cursor: pointer;
+    accent-color: var(--accent);
+}
+
+.table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    overflow-x: auto;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 720px;
+}
+
+.data-table th {
+    padding: 12px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text3);
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    background: var(--glass);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.data-table td {
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    transition: background var(--dur-fast);
+    vertical-align: middle;
+}
+
+.data-table tr:hover td {
+    background: var(--glass-hover);
+}
+
+.data-table tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+    width: 40px;
+    padding-right: 0;
+    text-align: center;
+}
+
+.file-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.file-name i {
+    color: var(--text3);
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.file-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.row-actions {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.row-actions .btn {
+    padding: 5px 8px;
+    font-size: 11px;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.3px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    white-space: nowrap;
+}
+
+.status-pending { background: rgba(155, 163, 186, 0.15); color: var(--text3); }
+.status-scanning { background: rgba(91, 156, 245, 0.15); color: var(--accent); }
+.status-safe { background: rgba(63, 185, 80, 0.15); color: var(--success); }
+.status-dangerous { background: rgba(248, 81, 73, 0.15); color: var(--danger); }
+.status-approved { background: rgba(63, 185, 80, 0.15); color: var(--success); }
+
+.bottom-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+    gap: 8px;
+}
+
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 72px 24px;
+    color: var(--text3);
+}
+
+.empty-state i {
+    font-size: 48px;
+    margin-bottom: 14px;
+    opacity: 0.4;
+}
+
+.empty-state .empty-text {
+    font-size: 14px;
+    text-align: center;
+    line-height: 1.7;
+}
+
+@media (max-width: 768px) {
+    .quarantine-page {
+        padding: 16px;
+    }
+
+    .quarantine-header h1 {
+        font-size: 18px;
+    }
+
+    .stats-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .batch-actions {
+        justify-content: flex-start;
+    }
+
+    .data-table th:nth-child(5),
+    .data-table td:nth-child(5) {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .stats-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .data-table th:nth-child(3),
+    .data-table td:nth-child(3),
+    .data-table th:nth-child(6),
+    .data-table td:nth-child(6) {
+        display: none;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="quarantine-page">
+    <div class="quarantine-header">
+        <h1><i class="fas fa-shield-virus"></i> 隔离区管理</h1>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-card">
+            <div class="stat-icon total"><i class="fas fa-folder-open"></i></div>
+            <div>
+                <div class="stat-value" id="stat-total">0</div>
+                <div class="stat-label">隔离文件总数</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon pending"><i class="fas fa-clock"></i></div>
+            <div>
+                <div class="stat-value" id="stat-pending">0</div>
+                <div class="stat-label">待扫描</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon safe"><i class="fas fa-check-circle"></i></div>
+            <div>
+                <div class="stat-value" id="stat-safe">0</div>
+                <div class="stat-label">安全</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon dangerous"><i class="fas fa-exclamation-triangle"></i></div>
+            <div>
+                <div class="stat-value" id="stat-dangerous">0</div>
+                <div class="stat-label">威胁</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="filter-btns">
+            <button class="filter-btn active" data-status="" onclick="filterStatus(this, '')">全部</button>
+            <button class="filter-btn" data-status="pending" onclick="filterStatus(this, 'pending')">待扫描</button>
+            <button class="filter-btn" data-status="scanning" onclick="filterStatus(this, 'scanning')">扫描中</button>
+            <button class="filter-btn" data-status="safe" onclick="filterStatus(this, 'safe')">安全</button>
+            <button class="filter-btn" data-status="dangerous" onclick="filterStatus(this, 'dangerous')">威胁</button>
+            <button class="filter-btn" data-status="manually_approved" onclick="filterStatus(this, 'manually_approved')">已放行</button>
+        </div>
+        <div class="batch-actions">
+            <label class="batch-check">
+                <input type="checkbox" id="select-all" onchange="toggleSelectAll()">
+                全选
+            </label>
+            <button class="btn btn-sm btn-success" id="btn-batch-approve" onclick="batchApprove()" disabled>
+                <i class="fas fa-check"></i> 批量放行
+            </button>
+            <button class="btn btn-sm btn-danger" id="btn-batch-delete" onclick="batchDelete()" disabled>
+                <i class="fas fa-trash"></i> 批量删除
+            </button>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" id="select-all-header" onchange="toggleSelectAll()"></th>
+                    <th>文件名</th>
+                    <th style="width:90px">大小</th>
+                    <th style="width:90px">状态</th>
+                    <th style="width:120px">威胁名称</th>
+                    <th style="width:150px">隔离时间</th>
+                    <th style="width:130px">操作</th>
+                </tr>
+            </thead>
+            <tbody id="file-list"></tbody>
+        </table>
+        <div class="empty-state" id="empty-state" style="display:none;">
+            <i class="fas fa-shield-halved"></i>
+            <div class="empty-text">暂无隔离文件</div>
+        </div>
+    </div>
+
+    <div class="bottom-actions" id="admin-actions" style="display:none;">
+        <button class="btn btn-warning" onclick="cleanupExpired()">
+            <i class="fas fa-broom"></i> 清理超期文件
+        </button>
+    </div>
+</div>
+
+<script>
+let quarantineFiles = [];
+let selectedFiles = new Set();
+let currentFilter = '';
+let isAdmin = false;
+let gopeedConfig = {};
+
+function init() {
+    checkUserRole();
+    loadGopeedConfig();
+    loadQuarantineFiles();
+}
+
+function checkUserRole() {
+    fetch('/api/auth/current_user')
+        .then(function(r) {
+            if (!r.ok) return null;
+            return r.json();
+        })
+        .then(function(u) {
+            if (!u) return;
+            isAdmin = u.role === 'admin' || u.is_admin === true || u.admin === true;
+            if (isAdmin) {
+                var adminActions = document.getElementById('admin-actions');
+                if (adminActions) adminActions.style.display = 'flex';
+            }
+        })
+        .catch(function() {});
+}
+
+function loadGopeedConfig() {
+    fetch('/api/gopeed/config')
+        .then(function(r) {
+            if (!r.ok) return null;
+            return r.json();
+        })
+        .then(function(config) {
+            if (config) gopeedConfig = config;
+        })
+        .catch(function() {});
+}
+
+function loadQuarantineFiles(status) {
+    showLoading();
+    var url = '/api/security/quarantine';
+    if (status) {
+        url += '?status=' + encodeURIComponent(status);
+    }
+    fetch(url)
+        .then(function(r) {
+            if (!r.ok) throw new Error('请求失败');
+            return r.json();
+        })
+        .then(function(data) {
+            quarantineFiles = Array.isArray(data) ? data : [];
+            renderFiles();
+            updateStats();
+        })
+        .catch(function(e) {
+            showAlert('加载隔离文件失败：' + e.message);
+        })
+        .finally(function() {
+            hideLoading();
+        });
+}
+
+function updateStats() {
+    var total = quarantineFiles.length;
+    var pending = 0;
+    var safe = 0;
+    var dangerous = 0;
+    quarantineFiles.forEach(function(f) {
+        if (f.status === 'pending') pending++;
+        else if (f.status === 'safe' || f.status === 'manually_approved') safe++;
+        else if (f.status === 'dangerous') dangerous++;
+    });
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-pending').textContent = pending;
+    document.getElementById('stat-safe').textContent = safe;
+    document.getElementById('stat-dangerous').textContent = dangerous;
+}
+
+function getStatusBadge(status) {
+    var map = {
+        pending: { cls: 'status-pending', text: '待扫描', icon: 'fa-clock' },
+        scanning: { cls: 'status-scanning', text: '扫描中', icon: 'fa-spinner fa-spin' },
+        safe: { cls: 'status-safe', text: '安全', icon: 'fa-check-circle' },
+        dangerous: { cls: 'status-dangerous', text: '威胁', icon: 'fa-exclamation-triangle' },
+        manually_approved: { cls: 'status-approved', text: '已放行', icon: 'fa-check-circle' }
+    };
+    var s = map[status] || { cls: 'status-pending', text: status || '未知', icon: 'fa-question' };
+    return '<span class="status-badge ' + s.cls + '"><i class="fas ' + s.icon + '"></i> ' + s.text + '</span>';
+}
+
+function renderFiles() {
+    var tbody = document.getElementById('file-list');
+    var emptyState = document.getElementById('empty-state');
+
+    if (quarantineFiles.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.style.display = 'flex';
+        updateBatchButtons();
+        return;
+    }
+
+    emptyState.style.display = 'none';
+    tbody.innerHTML = quarantineFiles.map(function(f) {
+        var isSelected = selectedFiles.has(f.path);
+        return '<tr>' +
+            '<td><input type="checkbox" class="row-check" ' + (isSelected ? 'checked' : '') + ' onchange="toggleRow(\'' + escapeAttr(f.path) + '\')"></td>' +
+            '<td><div class="file-name"><i class="fas fa-file"></i><span title="' + escapeAttr(f.name) + '">' + escapeHtml(f.name) + '</span></div></td>' +
+            '<td>' + formatSize(f.size) + '</td>' +
+            '<td>' + getStatusBadge(f.status) + '</td>' +
+            '<td>' + escapeHtml(f.threat_name || '-') + '</td>' +
+            '<td>' + formatTime(f.quarantine_time) + '</td>' +
+            '<td>' +
+                '<div class="row-actions">' +
+                    '<button class="btn btn-sm btn-ghost" onclick="scanFile(\'' + escapeAttr(f.path) + '\')" title="扫描"><i class="fas fa-search"></i></button>' +
+                    '<button class="btn btn-sm btn-success" onclick="approveFile(\'' + escapeAttr(f.path) + '\')" title="放行"><i class="fas fa-check"></i></button>' +
+                    '<button class="btn btn-sm btn-danger" onclick="deleteFile(\'' + escapeAttr(f.path) + '\')" title="删除"><i class="fas fa-trash"></i></button>' +
+                '</div>' +
+            '</td>' +
+        '</tr>';
+    }).join('');
+
+    updateBatchButtons();
+}
+
+function filterStatus(btn, status) {
+    currentFilter = status;
+    document.querySelectorAll('.filter-btn').forEach(function(b) {
+        b.classList.toggle('active', b === btn);
+    });
+    selectedFiles.clear();
+    document.getElementById('select-all').checked = false;
+    document.getElementById('select-all-header').checked = false;
+    loadQuarantineFiles(status);
+}
+
+function toggleSelectAll() {
+    var checked = document.getElementById('select-all').checked;
+    document.getElementById('select-all-header').checked = checked;
+    if (checked) {
+        quarantineFiles.forEach(function(f) {
+            selectedFiles.add(f.path);
+        });
+    } else {
+        selectedFiles.clear();
+    }
+    renderFiles();
+}
+
+function toggleRow(path) {
+    if (selectedFiles.has(path)) {
+        selectedFiles.delete(path);
+    } else {
+        selectedFiles.add(path);
+    }
+    var allChecked = quarantineFiles.length > 0 && quarantineFiles.every(function(f) {
+        return selectedFiles.has(f.path);
+    });
+    document.getElementById('select-all').checked = allChecked;
+    document.getElementById('select-all-header').checked = allChecked;
+    updateBatchButtons();
+    renderFiles();
+}
+
+function updateBatchButtons() {
+    var hasSelection = selectedFiles.size > 0;
+    document.getElementById('btn-batch-approve').disabled = !hasSelection;
+    document.getElementById('btn-batch-delete').disabled = !hasSelection;
+}
+
+function scanFile(path) {
+    showLoading();
+    fetch('/api/security/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: path })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.success !== false) {
+            if (window.auroraToast) auroraToast('扫描已启动', 'info', 1500);
+        } else {
+            showAlert('扫描失败：' + (data.error || '未知错误'));
+        }
+        loadQuarantineFiles(currentFilter);
+    })
+    .catch(function(e) {
+        showAlert('扫描请求失败：' + e.message);
+    })
+    .finally(function() {
+        hideLoading();
+    });
+}
+
+function approveFile(path) {
+    var defaultDir = gopeedConfig.default_save_dir || '';
+    showPrompt('请输入放行目标目录（留空为根目录）：', function(destDir) {
+        if (destDir === null) return;
+        showLoading();
+        fetch('/api/security/approve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: path, dest_dir: destDir || '' })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success !== false) {
+                if (window.auroraToast) auroraToast('文件已放行', 'success', 1500);
+            } else {
+                showAlert('放行失败：' + (data.error || '未知错误'));
+            }
+            loadQuarantineFiles(currentFilter);
+        })
+        .catch(function(e) {
+            showAlert('放行请求失败：' + e.message);
+        })
+        .finally(function() {
+            hideLoading();
+        });
+    }, defaultDir, '如: E:/Downloads', '放行文件');
+}
+
+function deleteFile(path) {
+    var name = path.split(/[\\/]/).pop();
+    showConfirm('确认删除【' + name + '】？此操作不可恢复。', function() {
+        showLoading();
+        fetch('/api/security/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: path })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success !== false) {
+                if (window.auroraToast) auroraToast('文件已删除', 'info', 1500);
+            } else {
+                showAlert('删除失败：' + (data.error || '未知错误'));
+            }
+            loadQuarantineFiles(currentFilter);
+        })
+        .catch(function(e) {
+            showAlert('删除请求失败：' + e.message);
+        })
+        .finally(function() {
+            hideLoading();
+        });
+    }, '确认删除');
+}
+
+function batchApprove() {
+    if (selectedFiles.size === 0) return;
+    var defaultDir = gopeedConfig.default_save_dir || '';
+    showPrompt('请输入放行目标目录（留空为根目录）：', function(destDir) {
+        if (destDir === null) return;
+        showLoading();
+        var paths = Array.from(selectedFiles);
+        var completed = 0;
+        var failed = 0;
+
+        Promise.allSettled(paths.map(function(path) {
+            return fetch('/api/security/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: path, dest_dir: destDir || '' })
+            });
+        })).then(function(results) {
+            results.forEach(function(r) {
+                if (r.status === 'fulfilled' && r.value.ok) {
+                    completed++;
+                } else {
+                    failed++;
+                }
+            });
+            showAlert('批量放行完成：成功 ' + completed + '，失败 ' + failed);
+            selectedFiles.clear();
+            document.getElementById('select-all').checked = false;
+            document.getElementById('select-all-header').checked = false;
+            loadQuarantineFiles(currentFilter);
+        }).catch(function(e) {
+            showAlert('批量放行失败：' + e.message);
+        }).finally(function() {
+            hideLoading();
+        });
+    }, defaultDir, '如: E:/Downloads', '批量放行');
+}
+
+function batchDelete() {
+    if (selectedFiles.size === 0) return;
+    showConfirm('确认删除选中的 ' + selectedFiles.size + ' 个文件？此操作不可恢复。', function() {
+        showLoading();
+        var paths = Array.from(selectedFiles);
+        var completed = 0;
+        var failed = 0;
+
+        Promise.allSettled(paths.map(function(path) {
+            return fetch('/api/security/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: path })
+            });
+        })).then(function(results) {
+            results.forEach(function(r) {
+                if (r.status === 'fulfilled' && r.value.ok) {
+                    completed++;
+                } else {
+                    failed++;
+                }
+            });
+            showAlert('批量删除完成：成功 ' + completed + '，失败 ' + failed);
+            selectedFiles.clear();
+            document.getElementById('select-all').checked = false;
+            document.getElementById('select-all-header').checked = false;
+            loadQuarantineFiles(currentFilter);
+        }).catch(function(e) {
+            showAlert('批量删除失败：' + e.message);
+        }).finally(function() {
+            hideLoading();
+        });
+    }, '确认批量删除');
+}
+
+function cleanupExpired() {
+    showConfirm('确定清理所有超期文件？此操作不可恢复。', function() {
+        showLoading();
+        fetch('/api/security/cleanup', { method: 'POST' })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                showAlert('清理完成：' + (data.message || '已清理超期文件'));
+                loadQuarantineFiles(currentFilter);
+            })
+            .catch(function(e) {
+                showAlert('清理失败：' + e.message);
+            })
+            .finally(function() {
+                hideLoading();
+            });
+    }, '清理超期文件');
+}
+
+function formatSize(size) {
+    if (size === undefined || size === null) return '-';
+    var n = Number(size);
+    if (isNaN(n)) return '-';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+}
+
+function formatTime(ts) {
+    if (!ts) return '-';
+    try {
+        var d;
+        if (typeof ts === 'number') {
+            d = new Date(ts < 1e10 ? ts * 1000 : ts);
+        } else {
+            d = new Date(ts);
+        }
+        return d.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+        return '-';
+    }
+}
+
+function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str).replace(/[&<>"']/g, function(ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+}
+
+function escapeAttr(str) {
+    return String(str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+init();
+</script>
+{% endblock %}

@@ -1,0 +1,223 @@
+/* ========================================
+   Aurora Tech · 交互增强系统
+   呼吸感 · 微光 · 流动 · 反馈
+   ======================================== */
+
+/* 滚动隐藏/显示导航 */
+.topnav { transition: transform 0.35s var(--ease), opacity 0.35s var(--ease), background 0.3s var(--ease); }
+.topnav.nav-hidden { transform: translateY(-100%); opacity: 0; }
+.topnav.nav-scrolled { background: rgba(10,14,20,0.85); box-shadow: 0 4px 24px rgba(0,0,0,0.35); }
+html.theme-light .topnav.nav-scrolled { background: rgba(255,255,255,0.88); }
+
+/* 导航激活指示器（流动光带） */
+.nav-link::after {
+  content: ''; position: absolute; bottom: -1px; left: 14px; right: 14px; height: 2px;
+  background: var(--gradient); border-radius: 2px;
+  transform: scaleX(0); transform-origin: center; transition: transform 0.3s var(--ease-spring);
+  opacity: 0.9;
+}
+.nav-link.active::after { transform: scaleX(1); }
+.nav-link:hover::after { transform: scaleX(0.6); }
+
+/* Logo 呼吸光晕 */
+.nav-logo::before { box-shadow: 0 0 12px var(--accent-glow), 0 0 24px rgba(59,130,246,0.25); }
+.nav-logo:hover::before { animation-duration: 1.6s; }
+
+/* 主题切换按钮动效 */
+#theme-toggle { position: relative; overflow: hidden; }
+#theme-toggle::before {
+  content: ''; position: absolute; inset: 0; background: var(--gradient); opacity: 0;
+  transition: opacity 0.3s var(--ease); border-radius: 50%;
+}
+#theme-toggle:hover::before { opacity: 0.15; }
+#theme-toggle:active { transform: scale(0.92) rotate(180deg); transition: transform 0.5s var(--ease-spring); }
+
+/* 卡片点击波纹 */
+.grid-card, .btn, .nav-link, .nav-btn, .filter-pill, .pill-btn, .episode-btn, .preset-chip, .filter-tab, .settings-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  position: relative; overflow: hidden;
+}
+.ripple {
+  position: absolute; border-radius: 50%; background: rgba(255,255,255,0.35);
+  transform: scale(0); pointer-events: none; animation: ripple 0.6s var(--ease-out);
+  z-index: 1;
+}
+html.theme-light .ripple { background: rgba(var(--accent-rgb),0.25); }
+
+/* 卡片悬浮光线 */
+.grid-card::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--accent-rgb),0.10), transparent 40%);
+  opacity: 0; transition: opacity 0.3s var(--ease); z-index: 1;
+}
+.grid-card:hover::before { opacity: 1; }
+
+/* 按钮按压反馈 */
+.btn:active, .pill-btn:active, .episode-btn:active, .preset-chip:active, .filter-pill:active {
+  transform: scale(0.96); transition: transform 0.08s var(--ease);
+}
+.btn-primary:active { box-shadow: 0 2px 8px var(--accent-glow); }
+
+/* 链接悬浮发光 */
+a:not(.nav-link):not(.btn):not(.nav-logo):hover {
+  text-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* 输入框聚焦呼吸 */
+.search-box, .login-field input, .custom-dialog-input, .reader-select,
+.setting-control select, .setting-control input, .param-row select, .param-row input,
+.settings-row input, .filter-row input {
+  transition: all 0.25s var(--ease);
+}
+.search-box:focus-within, .login-field input:focus, .custom-dialog-input:focus {
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 4px 16px rgba(var(--accent-rgb),0.12);
+}
+
+/* 章节标题装饰 */
+.section-title::before, .reader-menu-title::before, .modal-title::before {
+  content: ''; display: inline-block; width: 4px; height: 16px;
+  background: var(--gradient); border-radius: 2px; vertical-align: -3px; margin-right: 10px;
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* 视频卡片播放图标脉冲 */
+.grid-card:hover .play-overlay .play-icon {
+  animation: glow-pulse 1.4s var(--ease) infinite;
+}
+
+/* 列表项交错入场 */
+.stagger-item { opacity: 0; animation: fade-up 0.5s var(--ease-out) backwards; }
+.stagger-item:nth-child(1) { animation-delay: 0.04s; }
+.stagger-item:nth-child(2) { animation-delay: 0.08s; }
+.stagger-item:nth-child(3) { animation-delay: 0.12s; }
+.stagger-item:nth-child(4) { animation-delay: 0.16s; }
+.stagger-item:nth-child(5) { animation-delay: 0.20s; }
+.stagger-item:nth-child(6) { animation-delay: 0.24s; }
+.stagger-item:nth-child(7) { animation-delay: 0.28s; }
+.stagger-item:nth-child(8) { animation-delay: 0.32s; }
+.stagger-item:nth-child(n+9) { animation-delay: 0.36s; }
+
+/* Toast 通知 */
+.toast-container {
+  position: fixed; top: calc(var(--nav-h) + 16px); right: 20px; z-index: 60000;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.toast {
+  background: rgba(22,27,40,0.94); backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 12px 18px; min-width: 240px; max-width: 360px;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: var(--shadow-lg); pointer-events: auto;
+  animation: toast-in 0.4s var(--ease-spring) both;
+  border-left: 3px solid var(--accent);
+}
+html.theme-light .toast { background: rgba(255,255,255,0.96); }
+.toast.removing { animation: toast-out 0.3s var(--ease) forwards; }
+.toast-success { border-left-color: var(--success); }
+.toast-error { border-left-color: var(--danger); }
+.toast-warning { border-left-color: var(--warning); }
+.toast-icon { font-size: 18px; flex-shrink: 0; }
+.toast-msg { font-size: 13px; color: var(--text); line-height: 1.5; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(40px) scale(0.9); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateX(60px) scale(0.92); }
+}
+
+/* Skeleton 骨架占位 */
+.skeleton-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden;
+}
+.skeleton-thumb { aspect-ratio: 16/10; background: var(--bg3); }
+.skeleton-line {
+  height: 12px; background: var(--bg3); border-radius: 6px; margin: 8px 12px;
+}
+.skeleton-line.short { width: 60%; }
+
+/* Focus ring 微光 */
+.btn:focus-visible, .nav-link:focus-visible, .nav-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* 模态弹窗入场 */
+.modal-overlay.active .modal-panel,
+.custom-dialog-overlay[style*="flex"] .custom-dialog-box {
+  animation: scale-in 0.32s var(--ease-spring);
+}
+
+/* 主题切换全局过渡 */
+html, body, .topnav, .grid-card, .modal-panel, .custom-dialog-box,
+.btn, .nav-link, .search-box, .filter-pill, .pill-btn, .settings-section,
+.music-player-bar, .reader-menu-card, .login-card {
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: 0.4s;
+  transition-timing-function: var(--ease);
+}
+
+/* 减弱动画偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .topnav, .nav-link::after, #theme-toggle:active, .grid-card::before,
+  .stagger-item, .toast, .modal-overlay.active .modal-panel { animation: none !important; transition: none !important; }
+}
+
+/* 提示气泡 */
+.tooltip { position: relative; }
+.tooltip::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(22,27,40,0.96); color: var(--text); padding: 5px 12px;
+  border-radius: var(--radius-sm); font-size: 11px; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: all 0.2s var(--ease);
+  border: 1px solid var(--border-strong); z-index: 9000;
+}
+.tooltip:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 加载更多按钮 */
+.load-more-btn {
+  display: block; margin: 24px auto; padding: 10px 28px;
+  background: var(--glass); border: 1px solid var(--border-strong); color: var(--text2);
+  border-radius: var(--radius-pill); cursor: pointer; transition: all var(--dur) var(--ease);
+  font-size: 13px;
+}
+.load-more-btn:hover {
+  background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft-strong);
+  box-shadow: 0 4px 20px rgba(var(--accent-rgb),0.15);
+}
+.load-more-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 极光分割线 */
+.aurora-divider {
+  height: 1px; background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+  margin: 20px 0; position: relative;
+}
+.aurora-divider::before {
+  content: ''; position: absolute; top: -1px; left: 30%; right: 30%; height: 2px;
+  background: var(--gradient); filter: blur(2px); opacity: 0.6;
+}
+
+/* 状态徽章脉冲 */
+.badge-live {
+  background: var(--danger); color: #fff; padding: 2px 8px; border-radius: var(--radius-pill);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+  position: relative;
+}
+.badge-live::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--danger); animation: glow-pulse 1.4s var(--ease) infinite;
+  z-index: -1;
+}
+
+/* 选集/章节平滑滚动 */
+.episode-scroll-list, .reader-toc-list { scroll-behavior: smooth; }
+
+/* 数字滚动动画 */
+.num-roll {
+  display: inline-block; font-variant-numeric: tabular-nums;
+  transition: transform 0.3s var(--ease-spring);
+}

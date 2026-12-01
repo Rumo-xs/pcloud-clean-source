@@ -1,0 +1,372 @@
+/* ============================================================
+ * redesign_v2.css — 结构性重设计（不是换配色，是改形态）
+ *
+ * v1(redesign.css) 只统一了颜色，用户反馈"跟原来没区别" —— 因为版式没动。
+ * 本层改的是**形态与节奏**：顶栏高度/导航胶囊化、页面留白、标题层级、
+ * 分段控件、工具条卡片、大横幅轮播、卡片圆角与悬浮层、可见的动效。
+ *
+ * 纯 CSS 覆盖，不改任何 DOM / 不动交互逻辑。
+ * ============================================================ */
+
+/* ---------- 1. 顶栏：加高 + 胶囊导航 ---------- */
+.topnav {
+    height: 66px !important;
+    padding: 0 28px !important;
+    gap: 18px !important;
+}
+.topnav .logo,
+.topnav .nav-logo,
+.topnav [class*="logo"] {
+    font-size: 19px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.4px;
+    background: linear-gradient(120deg, var(--text) 10%, var(--accent) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+/* 导航项：从"图标+文字平铺"变成可感知的胶囊 */
+.topnav .nav-link {
+    height: 38px;
+    padding: 0 14px !important;
+    border-radius: 12px !important;
+    font-size: 13.5px !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--text2) !important;
+    /* 窄窗口下必须禁止收缩：inline-flex 的默认 flex-shrink=1，
+       一旦被挤压，中文会在任意字符处断行 → 文字竖排成一列（2026-11-20 用户反馈）。
+       white-space:nowrap 对 flex 子项的收缩不生效，必须配 flex:0 0 auto。
+       放不下时交给 .nav-links 横向滚动。 */
+    flex: 0 0 auto;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
+.topnav .nav-link:hover {
+    background: var(--bg-elevated) !important;
+    color: var(--text) !important;
+}
+.topnav .nav-link.active {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    font-weight: 600;
+}
+/* 窄窗口自适应：逐级收紧导航项内边距，尽量多放下几项；
+   真的放不下就由 .nav-links 横向滚动接住，不会再把文字压成竖排。 */
+@media (max-width: 1280px) {
+    .topnav .nav-link { padding: 0 10px !important; gap: 5px; }
+}
+@media (max-width: 1080px) {
+    .topnav .nav-link { padding: 0 8px !important; font-size: 12.5px !important; }
+    .topnav .nav-link .nav-icon { width: 16px; height: 16px; }
+    .topnav .nav-link .nav-icon img { width: 16px; height: 16px; }
+}
+/* 搜索：胶囊 + 更宽 */
+.topnav .search-wrap,
+.topnav .search-box,
+.topnav input[type="search"],
+.topnav input[type="text"] {
+    height: 38px !important;
+    border-radius: 999px !important;
+    padding: 0 18px !important;
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border) !important;
+    min-width: 240px;
+}
+.topnav .nav-btn {
+    width: 38px; height: 38px;
+    border-radius: 12px !important;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.topnav .nav-btn:hover { background: var(--bg-elevated); }
+
+/* ---------- 2. 页面容器：更大留白 ---------- */
+.main-area .page-content,
+.video-content,
+.fm-content {
+    padding: 40px 48px 72px !important;
+    max-width: 1720px;
+    margin: 0 auto;
+}
+
+/* ---------- 3. 标题层级 ---------- */
+.video-header h1, .page-title, h1.page-heading {
+    font-size: 34px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.6px;
+    margin-bottom: 6px !important;
+}
+.video-header .subtitle, .video-header p, .page-subtitle {
+    font-size: 13px !important;
+    color: var(--text3) !important;
+}
+
+/* ---------- 4. 频道 tab → 分段控件 ---------- */
+.video-channel-tabs {
+    display: inline-flex !important;
+    gap: 4px !important;
+    padding: 4px !important;
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 14px !important;
+    margin: 18px 0 20px !important;
+}
+.video-channel-tab {
+    height: 34px !important;
+    padding: 0 18px !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: var(--text2) !important;
+    font-size: 13.5px !important;
+    font-weight: 500;
+    transition: background .18s ease, color .18s ease;
+}
+.video-channel-tab:hover { color: var(--text) !important; }
+.video-channel-tab.active {
+    background: var(--bg-surface) !important;
+    color: var(--text) !important;
+    font-weight: 650 !important;
+    box-shadow: var(--shadow-sm);
+}
+
+/* ---------- 5. 筛选栏 → 工具条卡片 ---------- */
+.video-filter-bar {
+    display: flex !important;
+    align-items: center;
+    gap: 10px !important;
+    padding: 10px 12px !important;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 16px !important;
+    margin-bottom: 26px !important;
+    flex-wrap: wrap;
+}
+.video-filter-group { display: flex; align-items: center; gap: 8px; }
+.video-filter-label { font-size: 12px !important; color: var(--text3) !important; }
+.video-filter-select,
+.video-filter-bar select,
+.video-filter-bar input {
+    height: 34px !important;
+    padding: 0 12px !important;
+    border-radius: 10px !important;
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--text) !important;
+    font-size: 13px !important;
+}
+.video-filter-actions { margin-left: auto; display: flex; gap: 8px; }
+
+/* ---------- 6. 轮播：放大焦点卡（3D 封面流，尺寸与偏移一起放大） ---------- */
+.video-carousel-section { margin-bottom: 40px !important; }
+.video-carousel-header {
+    padding-bottom: 14px !important;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 22px !important;
+}
+.video-carousel-title {
+    font-size: 19px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.3px;
+}
+/* 容器：交给内容撑开，别写死高度（写死会在卡片外面留一圈空白） */
+.video-carousel-stage {
+    height: auto !important;
+    min-height: 396px !important;
+    max-height: none !important;
+}
+/* 焦点卡放大到 640×356，左右侧卡按比例拉开 */
+.video-carousel-card {
+    width: 640px !important;
+    height: 356px !important;
+    border-radius: 16px 16px 24px 24px !important;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .38) !important;
+}
+.video-carousel-card.focus {
+    box-shadow: 0 26px 70px rgba(0, 0, 0, .58), 0 0 0 1px var(--accent) !important;
+}
+.video-carousel-card.left-1  { transform: translate(calc(-50% - 336px), -50%) scale(.74) !important; }
+.video-carousel-card.right-1 { transform: translate(calc(-50% + 336px), -50%) scale(.74) !important; }
+.video-carousel-card.left-2  { transform: translate(calc(-50% - 556px), -50%) scale(.56) !important; }
+.video-carousel-card.right-2 { transform: translate(calc(-50% + 556px), -50%) scale(.56) !important; }
+
+.video-carousel-btn {
+    width: 42px !important; height: 42px !important;
+    border-radius: 999px !important;
+    background: rgba(16, 18, 26, .66) !important;
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, .18) !important;
+    z-index: 20;
+}
+.video-carousel-indicators span,
+.video-carousel-indicators i {
+    width: 22px !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, .3) !important;
+}
+.video-carousel-indicators span.active,
+.video-carousel-indicators i.active { background: var(--accent) !important; width: 34px !important; }
+
+/* ---------- 7. 卡片网格：更大间距 + 悬浮层 ---------- */
+.video-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(316px, 1fr)) !important;
+    gap: 24px !important;
+}
+.video-card {
+    border-radius: 16px !important;
+    overflow: hidden;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border) !important;
+    transition: transform .22s cubic-bezier(.2,.8,.3,1),
+                box-shadow .22s ease, border-color .22s ease !important;
+    will-change: transform;
+}
+@media (hover: hover) {
+    .video-card:hover {
+        transform: translateY(-4px) scale(1.012) !important;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, .45) !important;
+        border-color: var(--border-strong) !important;
+    }
+    .video-card:hover .video-thumb img {
+        transform: scale(1.055) !important;
+    }
+}
+.video-thumb {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0 !important;
+}
+.video-thumb img {
+    transition: transform .5s cubic-bezier(.2,.8,.3,1);
+}
+/* 悬浮播放按钮 */
+.video-card:hover .video-thumb::after {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+.video-thumb::after {
+    content: '';
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 54px; height: 54px;
+    transform: translate(-50%, -50%) scale(.82);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .92)
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23111'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E")
+                center/26px no-repeat;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    opacity: 0;
+    transition: opacity .2s ease, transform .2s cubic-bezier(.2,.8,.3,1);
+    pointer-events: none;
+    z-index: 2;
+}
+/* 时长角标：胶囊 + 毛玻璃 */
+.video-card .duration,
+.video-card [class*="duration"] {
+    border-radius: 999px !important;
+    padding: 2px 8px !important;
+    background: rgba(8, 10, 16, .68) !important;
+    backdrop-filter: blur(8px);
+    font-size: 11.5px !important;
+    font-variant-numeric: tabular-nums;
+}
+/* 卡片文字区 */
+.video-card .video-info, .video-card .video-meta {
+    padding: 12px 14px 14px !important;
+}
+.video-card .video-name, .video-card .video-title {
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.42;
+    color: var(--text) !important;
+}
+
+/* ---------- 8. 按钮：统一形态 ---------- */
+.btn-primary {
+    height: 38px;
+    padding: 0 18px !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)) !important;
+    border: 0 !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    box-shadow: 0 6px 18px var(--accent-glow);
+}
+.btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.btn-secondary {
+    height: 38px;
+    padding: 0 16px !important;
+    border-radius: 12px !important;
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--text) !important;
+    font-size: 13px !important;
+}
+.btn-sm { height: 32px !important; padding: 0 13px !important; font-size: 12.5px !important; }
+
+/* ---------- 9. 入场：错峰淡入（只前 12 个，长列表不闪） ---------- */
+@keyframes pc-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.video-grid > *:nth-child(-n+12),
+.gallery-grid > *:nth-child(-n+12),
+.comic-grid > *:nth-child(-n+12) {
+    animation: pc-rise .42s cubic-bezier(.2,.8,.3,1) both;
+}
+.video-grid > *:nth-child(1), .gallery-grid > *:nth-child(1), .comic-grid > *:nth-child(1) { animation-delay: 0ms; }
+.video-grid > *:nth-child(2), .gallery-grid > *:nth-child(2), .comic-grid > *:nth-child(2) { animation-delay: 30ms; }
+.video-grid > *:nth-child(3), .gallery-grid > *:nth-child(3), .comic-grid > *:nth-child(3) { animation-delay: 60ms; }
+.video-grid > *:nth-child(4), .gallery-grid > *:nth-child(4), .comic-grid > *:nth-child(4) { animation-delay: 90ms; }
+.video-grid > *:nth-child(5), .gallery-grid > *:nth-child(5), .comic-grid > *:nth-child(5) { animation-delay: 120ms; }
+.video-grid > *:nth-child(6), .gallery-grid > *:nth-child(6), .comic-grid > *:nth-child(6) { animation-delay: 150ms; }
+.video-grid > *:nth-child(n+7), .gallery-grid > *:nth-child(n+7), .comic-grid > *:nth-child(n+7) { animation-delay: 180ms; }
+
+/* ---------- 10. 移动端同步收紧 ---------- */
+@media (max-width: 768px) {
+    .topnav { height: 56px !important; padding: 0 14px !important; }
+    .main-area .page-content, .video-content { padding: 16px 14px 30px !important; }
+    .video-header h1, .page-title { font-size: 21px !important; }
+    .video-filter-bar { border-radius: 14px !important; padding: 8px !important; }
+    .video-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; }
+    .video-carousel-stage { min-height: 210px !important; }
+    .video-card { border-radius: 13px !important; }
+    .video-thumb::after { display: none; }   /* 触屏没有 hover，别留一个永远不消失的圆 */
+}
+
+
+/* ---------- 11. 分区标题：拉开节奏 ---------- */
+.video-carousel-title,
+.section-title {
+    font-size: 19px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.3px;
+    padding-left: 2px;
+}
+.video-carousel-header {
+    padding-bottom: 14px !important;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px !important;
+}
+.video-carousel-section { padding-top: 8px; }
+
+/* ---------- 12. 卡片文字区：更松弛 ---------- */
+.video-card .video-name,
+.video-card .video-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.45;
+}
+.video-card .video-meta,
+.video-card .video-sub {
+    margin-top: 6px;
+    font-size: 12px !important;
+    color: var(--text3) !important;
+}

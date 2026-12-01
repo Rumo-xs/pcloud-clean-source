@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>超分推流 · 手机端</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; }
+    body { display: flex; justify-content: center; align-items: center; }
+    video { width: 100%; max-width: 100vw; height: auto; max-height: 100vh; }
+    #tip { position: fixed; top: 8px; left: 0; right: 0; text-align: center;
+           color: #fff; font: 13px/1.4 sans-serif; opacity: .8; }
+  </style>
+</head>
+<body>
+  <div id="tip">正在连接超分推流…</div>
+  <video id="v" autoplay playsinline controls></video>
+  <script>
+    const video = document.getElementById('v');
+    const tip = document.getElementById('tip');
+    const pc = new RTCPeerConnection({ iceServers: [] });
+
+    pc.ontrack = (e) => {
+      video.srcObject = e.streams[0];
+      video.play().then(() => { tip.style.display = 'none'; })
+                   .catch(() => { tip.textContent = '点击播放'; });
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') tip.textContent = '连接失败，请刷新';
+    };
+
+    async function start() {
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const res = await fetch('/offer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sdp: pc.localDescription.sdp, type: pc.localDescription.type })
+      });
+      const answer = await res.json();
+      await pc.setRemoteDescription(new RTCSessionDescription(answer));
+    }
+    start().catch((e) => { tip.textContent = '连接失败: ' + e; });
+  </script>
+</body>
+</html>

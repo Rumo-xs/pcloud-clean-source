@@ -1,0 +1,180 @@
+/* pcloud theme — components.css
+   用令牌构造的高层组件样式。
+   不覆盖已存在的 .topnav / .nav-* / 现有 glass_global.css 的选择器 —
+   仅给"新的 / 重构后的"组件一个干净入口。
+   旧样式仍生效，渐进式迁移用。
+================================================================ */
+
+/* —— 按钮 —— */
+.pc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: 10px 22px;
+  border: none;
+  border-radius: var(--r-button);
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: -0.14px;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease),
+              box-shadow var(--dur-base) var(--ease),
+              background var(--dur-base) var(--ease);
+}
+.pc-btn:hover  { box-shadow: var(--shadow-accent); }
+.pc-btn:active { transform: translateY(1px); }
+.pc-btn:disabled { background: var(--ink-disabled); color: var(--bg); cursor: not-allowed; }
+
+.pc-btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+}
+.pc-btn--secondary {
+  background: var(--bg-soft);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+
+/* —— 卡片 —— */
+.pc-card {
+  background: var(--surface-card);
+  color: var(--ink);
+  border-radius: var(--r-card);
+  border: 1px solid var(--border-soft);
+  padding: var(--sp-6);
+  transition: box-shadow var(--dur-base) var(--ease),
+              transform var(--dur-base) var(--ease);
+}
+.pc-card:hover { box-shadow: var(--shadow-2); transform: translateY(-2px); }
+
+/* —— 模态 —— */
+.pc-modal-overlay {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  z-index: 2000;
+}
+.pc-modal {
+  background: var(--surface-modal);
+  color: var(--ink);
+  border-radius: var(--r-modal);
+  padding: var(--sp-7);
+  width: min(560px, calc(100vw - 32px));
+  box-shadow: var(--shadow-3);
+  border: 1px solid var(--border-soft);
+}
+html.theme-dark .pc-modal {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-3), var(--shadow-accent);
+}
+.pc-modal__title {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  margin-bottom: var(--sp-3);
+}
+.pc-modal__body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+}
+
+/* —— Chip / Tag —— */
+.pc-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--r-chip);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+}
+.pc-chip--neutral {
+  background: var(--bg-soft);
+  color: var(--ink-soft);
+}
+
+/* —— 主题切换控件 (settings 页用的 segmented) —— */
+.pc-theme-toggle {
+  display: inline-flex;
+  background: var(--bg-soft);
+  border-radius: var(--r-pill);
+  padding: 4px;
+  gap: 4px;
+}
+.pc-theme-toggle button {
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  color: var(--ink-soft);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease),
+              color var(--dur-base) var(--ease);
+}
+.pc-theme-toggle button.is-active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* —— 主题切换的全局平滑过渡 —— */
+html,
+html * {
+  transition: background-color var(--dur-base) var(--ease),
+              color var(--dur-base) var(--ease),
+              border-color var(--dur-base) var(--ease),
+              box-shadow var(--dur-base) var(--ease);
+}
+
+/* —— 移动端断点（不影响 Desktop） —— */
+@media (max-width: 768px) {
+  .pc-modal { padding: var(--sp-6); }
+  .pc-card  { padding: var(--sp-5); }
+}
+
+/* —— 图标主题自适应 ——
+   根因：pcloud 用 <img src="/icons/*.svg"> 加载图标，浏览器对 <img> 内
+   的 currentColor 不响应父级 color（这是 SVG 规范层面的限制）。
+   89/101 个 SVG 已正确写 stroke="currentColor"，但被 <img> "吞掉"，
+   渲染成默认黑——在 Dark 模式下直接消失。
+
+   方案：CSS filter 兜底
+   - Light：默认不动（黑线图标在白底上正合适）
+   - Dark ：invert(1) 还原为白线
+   - ：.icon-color 标记的彩色图标（如 book_cover_modern 的蓝色书封）排除
+   - ：可选 .icon-soft / .icon-strong 调透明度以适配不同强度背景
+================================================================ */
+
+.icon-sm, .icon-md, .icon-lg, .icon-xl { transition: opacity var(--dur-fast) var(--ease); }
+.icon-sm:hover, .icon-md:hover, .icon-lg:hover, .icon-xl:hover { opacity: 0.85; }
+
+/* 通过 [src^="/icons/"] 选择器批量命中所有 SVG 图标 <img> */
+html.theme-dark img[src^="/icons/"],
+html.theme-dark img[src^="icons/"] {
+  filter: brightness(0) invert(1);  /* 黑→白,跟纯黑前景保持纯净 */
+}
+/* 暗色模式额外：彩色图标保留原色相但提亮 */
+html.theme-dark img.icon-color {
+  filter: brightness(1.15) saturate(1.1);
+}
+/* 极少数深灰前景图标在 Light 下也需要略带反差才看得清（如 #5A6072 灰） */
+html.theme-light img[src^="/icons/"].icon-muted { filter: opacity(0.7); }
+html.theme-dark  img[src^="/icons/"].icon-muted { filter: invert(1) opacity(0.7); }
+
+/* —— 反相过渡（避免切换瞬间闪烁） —— */
+html img[src^="/icons/"],
+html img[src^="icons/"] {
+  transition: filter var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease);
+}
+
+/* —— 例外：book_cover_modern 等有完整色板的装饰封面图，不参与反相 —— */
+html.theme-dark img[src*="book_cover"] {
+  filter: brightness(1.1) saturate(1.05);
+}

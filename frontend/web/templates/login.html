@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh" class="theme-dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smedia - 登录</title>
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/aurora_interactive.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <style>
+        /* 登录页专属：极光流动背景 */
+        .login-page {
+            position: relative; overflow: hidden;
+            background: var(--bg);
+            background-image:
+                radial-gradient(60% 50% at 16% 6%, rgba(31,111,235,0.30) 0%, rgba(31,111,235,0.05) 55%, transparent 100%),
+                radial-gradient(50% 45% at 90% 12%, rgba(34,211,238,0.20) 0%, rgba(34,211,238,0.04) 60%, transparent 100%),
+                radial-gradient(60% 55% at 74% 98%, rgba(124,111,247,0.16) 0%, transparent 100%);
+        }
+        html.theme-light .login-page {
+            background-image:
+                radial-gradient(60% 50% at 16% 6%, rgba(59,130,246,0.16) 0%, rgba(59,130,246,0.03) 55%, transparent 100%),
+                radial-gradient(50% 45% at 90% 12%, rgba(47,155,230,0.14) 0%, rgba(47,155,230,0.03) 60%, transparent 100%),
+                radial-gradient(60% 55% at 74% 98%, rgba(109,91,240,0.10) 0%, transparent 100%);
+        }
+        /* 浮动光球 */
+        .aurora-orb {
+            position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.5;
+            pointer-events: none; animation: orb-float 16s ease-in-out infinite;
+        }
+        .aurora-orb.orb-1 { width: 380px; height: 380px; background: rgba(34,211,238,0.25); top: -100px; left: -100px; }
+        .aurora-orb.orb-2 { width: 320px; height: 320px; background: rgba(59,130,246,0.22); bottom: -80px; right: -80px; animation-delay: -5s; animation-duration: 20s; }
+        .aurora-orb.orb-3 { width: 240px; height: 240px; background: rgba(124,111,247,0.18); top: 40%; right: 30%; animation-delay: -8s; animation-duration: 24s; }
+        html.theme-light .aurora-orb { opacity: 0.3; }
+        @keyframes orb-float {
+            0%, 100% { transform: translate(0,0) scale(1); }
+            33% { transform: translate(40px, -30px) scale(1.1); }
+            66% { transform: translate(-30px, 40px) scale(0.95); }
+        }
+        /* 登录卡片：玻璃质感 + 呼吸光晕 */
+        .login-card {
+            position: relative; z-index: 10;
+            background: rgba(22, 27, 40, 0.55);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            border: 1px solid rgba(255,255,255,0.10);
+            box-shadow: 0 24px 64px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.04) inset;
+            animation: card-breathe 6s ease-in-out infinite;
+        }
+        html.theme-light .login-card {
+            background: rgba(255,255,255,0.78);
+            border: 1px solid rgba(30,64,124,0.10);
+            box-shadow: 0 24px 64px rgba(30,64,124,0.18), 0 0 0 1px rgba(255,255,255,0.5) inset;
+        }
+        @keyframes card-breathe {
+            0%, 100% { box-shadow: 0 24px 64px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.04) inset, 0 0 40px rgba(34,211,238,0.06); }
+            50% { box-shadow: 0 24px 64px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.04) inset, 0 0 60px rgba(34,211,238,0.15); }
+        }
+        /* Logo 极光呼吸 */
+        .login-logo {
+            font-size: 48px; text-align: center; margin-bottom: 8px; line-height: 1;
+            filter: drop-shadow(0 0 16px rgba(34,211,238,0.5));
+            animation: logo-breathe 3.5s ease-in-out infinite;
+        }
+        @keyframes logo-breathe {
+            0%, 100% { filter: drop-shadow(0 0 16px rgba(34,211,238,0.5)); transform: scale(1); }
+            50% { filter: drop-shadow(0 0 28px rgba(34,211,238,0.85)); transform: scale(1.05); }
+        }
+        .login-title {
+            font-size: 26px; font-weight: 700; text-align: center;
+            background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text; letter-spacing: 1.5px; margin-bottom: 6px;
+        }
+        .login-subtitle {
+            font-size: 13px; color: var(--text3); text-align: center; margin-bottom: 32px;
+            letter-spacing: 0.5px;
+        }
+        /* 输入框聚焦呼吸 */
+        .login-field { margin-bottom: 18px; position: relative; }
+        .login-field label {
+            display: block; font-size: 11px; font-weight: 600; color: var(--text2);
+            margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1.2px;
+        }
+        .login-field input {
+            width: 100%; padding: 12px 16px; border-radius: var(--radius-sm);
+            font-size: 14px; background: rgba(0,0,0,0.25);
+            border: 1px solid rgba(255,255,255,0.08); color: var(--text);
+            transition: all 0.3s var(--ease);
+        }
+        html.theme-light .login-field input { background: rgba(255,255,255,0.7); border-color: rgba(30,64,124,0.12); }
+        .login-field input::placeholder { color: var(--text3); }
+        .login-field input:focus {
+            border-color: var(--accent); background: rgba(0,0,0,0.4);
+            box-shadow: 0 0 0 3px var(--accent-soft), 0 4px 20px rgba(var(--accent-rgb),0.18);
+        }
+        html.theme-light .login-field input:focus { background: rgba(255,255,255,0.95); }
+        /* 登录按钮：极光渐变 + 流光 */
+        .login-btn {
+            width: 100%; padding: 14px; border-radius: var(--radius-pill);
+            font-size: 15px; font-weight: 600; letter-spacing: 2px;
+            background: var(--gradient); color: #06121a; border: none; cursor: pointer;
+            transition: all 0.3s var(--ease); margin-top: 12px;
+            position: relative; overflow: hidden;
+            box-shadow: 0 8px 24px rgba(var(--accent-rgb),0.25);
+        }
+        .login-btn::before {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.4), transparent 70%);
+            transform: translateX(-100%); transition: transform 0.6s var(--ease);
+        }
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(var(--accent-rgb),0.4);
+        }
+        .login-btn:hover::before { transform: translateX(100%); }
+        .login-btn:active { transform: translateY(0) scale(0.98); }
+        .login-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none !important; }
+        /* 验证码容器 */
+        #login-captcha {
+            display: flex; justify-content: center; margin: 8px 0 4px;
+            min-height: 78px;
+        }
+        /* 错误提示 */
+        .login-error {
+            color: var(--danger); font-size: 12px; text-align: center;
+            margin-top: 14px; min-height: 18px; font-weight: 500;
+            animation: shake 0.4s var(--ease) both;
+        }
+        .login-error:empty { animation: none; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        /* 卡片入场 */
+        .login-card { animation: card-in 0.7s var(--ease-spring) both, card-breathe 6s ease-in-out 0.7s infinite; }
+        @keyframes card-in {
+            from { opacity: 0; transform: translateY(24px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        /* 装饰角标 */
+        .login-card::after {
+            content: ''; position: absolute; top: 12px; right: 12px;
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--success); box-shadow: 0 0 12px var(--success);
+            animation: glow-pulse 2s var(--ease) infinite;
+        }
+        /* 主题切换按钮 */
+        .login-theme-toggle {
+            position: fixed; top: 20px; right: 20px; z-index: 100;
+            width: 40px; height: 40px; border-radius: 50%;
+            background: rgba(255,255,255,0.08); backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.12);
+            color: var(--text2); cursor: pointer; transition: all 0.3s var(--ease);
+            display: flex; align-items: center; justify-content: center; font-size: 16px;
+        }
+        .login-theme-toggle:hover { color: var(--accent); border-color: var(--accent); transform: rotate(20deg); }
+        /* 底部版权 */
+        .login-footer {
+            position: fixed; bottom: 16px; left: 0; right: 0; text-align: center;
+            font-size: 11px; color: var(--text3); z-index: 10; letter-spacing: 0.5px;
+        }
+        /* ===== 品牌标记与启动动画 ===== */
+        /* 开机幕布：先黑场再淡出，给"启动"一个明确的开始 */
+        .boot-veil {
+            position: fixed; inset: 0; z-index: 9999; background: #0B0D18;
+            pointer-events: none;
+            animation: veil-out 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
+        }
+        @keyframes veil-out { to { opacity: 0; visibility: hidden; } }
+
+        .login-brand {
+            display: flex; flex-direction: column; align-items: center; gap: 12px;
+            margin-bottom: 6px;
+        }
+        .login-mark {
+            width: 64px; height: 64px; border-radius: 17px; display: block;
+            box-shadow: 0 12px 34px rgba(34, 211, 238, 0.26), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+            animation: mark-in 0.78s cubic-bezier(0.2, 0.9, 0.25, 1.08) 0.12s both;
+        }
+        @keyframes mark-in {
+            from { opacity: 0; transform: scale(0.52) rotate(-10deg); filter: blur(8px); }
+            to { opacity: 1; transform: none; filter: none; }
+        }
+        .login-word {
+            display: flex; margin: 0; line-height: 1;
+            font-family: Bahnschrift, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+            font-size: 31px; font-weight: 600; letter-spacing: 0.055em;
+            background: linear-gradient(112deg, #A9C4FF 0%, #5B8CFF 44%, #22D3EE 100%);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent; color: transparent;
+        }
+        .login-word span {
+            display: inline-block; opacity: 0; transform: translateY(16px); filter: blur(9px);
+            animation: letter-in 0.62s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+        }
+        .login-word span:nth-child(1) { animation-delay: 0.40s; }
+        .login-word span:nth-child(2) { animation-delay: 0.455s; }
+        .login-word span:nth-child(3) { animation-delay: 0.51s; }
+        .login-word span:nth-child(4) { animation-delay: 0.565s; }
+        .login-word span:nth-child(5) { animation-delay: 0.62s; }
+        .login-word span:nth-child(6) { animation-delay: 0.675s; }
+        @keyframes letter-in { to { opacity: 1; transform: none; filter: none; } }
+
+        .login-subtitle { animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.25, 1) 0.78s both; }
+        .login-field { animation: fade-up 0.55s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+        .login-field:nth-of-type(1) { animation-delay: 0.86s; }
+        .login-field:nth-of-type(2) { animation-delay: 0.93s; }
+        #login-captcha { animation: fade-up 0.55s cubic-bezier(0.2, 0.8, 0.25, 1) 1.0s both; }
+        .login-btn { animation: btn-in 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) 1.06s both; }
+        @keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+        @keyframes btn-in {
+            from { opacity: 0; transform: translateY(16px) scale(0.97); }
+            to { opacity: 1; transform: none; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .boot-veil { display: none; }
+            .login-mark, .login-word span, .login-subtitle,
+            .login-field, #login-captcha, .login-btn {
+                animation: none !important; opacity: 1 !important;
+                transform: none !important; filter: none !important;
+            }
+        }
+                /* ===== 移动端渲染优化（动画全部保留，只换实现方式）=====
+         * 卡顿不是"动画太多"，是动画用错了属性：
+         *   · box-shadow / filter: drop-shadow 做动画 → 每帧重新光栅化整个元素
+         *   · filter: blur(60px) → 每个光斑分配一张大尺寸离屏纹理，
+         *     三张叠加 = 三倍 GPU 内存 + 三遍全屏填充
+         * 正确做法：
+         *   动效只碰 transform / opacity（合成层，零重绘）
+         *   柔光用 radial-gradient 画（一次光栅化，之后零成本）
+         * 覆盖范围按 1400px：这台 pad 横屏 CSS 宽 1238px，用 1024 会漏掉。 */
+        @media (max-width: 1400px) {
+            /* 光斑：blur(60px) → radial-gradient。
+               同样边缘柔化，但不需要离屏缓冲，也不参与每帧滤镜。 */
+            .aurora-orb {
+                filter: none !important;
+                -webkit-filter: none !important;
+                will-change: transform;
+                contain: layout style paint;
+            }
+            .aurora-orb.orb-1 {
+                background: radial-gradient(circle at 50% 50%,
+                    rgba(34,211,238,0.26) 0%, rgba(34,211,238,0.09) 46%, transparent 70%) !important;
+            }
+            .aurora-orb.orb-2 {
+                background: radial-gradient(circle at 50% 50%,
+                    rgba(59,130,246,0.24) 0%, rgba(59,130,246,0.08) 46%, transparent 70%) !important;
+            }
+            .aurora-orb.orb-3 {
+                background: radial-gradient(circle at 50% 50%,
+                    rgba(124,111,247,0.20) 0%, rgba(124,111,247,0.07) 46%, transparent 70%) !important;
+            }
+
+            /* 卡片：backdrop-filter 每帧要重新采样并模糊背后内容 → 换高不透明度底。
+               呼吸光晕改由独立伪元素做 opacity 动画（合成层，不重绘）。 */
+            .login-card {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: rgba(22, 27, 40, 0.94) !important;
+                animation: card-in 0.45s ease-out both !important;
+            }
+            html.theme-light .login-card {
+                background: rgba(252, 253, 255, 0.97) !important;
+            }
+            .login-card::before {
+                content: '';
+                position: absolute;
+                inset: -32px;
+                border-radius: 36px;
+                background: radial-gradient(ellipse at center,
+                    rgba(34,211,238,0.16), rgba(34,211,238,0.05) 55%, transparent 72%);
+                opacity: 0.55;
+                animation: halo-breathe 6s ease-in-out infinite;
+                will-change: opacity;
+                pointer-events: none;
+                z-index: -1;
+            }
+            @keyframes halo-breathe {
+                0%, 100% { opacity: 0.45; }
+                50%      { opacity: 1; }
+            }
+
+            /* Logo：drop-shadow 做动画 = 每帧重跑滤镜。
+               阴影保持静态，动效换成 scale（transform，合成层）。 */
+            .login-logo {
+                animation: logo-scale 3.5s ease-in-out infinite !important;
+                will-change: transform;
+            }
+            @keyframes logo-scale {
+                0%, 100% { transform: scale(1); }
+                50%      { transform: scale(1.06); }
+            }
+            html.theme-light .login-logo {
+                filter: drop-shadow(0 0 10px rgba(34,211,238,0.35)) !important;
+            }
+
+            /* 小绿点：box-shadow 动画 → opacity 动画（阴影保持静态） */
+            .login-card::after {
+                animation: dot-blink 2s ease-in-out infinite !important;
+                will-change: opacity;
+            }
+            @keyframes dot-blink {
+                0%, 100% { opacity: 1; }
+                50%      { opacity: 0.4; }
+            }
+
+            /* 输入框 / 主题按钮的毛玻璃：换半透明实色。
+               深色底上几乎看不出差别，但省掉每帧背景采样。 */
+            .login-field,
+            .login-input-wrap,
+            .login-input {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: rgba(255, 255, 255, 0.06) !important;
+            }
+            .login-theme-toggle {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: rgba(255, 255, 255, 0.10) !important;
+            }
+        }
+    </style>
+<script src="{{ asset('/js/utils.js') }}"></script>
+<script src="{{ asset('/js/login_inline.js') }}"></script>
+    <script src="https://www.recaptcha.net/recaptcha/api.js?render=explicit&onload=_onCaptchaReady" async defer></script>
+</head>
+<body>
+    <div class="boot-veil" aria-hidden="true"></div>
+    <div class="login-page">
+        <!-- 浮动极光球 -->
+        <div class="aurora-orb orb-1"></div>
+        <div class="aurora-orb orb-2"></div>
+        <div class="aurora-orb orb-3"></div>
+
+        <!-- 主题切换 -->
+        <button class="login-theme-toggle" onclick="toggleLoginTheme()" title="切换主题"><img src="/icons/ic_sun.svg" alt="" class="icon-sm" id="theme-toggle-icon"></button>
+
+        <div class="login-card">
+            <div class="login-brand">
+                <img src="/icons/ic_smedia.svg" alt="" class="login-mark">
+                <h1 class="login-word" aria-label="Smedia"><span>S</span><span>m</span><span>e</span><span>d</span><span>i</span><span>a</span></h1>
+            </div>
+            <div class="login-subtitle">个人云端媒体中心</div>
+
+            <div class="login-field">
+                <label for="username">用户名</label>
+                <input type="text" id="username" autocomplete="username" placeholder="请输入用户名">
+            </div>
+
+            <div class="login-field">
+                <label for="password">密码</label>
+                <input type="password" id="password" autocomplete="current-password" placeholder="请输入密码">
+            </div>
+
+            <div id="login-captcha"></div>
+
+            <button class="login-btn">登 录</button>
+
+            <div class="login-error" id="login-error"></div>
+        </div>
+
+        <div class="login-footer">© Smedia · Aurora Tech UI</div>
+    </div>
+
+    <script>
+        function toggleLoginTheme() {
+            var html = document.documentElement;
+            var isDark = html.classList.contains('theme-dark');
+            html.style.transition = 'background-color 0.5s, color 0.5s';
+            html.classList.toggle('theme-dark', !isDark);
+            html.classList.toggle('theme-light', isDark);
+            localStorage.setItem('theme', isDark ? 'light' : 'dark');
+            document.querySelector('#theme-toggle-icon').src = isDark ? '/icons/ic_sun.svg' : '/icons/ic_moon.svg';
+            setTimeout(function() { html.style.transition = ''; }, 600);
+        }
+        // 同步主题按钮图标
+        (function() {
+            var saved = localStorage.getItem('theme');
+            if (saved === 'dark') {
+                var btn = document.querySelector('#theme-toggle-icon');
+                if (btn) btn.src = '/icons/ic_moon.svg';
+            }
+        })();
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var usernameEl = document.getElementById('username');
+            var passwordEl = document.getElementById('password');
+            var loginBtn = document.querySelector('.login-btn');
+            var errorEl = document.getElementById('login-error');
+
+            // ===== 设备令牌免登录 =====
+            // App 会把令牌写回 localStorage（启动时注入），这里拿到就直接换会话，
+            // 完全不依赖 WebView 的 HttpOnly cookie。
+            (function autoLoginByToken() {
+                var saved = null;
+                try { saved = localStorage.getItem('smedia_device_token'); } catch (e) {}
+                if (!saved) return;
+                fetch('/api/auth/token_login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: saved })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d && d.success) {
+                        window.location.replace('/video');
+                    } else {
+                        // 令牌失效：清掉，留在登录页
+                        try { localStorage.removeItem('smedia_device_token'); } catch (e) {}
+                    }
+                })
+                .catch(function() {});
+            })();
+
+            fetch('/api/auth/csrf_token')
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d && d.csrf_token) {
+                        _csrfToken = d.csrf_token;
+                    }
+                })
+                .catch(function() {});
+
+            fetch('/api/auth/captcha_config')
+                .then(function(r) { return r.json(); })
+                .then(function(config) {
+                    if (config.site_key) {
+                        _captchaSiteKey = config.site_key;
+                        if (typeof grecaptcha !== 'undefined' && _captchaId === null) {
+                            _captchaId = grecaptcha.render('login-captcha', {
+                                sitekey: config.site_key,
+                                theme: 'dark'
+                            });
+                        }
+                    }
+                })
+                .catch(function() {});
+
+            function showError(msg) {
+                errorEl.textContent = msg;
+                // 触发抖动动画
+                errorEl.style.animation = 'none';
+                void errorEl.offsetWidth;
+                errorEl.style.animation = '';
+            }
+
+            function doLogin() {
+                var username = usernameEl.value.trim();
+                var password = passwordEl.value;
+
+                errorEl.textContent = '';
+
+                if (!username || !password) {
+                    showError('请输入用户名和密码');
+                    return;
+                }
+
+                loginBtn.disabled = true;
+                loginBtn.textContent = '登录中...';
+
+                var body = { username: username, password: password };
+
+                if (_captchaId !== null && typeof grecaptcha !== 'undefined') {
+                    var token = grecaptcha.getResponse(_captchaId);
+                    if (!token) {
+                        showError('请完成人机验证');
+                        loginBtn.disabled = false;
+                        loginBtn.textContent = '登 录';
+                        return;
+                    }
+                    body.captcha = token;
+                }
+
+                fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': _csrfToken
+                    },
+                    body: JSON.stringify(body)
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data.success || data.username) {
+                        // 存设备令牌：WebView 的 HttpOnly session cookie
+                        // 在 IP 场景下既读不到也不保证落盘，靠这个令牌免登录
+                        if (data.device_token) {
+                            try { localStorage.setItem('smedia_device_token', data.device_token); } catch (e) {}
+                        }
+                        loginBtn.textContent = '登录成功';
+                        window.location.href = '/video';
+                    } else {
+                        showError(data.error || '登录失败，请检查用户名和密码');
+                        loginBtn.disabled = false;
+                        loginBtn.textContent = '登 录';
+                        if (_captchaId !== null && typeof grecaptcha !== 'undefined') {
+                            grecaptcha.reset(_captchaId);
+                        }
+                    }
+                })
+                .catch(function() {
+                    showError('服务器错误，请稍后重试');
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = '登 录';
+                    if (_captchaId !== null && typeof grecaptcha !== 'undefined') {
+                        grecaptcha.reset(_captchaId);
+                    }
+                });
+            }
+
+            loginBtn.addEventListener('click', doLogin);
+
+            passwordEl.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    doLogin();
+                }
+            });
+
+            usernameEl.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    passwordEl.focus();
+                }
+            });
+
+            setTimeout(function() { usernameEl.focus(); }, 400);
+        });
+    </script>
+</body>
+</html>

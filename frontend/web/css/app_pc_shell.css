@@ -1,0 +1,218 @@
+/* app_pc_shell.css — 宽屏 / PC 全局统一导航外壳 */
+:root {
+    --app-sidebar-w: 200px;
+    --app-topbar-h: 64px;
+}
+
+.app-pc-sidebar,
+.app-pc-topbar { display: none; }
+.app-theme-sun { display: none; }
+html.theme-dark .app-theme-moon { display: none; }
+html.theme-dark .app-theme-sun { display: inline; }
+
+@media (min-width: 769px) {
+    body:not(.is-mobile-page) .topnav { display: none !important; }
+    body:not(.is-mobile-page) .mobile-bottom-nav { display: none !important; }
+
+    body:not(.is-mobile-page) .app-pc-sidebar {
+        position: fixed;
+        inset: var(--app-topbar-h) auto 0 0;
+        z-index: 900;
+        display: flex;
+        flex-direction: column;
+        width: var(--app-sidebar-w);
+        padding: 18px 12px;
+        overflow-y: auto;
+        border-right: 1px solid var(--border);
+        background: var(--bg2);
+    }
+    .app-pc-side-group { margin-bottom: 22px; }
+    .app-pc-side-title {
+        margin: 0 10px 8px;
+        color: var(--text3);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .08em;
+    }
+    .app-pc-nav-link {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 42px;
+        margin: 2px 0;
+        padding: 0 12px;
+        border-radius: 9px;
+        color: var(--text2);
+        font-size: 14px;
+        text-decoration: none;
+        transition: background-color .15s ease, color .15s ease;
+    }
+    .app-pc-nav-link img { width: 19px; height: 19px; opacity: .78; }
+    .app-pc-nav-link:hover { background: var(--glass-hover); color: var(--text); }
+    .app-pc-nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .app-pc-nav-link.active img { opacity: 1; }
+    .app-pc-side-bottom { margin-top: auto; margin-bottom: 0; }
+
+    body:not(.is-mobile-page) .app-pc-topbar {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: var(--app-topbar-h);
+        padding-right: 22px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg2);
+    }
+    .app-pc-brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex: 0 0 var(--app-sidebar-w);
+        height: 100%;
+        padding: 0 20px;
+        color: var(--text);
+        font-size: 20px;
+        font-weight: 750;
+        letter-spacing: -.4px;
+        text-decoration: none;
+    }
+    .app-pc-brand img { width: 30px; height: 30px; }
+    .app-pc-context { min-width: 0; color: var(--text2); font-size: 14px; font-weight: 600; }
+    .app-pc-search {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: clamp(220px, 24vw, 340px);
+        height: 38px;
+        margin-left: auto;
+        padding-left: 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg3);
+    }
+    .app-pc-search > img { width: 17px; height: 17px; opacity: .55; }
+    .app-pc-search input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--text);
+        font-size: 13px;
+    }
+    .app-pc-search input::placeholder { color: var(--text3); }
+    .app-pc-actions { display: flex; align-items: center; gap: 8px; }
+    .app-pc-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--text2);
+        cursor: pointer;
+    }
+    .app-pc-icon-btn:hover { border-color: var(--border); background: var(--glass-hover); color: var(--text); }
+    .app-pc-icon-btn img { width: 19px; height: 19px; }
+    .app-pc-user {
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: var(--glass);
+        color: var(--text2);
+        font-size: 12px;
+    }
+
+    body:not(.is-mobile-page) .main-area {
+        width: calc(100% - var(--app-sidebar-w)) !important;
+        min-height: 100vh;
+        margin-left: var(--app-sidebar-w) !important;
+        padding-top: var(--app-topbar-h) !important;
+    }
+    body:not(.is-mobile-page) .page-content { width: 100%; max-width: none; }
+
+    /* 视频页使用全局外壳，私有侧栏/顶栏不再显示。 */
+    body.video-page .vp-sidebar,
+    body.video-page .vp-topbar,
+    body.video-page #app-pc-global-search { display: none !important; }
+    body.video-page .app-pc-actions { margin-left: auto; }
+    body.video-page .vp-main {
+        margin-left: 0 !important;
+        padding: 22px 28px 48px !important;
+    }
+    body.video-page .video-library { min-height: calc(100vh - var(--app-topbar-h)); }
+
+    /* 设置页：全局侧栏负责主导航，原设置分类变成内容区二级标签。 */
+    body:not(.is-mobile-page) .settings-page { flex-direction: column !important; }
+    body:not(.is-mobile-page) .settings-sidebar {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        margin: 0 0 16px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+    body:not(.is-mobile-page) .settings-nav {
+        display: flex !important;
+        flex-direction: row !important;
+        gap: 6px !important;
+        width: 100% !important;
+        padding: 0 0 4px !important;
+        overflow-x: auto !important;
+        scrollbar-width: none;
+    }
+    body:not(.is-mobile-page) .settings-nav::-webkit-scrollbar { display: none; }
+    body:not(.is-mobile-page) .settings-nav-item {
+        flex: 0 0 auto;
+        min-height: 36px;
+        padding: 7px 13px !important;
+        border: 1px solid var(--border) !important;
+        border-radius: 9px !important;
+        background: var(--glass) !important;
+        font-size: 13px !important;
+        white-space: nowrap;
+    }
+    body:not(.is-mobile-page) .settings-nav-item.active {
+        border-color: var(--accent) !important;
+        background: var(--accent-soft) !important;
+        color: var(--accent) !important;
+    }
+    body:not(.is-mobile-page) .settings-content { width: 100% !important; }
+    body:not(.is-mobile-page) .settings-mobile-toggle,
+    body:not(.is-mobile-page) .settings-mobile-back,
+    body:not(.is-mobile-page) .settings-drawer,
+    body:not(.is-mobile-page) .settings-drawer-backdrop { display: none !important; }
+
+    /* 文件页内容区在全局外壳内满宽显示。 */
+    body:has(.file-manager) .page-content { padding: 0 !important; }
+    body:not(.is-mobile-page) .file-manager { height: calc(100dvh - var(--app-topbar-h)); }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+    :root { --app-sidebar-w: 72px; }
+    .app-pc-sidebar { padding-inline: 8px; }
+    .app-pc-side-title, .app-pc-nav-link span { display: none; }
+    .app-pc-nav-link { justify-content: center; padding: 0; }
+    .app-pc-brand { justify-content: center; padding: 0; }
+    .app-pc-brand span { display: none; }
+    .app-pc-context { display: none; }
+    .app-pc-search { width: 240px; }
+    .app-pc-user { display: none; }
+}
+
+@media (min-width: 1700px) {
+    :root { --app-sidebar-w: 216px; }
+}

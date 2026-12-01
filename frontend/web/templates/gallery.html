@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block title %}图库 - Smedia{% endblock %}
+{% block content %}
+<div class="gallery-layout">
+    <div class="gallery-sidebar">
+        <h3><img src="/icons/ic_folder.svg" alt="" class="icon-md"> 相册目录</h3>
+        <div style="margin-bottom:8px;">
+            <button class="btn btn-primary btn-sm" onclick="openCreateAlbumDialog()">+ 新建相册</button>
+        </div>
+        <div class="gallery-album-list" id="gallery-album-list">
+            <div style="padding:12px;text-align:center;color:var(--text3);font-size:13px;">加载中...</div>
+        </div>
+    </div>
+
+    <div class="gallery-main">
+        <div class="gallery-album-header">
+            <div class="gallery-album-title" id="gallery-album-title">
+                <img src="/icons/ic_image.svg" alt="" class="icon-md"> 图库
+            </div>
+            <div class="gallery-album-actions">
+                <div class="search-box">
+                    <span class="search-icon"><img src="/icons/ic_search.svg" alt="" class="icon-sm"></span>
+                    <input type="text" id="gallery-search" placeholder="搜索图片..." oninput="filterImages(this.value)">
+                </div>
+                <button class="btn btn-ghost btn-sm" id="gallery-upload-btn" onclick="openImageUploadDialog()"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 上传</button>
+                <button class="btn btn-danger btn-sm" id="gallery-delete-btn" onclick="deleteCurrentAlbum()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除相册</button>
+            </div>
+        </div>
+
+        <div class="batch-bar" id="gallery-batch-bar">
+            <div class="batch-bar-left">
+                <label class="batch-select-all">
+                    <input type="checkbox" id="gallery-select-all" onchange="toggleSelectAll(this.checked)">
+                    <span>全选当前相册</span>
+                </label>
+                <span class="batch-count">已选 <strong id="gallery-selected-count">0</strong> 张</span>
+            </div>
+            <div class="batch-bar-right">
+                <button class="btn btn-ghost btn-sm" onclick="clearImageSelection()">清除选择</button>
+                <button class="btn btn-ghost btn-sm" onclick="openMoveImagesDialog()"><img src="/icons/ic_chevron_right.svg" alt="" class="icon-sm"> 移动</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteSelectedImages()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除所选</button>
+            </div>
+        </div>
+
+        <div id="gallery-subtitle" style="font-size:12px;color:var(--text3);margin-bottom:12px;">共 0 张图片</div>
+
+        <div class="image-grid" id="gallery-grid">
+            <div class="empty-state" style="grid-column: 1 / -1;">
+                <div class="empty-state-icon"><img src="/icons/ic_image.svg" alt="" class="icon-lg"></div>
+                <div class="empty-state-text">加载中...</div>
+            </div>
+        </div>
+
+        <div class="gallery-pagination" id="gallery-pagination" style="display:none;"></div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/gallery_inline.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,60 @@
+/* pcloud theme — LIGHT (default)
+   当 html 没有 class 或 class 为 theme-light 时生效
+   写入：--bg / --ink / --accent 等语义令牌供 components.css 使用
+================================================================ */
+
+:root,
+html.theme-light {
+  --bg:            var(--c-white);
+  --bg-soft:       var(--c-soft);
+  --bg-card:       var(--c-white);
+  --surface-card:  var(--c-white);
+  --surface-modal: var(--c-white);
+
+  --ink:           var(--c-ink);
+  --ink-soft:      #5A6072;
+  --ink-mute:      #8595A4;
+  --ink-disabled:  #BCC0C4;
+
+  --border:        #E5E7EB;
+  --border-soft:   #F1F4F7;
+
+  --accent:        var(--c-cobalt);
+  --accent-deep:   var(--c-cobalt-deep);
+  --accent-rgb:    0, 100, 224;
+  --accent-soft:   #EAF1FB;
+  /* 压在 --accent 上的前景色。浅色主题 accent 是深钴蓝 ⇒ 用白字（约 4.6:1）。 */
+  --on-accent:     var(--c-white);
+
+  --critical:      var(--c-critical);
+  --critical-rgb:  228, 30, 63;
+  --critical-soft: #FFEEF0;
+
+  --success:       var(--c-success);
+  --success-soft:  #E8F8EE;
+
+  /* 主题内的字号梯度（Light 默认较紧凑） */
+  --fs-hero:       56px;
+  --fs-display:    40px;
+  --fs-title:      28px;
+  --fs-h2:         22px;
+  --fs-body:       16px;
+  --fs-caption:    13px;
+  --fs-mini:       11px;
+
+  --lh-hero:       1.16;
+  --lh-title:      1.28;
+  --lh-body:       1.50;
+
+  /* 主题内的几何（Light 默认中等圆角 + 浅阴影） */
+  --r-button:      var(--r-pill);
+  --r-card:        var(--r-lg);
+  --r-modal:       var(--r-lg);
+  --r-chip:        var(--r-md);
+  --r-input:       var(--r-sm);
+
+  --shadow-1:      0 2px 8px  rgba(10, 14, 39, 0.06);
+  --shadow-2:      0 4px 16px rgba(10, 14, 39, 0.08);
+  --shadow-3:      0 12px 36px rgba(10, 14, 39, 0.15);
+  --shadow-accent: 0 0 0 4px rgba(var(--accent-rgb), 0.12);
+}

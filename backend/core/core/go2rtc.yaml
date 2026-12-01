@@ -1,0 +1,9 @@
+{
+  "api": {
+    "listen": ":1984",
+    "cors": true
+  },
+  "hls": {
+    "listen": ":1984"
+  }
+}

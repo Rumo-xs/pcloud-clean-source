@@ -1,0 +1,53 @@
+<svg width="280" height="220" viewBox="0 0 280 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="lgGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="lgGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c6ff7" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="lgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- 背景光晕 -->
+  <ellipse cx="140" cy="120" rx="120" ry="80" fill="url(#lgGlow)"/>
+  <!-- 大云朵（品牌） -->
+  <g opacity="0.95">
+    <path d="M85 160 Q55 160 55 130 Q55 100 90 100 Q100 70 135 80 Q175 65 185 105 Q215 110 210 140 Q210 160 180 160 Z"
+          fill="url(#lgGrad1)"/>
+    <path d="M95 155 Q70 155 70 130 Q70 105 95 105 Q105 85 130 90 Q160 80 170 110 Q195 115 190 138 Q190 155 165 155 Z"
+          fill="#0a0e14" opacity="0.25"/>
+  </g>
+  <!-- 登录卡片 -->
+  <g transform="translate(105, 95)">
+    <rect x="0" y="0" width="90" height="110" rx="10" fill="url(#lgGrad2)" stroke="url(#lgGrad1)" stroke-width="1.5"/>
+    <rect x="0" y="0" width="90" height="110" rx="10" fill="#0a0e14" opacity="0.5"/>
+    <!-- 头像圆 -->
+    <circle cx="45" cy="25" r="10" fill="url(#lgGrad1)"/>
+    <path d="M35 45 Q45 38 55 45 L55 50 L35 50 Z" fill="url(#lgGrad1)" opacity="0.8"/>
+    <!-- 输入框 -->
+    <rect x="12" y="58" width="66" height="8" rx="4" fill="#22d3ee" opacity="0.4"/>
+    <rect x="12" y="72" width="66" height="8" rx="4" fill="#22d3ee" opacity="0.4"/>
+    <!-- 按钮 -->
+    <rect x="20" y="88" width="50" height="12" rx="6" fill="url(#lgGrad1)"/>
+  </g>
+  <!-- 钥匙图标 -->
+  <g transform="translate(200, 70)">
+    <circle cx="0" cy="0" r="8" stroke="url(#lgGrad1)" stroke-width="2.5" fill="none"/>
+    <line x1="6" y1="6" x2="20" y2="20" stroke="url(#lgGrad1)" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="15" y1="15" x2="20" y2="10" stroke="url(#lgGrad1)" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="18" y1="18" x2="22" y2="14" stroke="url(#lgGrad1)" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <!-- 装饰光点 -->
+  <circle cx="50" cy="50" r="2" fill="#22d3ee" opacity="0.6"/>
+  <circle cx="240" cy="120" r="3" fill="#3b82f6" opacity="0.5"/>
+  <circle cx="60" cy="180" r="2.5" fill="#7c6ff7" opacity="0.5"/>
+  <circle cx="220" cy="190" r="2" fill="#22d3ee" opacity="0.5"/>
+  <!-- 流动线条 -->
+  <path d="M30 100 Q50 90 70 100" stroke="url(#lgGrad1)" stroke-width="1.5" stroke-linecap="round" opacity="0.4" fill="none"/>
+  <path d="M220 50 Q240 40 250 60" stroke="url(#lgGrad1)" stroke-width="1.5" stroke-linecap="round" opacity="0.4" fill="none"/>
+</svg>

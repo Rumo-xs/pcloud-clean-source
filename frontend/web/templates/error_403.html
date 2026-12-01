@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}无权访问 - Smedia{% endblock %}
+{% block content %}
+<div class="err403">
+    <div class="err403-code">403</div>
+    <h1 class="err403-title">需要管理员权限</h1>
+    <p class="err403-desc">
+        当前账号 <b>{{ session.get('username') or '未登录' }}</b> 不是管理员，无法打开管理控制台。<br>
+        如果你认为这是误判，请让管理员在「管理 → 用户」里调整权限。
+    </p>
+    <div class="err403-actions">
+        <a class="btn btn-primary" href="/">返回首页</a>
+        <a class="btn btn-secondary" href="/settings">打开设置</a>
+    </div>
+</div>
+<style>
+/* 独立 403 页：以前这里是一段裸文本，浏览器里就是整片白屏，用户以为卡死了 */
+.err403 {
+    max-width: 520px; margin: 40px auto; padding: 32px 24px; text-align: center;
+    background: var(--bg-surface, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--border); border-radius: 16px;
+}
+.err403-code {
+    font: 700 44px/1 Bahnschrift, 'Segoe UI', system-ui, sans-serif; letter-spacing: 2px;
+    background: linear-gradient(120deg, #5B8CFF, #22D3EE);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; margin-bottom: 10px;
+}
+.err403-title { font-size: 18px; margin: 0 0 8px; }
+.err403-desc { font-size: 13px; color: var(--text2); line-height: 1.8; margin: 0 0 20px; }
+.err403-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+@media (max-width: 768px) {
+    .err403 { margin: 12px auto; padding: 22px 16px; border-radius: 12px; }
+    .err403-code { font-size: 36px; }
+}
+</style>
+{% endblock %}

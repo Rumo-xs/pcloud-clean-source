@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html class="theme-light" lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>pcloud icons 主题测试</title>
+  <link href="/css/theme/index.css" rel="stylesheet">
+  <link href="/css/glass_global.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+  <style>
+    body { margin: 0; padding: 32px; background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    p  { font-size: 13px; color: var(--ink-soft); margin: 0 0 24px; }
+    .group { padding: 20px; border-radius: 12px; background: var(--surface-card); border: 1px solid var(--border); margin-bottom: 16px; }
+    .group h2 { font-size: 14px; margin: 0 0 12px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 1px; }
+    .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .cell { text-align: center; }
+    .cell .icon-md, .cell .icon-lg { display: inline-block; }
+    .cell small { display: block; font-size: 11px; color: var(--ink-mute); margin-top: 4px; }
+    .toolbar { margin-bottom: 16px; }
+    .toolbar button { padding: 8px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--ink); cursor: pointer; margin-right: 8px; font-size: 13px; }
+    .toolbar button.is-active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <h1>pcloud 图标主题测试</h1>
+  <p>Light / Dark 切换对所有 <code>&lt;img src="/icons/..."&gt;</code> 的影响 —— 验证 CSS filter 兜底是否生效</p>
+
+  <div class="toolbar">
+    <button onclick="setTheme('light')" id="btn-light" class="is-active">☀️ Light</button>
+    <button onclick="setTheme('dark')"  id="btn-dark">🌙 Dark</button>
+  </div>
+
+  <div class="group">
+    <h2>导航类图标（线框 monochrome）</h2>
+    <div class="row">
+      <div class="cell"><img src="/icons/nav_video.svg"    class="icon-md"><small>nav_video</small></div>
+      <div class="cell"><img src="/icons/nav_series.svg"   class="icon-md"><small>nav_series</small></div>
+      <div class="cell"><img src="/icons/nav_books.svg"    class="icon-md"><small>nav_books</small></div>
+      <div class="cell"><img src="/icons/nav_settings.svg" class="icon-md"><small>nav_settings</small></div>
+      <div class="cell"><img src="/icons/nav_admin.svg"    class="icon-md"><small>nav_admin</small></div>
+      <div class="cell"><img src="/icons/nav_comics.svg"   class="icon-md"><small>nav_comics</small></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>通用 UI 图标</h2>
+    <div class="row">
+      <div class="cell"><img src="/icons/ic_search.svg"  class="icon-md"><small>ic_search</small></div>
+      <div class="cell"><img src="/icons/ic_play.svg"    class="icon-md"><small>ic_play</small></div>
+      <div class="cell"><img src="/icons/ic_check.svg"   class="icon-md"><small>ic_check</small></div>
+      <div class="cell"><img src="/icons/ic_edit.svg"    class="icon-md"><small>ic_edit</small></div>
+      <div class="cell"><img src="/icons/ic_cog.svg"     class="icon-md"><small>ic_cog</small></div>
+      <div class="cell"><img src="/icons/ic_globe.svg"   class="icon-md"><small>ic_globe</small></div>
+      <div class="cell"><img src="/icons/ic_calendar.svg" class="icon-md"><small>ic_calendar</small></div>
+      <div class="cell"><img src="/icons/ic_bookmark.svg" class="icon-md"><small>ic_bookmark</small></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>尺寸梯度（同一图标 + 4 个尺寸）</h2>
+    <div class="row">
+      <div class="cell"><img src="/icons/ic_zap.svg"    class="icon-sm"><small>14px</small></div>
+      <div class="cell"><img src="/icons/ic_zap.svg"    class="icon-md"><small>18px</small></div>
+      <div class="cell"><img src="/icons/ic_zap.svg"    class="icon-lg"><small>24px</small></div>
+      <div class="cell"><img src="/icons/ic_zap.svg"    class="icon-xl"><small>32px</small></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>彩色封面（不参与反相）</h2>
+    <div class="row">
+      <div class="cell"><img src="/icons/book_cover_modern.svg" width="80" style="border-radius:6px"><small>book_cover_modern</small></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>实际使用场景模拟（侧栏导航）</h2>
+    <div style="display:flex; gap:32px;">
+      <nav class="topnav" style="position:static; border-bottom:1px solid var(--border); padding: 16px; flex: 1;">
+        <a href="#" class="nav-link" style="padding:8px 12px; border-radius:8px;">
+          <span class="nav-icon"><img src="/icons/nav_video.svg"></span>
+          影视
+        </a>
+        <a href="#" class="nav-link active" style="padding:8px 12px;">
+          <span class="nav-icon"><img src="/icons/nav_books.svg"></span>
+          书城
+        </a>
+        <a href="#" class="nav-link" style="padding:8px 12px;">
+          <span class="nav-icon"><img src="/icons/nav_settings.svg"></span>
+          设置
+        </a>
+        <button class="nav-btn" style="margin-left:auto; padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:transparent;">
+          <span class="nav-icon"><img src="/icons/ic_cog.svg"></span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script type="module">
+    import '/js/theme/index.js';
+    function setTheme (pref) {
+      window.pcloudTheme.set(pref);
+      document.getElementById('btn-light').classList.toggle('is-active', pref === 'light');
+      document.getElementById('btn-dark').classList.toggle('is-active',  pref !== 'light');
+    }
+    window.setTheme = setTheme;
+    // 同步 segmented 初始态
+    const cur = window.pcloudTheme.pref();
+    document.getElementById('btn-light').classList.toggle('is-active', cur === 'light');
+    document.getElementById('btn-dark').classList.toggle('is-active',  cur !== 'light');
+  </script>
+</body>
+</html>

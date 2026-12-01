@@ -1,0 +1,47 @@
+/* pcloud theme — design tokens (raw values, never used directly)
+   业务代码只允许消费语义令牌（如 --surface-card），不许写 #FFFFFF
+   字号 / 间距 / 圆角 / 阴影见各方案 ——light / dark / mobile-bp
+================================================================ */
+
+:root {
+  /* —— Brand palette (raw) —— */
+  --c-cobalt:    #0064E0;
+  --c-cobalt-deep:#0457CB;
+  --c-amber:     #FFB347;
+  --c-amber-deep:#FF9F1C;
+  --c-ink:       #0A0E27;
+  --c-ink-2:     #1A1A2E;
+  --c-soft:      #F1F4F7;
+  --c-white:     #FFFFFF;
+  --c-critical:  #E41E3F;
+  --c-success:   #31A24C;
+
+  /* —— Typography —— */
+  --font-sans: 'Inter', 'Sarasa Gothic SC', -apple-system, BlinkMacSystemFont,
+                'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Mono', monospace;
+
+  /* —— Radii —— */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 24px;
+  --r-xl: 32px;
+  --r-pill: 999px;
+
+  /* —— Spacing —— */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+
+  /* —— Elevation —— */
+  --ease:        cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast:    150ms;
+  --dur-base:    240ms;
+  --dur-slow:    400ms;
+}

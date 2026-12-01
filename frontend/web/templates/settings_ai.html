@@ -1,0 +1,160 @@
+{% extends "layout.html" %}
+{% block title %}设置 - AI管理 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- AI管理 -->
+        <div class="settings-tab" id="tab-ai">
+            <h1 class="page-title"><img src="/icons/ic_globe.svg" alt="" class="icon-lg"> AI管理</h1>
+            <p class="page-desc">管理翻译API配置和提示词预设，与后台管理功能保持一致</p>
+
+            <div class="settings-section">
+                <h2 class="section-title">翻译API配置</h2>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">启用API翻译</div>
+                        <div class="setting-desc">开启后翻译优先使用API，失败自动降级到本地模型</div>
+                    </div>
+                    <div class="setting-control">
+                        <div class="switch" id="sw-ai_translate_enabled" onclick="toggleAiTranslateEnabled()"></div>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">翻译服务商</div>
+                    </div>
+                    <div class="setting-control">
+                        <select id="ai-provider-select" onchange="onAiProviderChange()" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text);font-size:13px;min-width:240px"></select>
+                    </div>
+                </div>
+                <div id="ai-provider-desc" style="font-size:12px;color:var(--text3);margin-bottom:8px;padding-left:12px"></div>
+                <div id="ai-config-list" style="padding-left:12px"></div>
+                <div style="display:flex;gap:8px;padding:8px 0 0 12px">
+                    <button class="btn btn-sm btn-ghost" onclick="addAiConfig()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 添加配置</button>
+                    <button class="btn btn-sm btn-primary" onclick="saveAiConfig()"><img src="/icons/ic_download.svg" alt="" class="icon-sm"> 保存</button>
+                    <button class="btn btn-sm btn-secondary" onclick="testAiConnection()"><img src="/icons/ic_link.svg" alt="" class="icon-sm"> 测试连接</button>
+                </div>
+            </div>
+
+            <!-- AI 校对优化选项：减少 token 消耗 -->
+            <div class="settings-section">
+                <h2 class="section-title">AI 校对优化</h2>
+                <p class="page-desc" style="margin-bottom:12px">控制 AI 校对的 token 消耗与返回粒度，设置自动记忆</p>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">批次大小</div>
+                        <div class="setting-desc">每次 API 调用处理的段落数，越小越稳定但请求次数多</div>
+                    </div>
+                    <div class="setting-control">
+                        <select id="ai-proof-batch" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text);font-size:13px;min-width:120px"></select>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">思考模式</div>
+                        <div class="setting-desc">推理模型（如 deepseek-v4-flash）的思考开关/强度；开启高思考可能消耗大量 token，甚至导致返回为空</div>
+                    </div>
+                    <div class="setting-control" style="flex-direction:column;align-items:stretch;gap:4px">
+                        <select id="ai-proof-reasoning" onchange="onAiProofReasoningChange()" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text);font-size:13px;min-width:240px"></select>
+                        <span id="ai-proof-reasoning-hint" style="font-size:11px;color:var(--text3)"></span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">输出上限 (max_tokens)</div>
+                        <div class="setting-desc">单次响应的 token 上限。思考也会占用该配额；给足可避免「返回为空/截断」，但过高会放大单次失败开销</div>
+                    </div>
+                    <div class="setting-control">
+                        <input type="number" id="ai-proof-max-tokens" min="4096" max="262144" step="1024" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text);font-size:13px;width:140px">
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">压缩提示词</div>
+                        <div class="setting-desc">使用精简版系统提示词（约 500 tokens），牺牲少量上下文说明换取更低消耗</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="sw-ai-proof-compact" onchange="toggleAiProofCompact()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <div class="setting-name">仅返回错误段落</div>
+                        <div class="setting-desc">AI 跳过无错误段落，仅返回有纠错建议的内容（可减少约 40% 输出 token）</div>
+                    </div>
+                    <div class="setting-control">
+                        <label class="switch">
+                            <input type="checkbox" id="sw-ai-proof-errors-only" onchange="toggleAiProofErrorsOnly()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div style="display:flex;gap:8px;padding:8px 0 0 12px">
+                    <button class="btn btn-sm btn-primary" onclick="saveAiProofOptions()"><img src="/icons/ic_download.svg" alt="" class="icon-sm"> 保存设置</button>
+                    <button class="btn btn-sm btn-secondary" onclick="loadAiProofOptions()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 重新加载</button>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">提示词预设管理</h2>
+                <div style="display:flex;gap:8px;margin-bottom:12px;padding-left:12px">
+                    <button class="btn btn-sm btn-primary" onclick="showPromptEditor()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 新建预设</button>
+                    <button class="btn btn-sm btn-secondary" onclick="loadAiPrompts()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                </div>
+                <div id="ai-prompt-list" style="padding-left:12px"></div>
+            </div>
+
+            <div class="settings-section">
+                <h2 class="section-title">分类默认预设</h2>
+                <div id="ai-category-defaults" style="padding-left:12px"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI提示词编辑弹窗 -->
+<div class="custom-dialog-overlay" id="ai-prompt-editor" style="display:none" onclick="closePromptEditor(event)">
+    <div class="custom-dialog-box" style="width:600px;max-height:80vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span id="ai-prompt-editor-title"><img src="/icons/ic_doc.svg" alt="" class="icon-sm"> 新建提示词预设</span>
+            <button class="btn btn-sm btn-secondary" onclick="closePromptEditor()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px;overflow-y:auto;flex:1">
+            <input type="hidden" id="ai-prompt-edit-mode" value="add">
+            <div style="margin-bottom:12px">
+                <label style="display:block;margin-bottom:6px;color:var(--text);font-size:13px;font-weight:600">预设名称 *</label>
+                <input type="text" id="ai-prompt-name" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)" placeholder="如：精准翻译、简洁翻译">
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="display:block;margin-bottom:6px;color:var(--text);font-size:13px;font-weight:600">分类</label>
+                <select id="ai-prompt-category" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)"></select>
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="display:block;margin-bottom:6px;color:var(--text);font-size:13px;font-weight:600">提示词内容</label>
+                <textarea id="ai-prompt-content" style="width:100%;min-height:200px;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px;resize:vertical;font-family:monospace" placeholder="输入提示词内容，指导AI如何翻译"></textarea>
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border)">
+            <button class="btn btn-secondary" onclick="closePromptEditor()">取消</button>
+            <button class="btn btn-primary" onclick="savePromptPreset()"><img src="/icons/ic_check2.svg" alt="" class="icon-sm"> 保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+<script src="{{ asset('/js/ai_settings.js') }}"></script>
+{% endblock %}

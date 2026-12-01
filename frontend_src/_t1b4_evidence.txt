@@ -1,0 +1,60 @@
+========================================================================
+T1 BATCH-4 VERIFICATION EVIDENCE
+========================================================================
+
+---- GATE 2  node --check <artifact> ----
+  layout_inline              exit=0  
+  login_inline               exit=0  
+  player_mobile_inline       exit=0  
+  player_source_m_inline     exit=0  
+  player_swipe_inline        exit=0  
+  player_swipe_xg_inline     exit=0  
+  file_inline                exit=0  
+
+---- GATE 3  verify_tokens.py  (_orig baseline vs artifact) ----
+  layout_inline              53==53  equal=True
+  login_inline               96==96  equal=True
+  player_mobile_inline       68==68  equal=True
+  player_source_m_inline     70==70  equal=True
+  player_swipe_inline        64==64  equal=True
+  player_swipe_xg_inline     66==66  equal=True
+  file_inline                66==66  equal=True
+
+---- GATE 4  sha256(artifact)[:8] vs assets.asset_version ----
+  js/layout_inline.js                sha=18b1ce32 asset_version=18b1ce32 match=True bytes=1266
+  js/login_inline.js                 sha=20462594 asset_version=20462594 match=True bytes=2218
+  js/player_mobile_inline.js         sha=d86a98ee asset_version=d86a98ee match=True bytes=1842
+  js/player_source_m_inline.js       sha=2229f37b asset_version=2229f37b match=True bytes=1694
+  js/player_swipe_inline.js          sha=a056d0e2 asset_version=a056d0e2 match=True bytes=1277
+  js/player_swipe_xg_inline.js       sha=46f91a1b asset_version=46f91a1b match=True bytes=1680
+  js/file_inline.js                  sha=31e3ce17 asset_version=31e3ce17 match=True bytes=1782
+
+---- GATE 5  Flask test_client GET -> 200 & byte-count == artifact ----
+  /js/layout_inline.js               status=200 resp_bytes=1266 artifact_bytes=1266 byte_equal=True ok=True
+  /js/login_inline.js                status=200 resp_bytes=2218 artifact_bytes=2218 byte_equal=True ok=True
+  /js/player_mobile_inline.js        status=200 resp_bytes=1842 artifact_bytes=1842 byte_equal=True ok=True
+  /js/player_source_m_inline.js      status=200 resp_bytes=1694 artifact_bytes=1694 byte_equal=True ok=True
+  /js/player_swipe_inline.js         status=200 resp_bytes=1277 artifact_bytes=1277 byte_equal=True ok=True
+  /js/player_swipe_xg_inline.js      status=200 resp_bytes=1680 artifact_bytes=1680 byte_equal=True ok=True
+  /js/file_inline.js                 status=200 resp_bytes=1782 artifact_bytes=1782 byte_equal=True ok=True
+
+---- GATE 6  hardcoded /js/ or /static/js/ path literals (non-?v=) ----
+  layout_inline              hits=[] without_v=[]
+  login_inline               hits=[] without_v=[]
+  player_mobile_inline       hits=['/js/', '/js/', '/js/player_mobile/'] without_v=['/js/', '/js/', '/js/player_mobile/'] [loader: submodule-URL prefix, by design]
+  player_source_m_inline     hits=['/js/', '/js/player_source_m/', '/js/player_source_m/'] without_v=['/js/', '/js/player_source_m/', '/js/player_source_m/'] [loader: submodule-URL prefix, by design]
+  player_swipe_inline        hits=['/js/', '/js/player_swipe/'] without_v=['/js/', '/js/player_swipe/'] [loader: submodule-URL prefix, by design]
+  player_swipe_xg_inline     hits=['/js/', '/js/player_swipe/'] without_v=['/js/', '/js/player_swipe/'] [loader: submodule-URL prefix, by design]
+  file_inline                hits=['/js/file/common.js', '/js/file/list.js', '/js/file/upload.js', '/js/file/ops.js', '/js/file/download.js'] without_v=['/js/file/common.js', '/js/file/list.js', '/js/file/upload.js', '/js/file/ops.js', '/js/file/download.js'] [loader: submodule-URL prefix, by design]
+
+========================================================================
+SUMMARY  (G1 noEmit=0 ; G2 node--check ; G3 tokens ; G4 hash ; G5 http)
+========================================================================
+file                           G2     G3     G4   G5
+layout_inline                   0   True   True True
+login_inline                    0   True   True True
+player_mobile_inline            0   True   True True
+player_source_m_inline          0   True   True True
+player_swipe_inline             0   True   True True
+player_swipe_xg_inline          0   True   True True
+file_inline                     0   True   True True

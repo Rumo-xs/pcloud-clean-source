@@ -1,0 +1,9 @@
+/* pcloud theme — entry
+   引入顺序：raw tokens → light (default) → dark override → components
+   light 先于 dark，意味着 html.theme-dark 永远赢
+================================================================ */
+
+@import url('./tokens.css');
+@import url('./light.css');   /* default — :root */
+@import url('./dark.css');    /* override — html.theme-dark */
+@import url('./components.css');

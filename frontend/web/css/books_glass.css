@@ -1,0 +1,680 @@
+/* ============================================================================
+   books_glass.css — 书城 · Liquid Glass 液态玻璃视觉增强层
+   ----------------------------------------------------------------------------
+   设计来源：yzrt/纯CSS液态玻璃（inset 高光 + 玻璃边缘渐变 + backdrop-filter 折射）
+            + docs/ui/液态玻璃  Liquid Glass/DESIGN.md（虹彩渐变 / 流体过渡 / 动态模糊）
+   叠加方式：在 books.html 内联 <style> 之后引入，仅覆盖视觉属性，不改变任何结构/JS。
+
+   核心手法：
+     1) 环境光斑（页面级 ::before/::after 虹彩渐变）—— 玻璃需要"背后有东西"才折射；
+     2) inset 高光（左上亮边 + 下缘暗边）模拟玻璃厚度的边缘高光；
+     3) 边缘渐变光晕（linear-gradient 透明中段 + 亮边，--lg-tr 控制位置）；
+     4) 虹彩强调色：青 → 蓝 → 紫 渐变（跟随 --accent/--accent2/--purple 令牌自动换肤）；
+     5) 流体过渡：0.4s+ 缓动曲线 + 封面扫光（shimmer）。
+   性能策略：卡片/工具条 blur 半径克制；移动端与 prefers-reduced-motion 降级。
+   ============================================================================ */
+
+/* ===== 0. 共享玻璃令牌 =====
+   说明：本样式仅由书城页加载，--lg-* 令牌放 :root 使弹窗/右键菜单（位于
+   .books-page 之外）也能取到值；前缀 lg- 命名避免与全局令牌冲突。 */
+:root {
+    --lg-hi: rgba(255, 255, 255, 0.14);
+    --lg-hi-strong: rgba(255, 255, 255, 0.24);
+    --lg-rim: rgba(255, 255, 255, 0.09);
+    --lg-ink: rgba(0, 0, 0, 0.38);
+    --lg-tr: 55%;
+    --lg-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    --lg-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* 浅色模式令牌增强（白对白不可见，换蓝灰描边） */
+html.theme-light {
+    --lg-hi: rgba(255, 255, 255, 0.75);
+    --lg-hi-strong: rgba(255, 255, 255, 0.95);
+    --lg-rim: rgba(30, 64, 124, 0.16);
+}
+
+/* 环境光斑的定位与隔离上下文（限定书城页） */
+.books-page {
+    position: relative;
+    isolation: isolate;
+    overflow-x: clip;
+}
+
+/* ===== 1. 环境光斑：液态玻璃折射的"背景内容" ===== */
+.books-page::before,
+.books-page::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    border-radius: 50%;
+    filter: blur(64px);
+    pointer-events: none;
+    will-change: transform;
+}
+.books-page::before {
+    top: -18vmax;
+    right: -14vmax;
+    width: 56vmax;
+    height: 56vmax;
+    background: radial-gradient(circle at 32% 32%,
+        rgba(var(--accent-rgb), 0.34) 0%,
+        rgba(59, 130, 246, 0.16) 46%,
+        transparent 72%);
+    animation: lg-drift-a 46s ease-in-out infinite alternate;
+}
+.books-page::after {
+    bottom: -22vmax;
+    left: -16vmax;
+    width: 60vmax;
+    height: 60vmax;
+    background: radial-gradient(circle at 62% 40%,
+        rgba(124, 111, 247, 0.26) 0%,
+        rgba(236, 72, 153, 0.10) 45%,
+        transparent 70%);
+    animation: lg-drift-b 58s ease-in-out infinite alternate;
+}
+@keyframes lg-drift-a {
+    from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    to   { transform: translate3d(-7vmax, 5vmax, 0) rotate(16deg) scale(1.06); }
+}
+@keyframes lg-drift-b {
+    from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.04); }
+    to   { transform: translate3d(6vmax, -5vmax, 0) rotate(-14deg) scale(1); }
+}
+html.theme-light .books-page::before {
+    background: radial-gradient(circle at 32% 32%,
+        rgba(59, 130, 246, 0.22) 0%,
+        rgba(34, 211, 238, 0.12) 46%,
+        transparent 72%);
+}
+html.theme-light .books-page::after {
+    background: radial-gradient(circle at 62% 40%,
+        rgba(124, 111, 247, 0.18) 0%,
+        rgba(236, 72, 153, 0.07) 45%,
+        transparent 70%);
+}
+
+/* ===== 2. 顶部工具条：液态玻璃面板 ===== */
+.books-toolbar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    border-bottom: 1px solid transparent;
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi-strong),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+        0 10px 34px rgba(0, 0, 0, 0.30);
+}
+/* 底部虹彩发丝线：青→紫渐变，液态玻璃的"棱镜边缘" */
+.books-toolbar::after {
+    content: '';
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(var(--accent-rgb), 0.65) 30%,
+        rgba(124, 111, 247, 0.55) 70%,
+        transparent 100%);
+    opacity: 0.85;
+    pointer-events: none;
+}
+html.theme-light .books-toolbar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.36));
+    backdrop-filter: blur(28px) saturate(220%);
+    -webkit-backdrop-filter: blur(28px) saturate(220%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 0 rgba(30, 64, 124, 0.12),
+        0 10px 34px rgba(30, 64, 124, 0.16);
+}
+
+.books-title {
+    position: relative;
+}
+/* 标题下方一道柔光，呼应玻璃反光 */
+.books-title img {
+    filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.55));
+}
+
+/* ===== 3. 书架/书库 模式切换：内凹玻璃滑轨 + 悬浮按钮 ===== */
+.books-mode-tabs {
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.35),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+html.theme-light .books-mode-tabs {
+    background: rgba(30, 64, 124, 0.09);
+    box-shadow:
+        inset 0 2px 6px rgba(30, 64, 124, 0.16),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.75);
+}
+.books-mode-tab {
+    position: relative;
+    transition: color var(--dur) var(--ease),
+                background var(--dur) var(--ease),
+                box-shadow var(--dur-slow) var(--lg-ease),
+                transform var(--dur-slow) var(--lg-ease-spring);
+}
+.books-mode-tab:hover { color: var(--text); }
+.books-mode-tab.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--purple));
+    color: #fff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.40),
+        0 4px 14px rgba(var(--accent-rgb), 0.35),
+        0 1px 3px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* ===== 4. 搜索框 / 筛选下拉：玻璃输入 ===== */
+.books-search-input,
+.books-filter-select,
+.books-form-input,
+.books-form-select {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.10);
+}
+.books-search-input:focus,
+.books-filter-select:focus,
+.books-form-input:focus,
+.books-form-select:focus {
+    border-color: var(--accent);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        0 0 0 3px var(--accent-soft),
+        0 0 22px rgba(var(--accent-rgb), 0.16);
+}
+html.theme-light .books-search-input,
+html.theme-light .books-filter-select,
+html.theme-light .books-form-input,
+html.theme-light .books-form-select {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.48));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.10),
+        0 1px 4px rgba(30, 64, 124, 0.05);
+}
+
+/* ===== 5. 分类胶囊：玻璃药丸，选中态 = 虹彩渐变 ===== */
+.books-category-tab {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+    backdrop-filter: blur(10px) saturate(160%);
+    -webkit-backdrop-filter: blur(10px) saturate(160%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.12),
+        0 2px 6px rgba(0, 0, 0, 0.12);
+    transition: color var(--dur) var(--ease),
+                border-color var(--dur) var(--ease),
+                background var(--dur) var(--ease),
+                box-shadow var(--dur-slow) var(--lg-ease),
+                transform var(--dur-slow) var(--lg-ease-spring);
+}
+.books-category-tab:hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+    border-color: rgba(var(--accent-rgb), 0.45);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        0 4px 12px rgba(var(--accent-rgb), 0.18),
+        0 2px 6px rgba(0, 0, 0, 0.14);
+    transform: translateY(-1px);
+}
+.books-category-tab.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--purple));
+    color: #fff;
+    border-color: transparent;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        0 4px 16px rgba(var(--accent-rgb), 0.38),
+        0 0 0 1px rgba(255, 255, 255, 0.10);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.books-category-tab.active .tab-count { color: rgba(255, 255, 255, 0.85); }
+html.theme-light .books-category-tab {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.52));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.10),
+        0 2px 6px rgba(30, 64, 124, 0.08);
+}
+
+/* ===== 6. 操作按钮：高光液态渐变 / 玻璃次按钮 ===== */
+.books-action-btn {
+    position: relative;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.40),
+        0 4px 14px rgba(var(--accent-rgb), 0.22),
+        0 2px 6px rgba(0, 0, 0, 0.20);
+    transition: transform var(--dur-slow) var(--lg-ease-spring),
+                box-shadow var(--dur-slow) var(--lg-ease),
+                filter var(--dur) var(--ease);
+}
+.books-action-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 42%;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent);
+    opacity: 0.85;
+    pointer-events: none;
+}
+.books-action-btn:hover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        0 8px 26px var(--accent-glow),
+        0 4px 10px rgba(0, 0, 0, 0.24);
+    transform: translateY(-2px);
+}
+.books-action-btn-secondary {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.10),
+        0 2px 8px rgba(0, 0, 0, 0.14);
+}
+.books-action-btn-secondary::before {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent);
+    opacity: 0.7;
+}
+.books-action-btn-secondary:hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi-strong),
+        0 6px 18px rgba(0, 0, 0, 0.18);
+    transform: translateY(-1px);
+}
+html.theme-light .books-action-btn-secondary {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.50));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.10),
+        0 2px 8px rgba(30, 64, 124, 0.08);
+}
+
+/* ===== 7. 书籍卡片：玻璃卡片 + 封面玻璃框 + 扫光 ===== */
+.books-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.12),
+        0 4px 14px rgba(0, 0, 0, 0.20);
+    transition: transform var(--dur-slow) var(--lg-ease-spring),
+                box-shadow var(--dur-slow) var(--lg-ease),
+                border-color var(--dur) var(--ease);
+}
+.books-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(var(--accent-rgb), 0.45);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi-strong),
+        inset 0 0 0 1px rgba(var(--accent-rgb), 0.28),
+        inset 0 0 14px rgba(124, 111, 247, 0.14),
+        0 14px 34px rgba(0, 0, 0, 0.34),
+        0 8px 40px rgba(var(--accent-rgb), 0.16);
+}
+html.theme-light .books-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.52));
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -2px 4px rgba(30, 64, 124, 0.10),
+        0 6px 18px rgba(30, 64, 124, 0.14);
+}
+html.theme-light .books-card:hover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        inset 0 -2px 4px rgba(30, 64, 124, 0.12),
+        inset 0 0 0 1px rgba(47, 155, 230, 0.38),
+        0 14px 34px rgba(30, 64, 124, 0.20),
+        0 8px 34px rgba(47, 155, 230, 0.18);
+}
+
+/* 封面：内凹玻璃框（左上高光 + 下缘厚玻璃阴影） */
+.books-cover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.34),
+        0 6px 16px rgba(0, 0, 0, 0.32);
+    border-color: rgba(255, 255, 255, 0.10);
+    transition: box-shadow var(--dur-slow) var(--lg-ease),
+                border-color var(--dur) var(--ease);
+}
+.books-card:hover .books-cover {
+    border-color: rgba(var(--accent-rgb), 0.55);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.30),
+        0 14px 30px rgba(var(--accent-rgb), 0.22),
+        0 6px 18px rgba(0, 0, 0, 0.40);
+}
+html.theme-light .books-cover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -3px 8px rgba(30, 64, 124, 0.14),
+        0 8px 18px rgba(30, 64, 124, 0.16);
+}
+
+/* 封面扫光：鼠标悬停时一束光从左到右扫过（液态玻璃的反光感） */
+.books-cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(115deg,
+        transparent 32%,
+        rgba(255, 255, 255, 0.20) 47%,
+        rgba(255, 255, 255, 0.05) 53%,
+        transparent 70%);
+    transform: translateX(-130%);
+    transition: transform 0.9s var(--lg-ease);
+}
+.books-card:hover .books-cover::after {
+    transform: translateX(130%);
+}
+
+/* 阅读进度条：玻璃轨道 + 虹彩填充 */
+.books-progress-bar {
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(2px);
+}
+.books-progress-fill {
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--purple));
+    box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7);
+}
+
+/* 状态徽章：玻璃底 + 内发光 */
+.books-status-badge {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        0 2px 8px rgba(0, 0, 0, 0.30);
+}
+.books-status-text {
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--lg-rim);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* ===== 8. 统计条：横向玻璃面板 ===== */
+.books-stats-bar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.10),
+        0 6px 22px rgba(0, 0, 0, 0.16);
+}
+.books-stat-value {
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--purple));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+html.theme-light .books-stats-bar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.52));
+    backdrop-filter: blur(18px) saturate(190%);
+    -webkit-backdrop-filter: blur(18px) saturate(190%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.10),
+        0 8px 24px rgba(30, 64, 124, 0.14);
+}
+
+/* ===== 9. 书库表格：玻璃表格 ===== */
+.books-table {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        0 10px 30px rgba(0, 0, 0, 0.22);
+}
+.books-table thead th {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--lg-rim);
+}
+.books-table tbody tr {
+    transition: background var(--dur) var(--ease),
+                box-shadow var(--dur) var(--ease);
+}
+.books-table tbody tr:hover {
+    background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.07), rgba(255, 255, 255, 0.03));
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+.books-table .cell-type {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--lg-rim);
+    backdrop-filter: blur(4px);
+}
+html.theme-light .books-table {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.68));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.08),
+        0 10px 30px rgba(30, 64, 124, 0.14);
+}
+
+/* ===== 10. 弹窗：液态玻璃模态 ===== */
+.books-modal {
+    background: linear-gradient(180deg, rgba(23, 30, 42, 0.88), rgba(15, 20, 29, 0.94));
+    backdrop-filter: blur(26px) saturate(180%);
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi-strong),
+        0 30px 80px rgba(0, 0, 0, 0.62),
+        0 0 0 1px rgba(0, 0, 0, 0.20);
+}
+/* 弹窗顶部一道虹彩发丝线 */
+.books-modal::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 8%;
+    right: 8%;
+    height: 1px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(var(--accent-rgb), 0.8) 35%,
+        rgba(124, 111, 247, 0.7) 70%,
+        transparent 100%);
+    pointer-events: none;
+}
+.books-modal-header,
+.books-modal-footer {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--lg-rim);
+}
+.books-modal-close {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--lg-rim);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+html.theme-light .books-modal {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(238, 243, 250, 0.74));
+    backdrop-filter: blur(28px) saturate(200%);
+    -webkit-backdrop-filter: blur(28px) saturate(200%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.98),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.06),
+        0 30px 80px rgba(30, 64, 124, 0.28);
+}
+html.theme-light .books-modal-header,
+html.theme-light .books-modal-footer {
+    background: rgba(30, 64, 124, 0.06);
+}
+
+/* 弹窗内控件 */
+.books-status-option {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+    border: 1px solid var(--lg-rim);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    transition: all var(--dur) var(--ease);
+}
+.books-status-option.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--purple));
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.35);
+}
+.books-modal-btn-save {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.40),
+        0 4px 14px rgba(var(--accent-rgb), 0.25);
+}
+.books-modal-btn-cancel {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--lg-rim);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+html.theme-light .books-status-option {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58));
+}
+
+/* 添加书籍列表项 */
+.add-book-item {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: all var(--dur) var(--ease);
+}
+.add-book-item.selected {
+    background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.14), rgba(124, 111, 247, 0.08));
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+}
+html.theme-light .add-book-item {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.80), rgba(255, 255, 255, 0.55));
+}
+
+/* ===== 11. 右键菜单：液态玻璃 ===== */
+.books-context-menu {
+    background: linear-gradient(180deg, rgba(23, 30, 42, 0.92), rgba(15, 20, 29, 0.96));
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        0 16px 48px rgba(0, 0, 0, 0.55);
+}
+.books-context-menu-item:hover {
+    background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.12), transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+html.theme-light .books-context-menu {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(238, 243, 250, 0.78));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.98),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.06),
+        0 16px 48px rgba(30, 64, 124, 0.24);
+}
+
+/* ===== 12. 建立索引遮罩 / 空态 / 翻页 ===== */
+.books-scanning-box {
+    background: linear-gradient(180deg, rgba(23, 30, 42, 0.90), rgba(15, 20, 29, 0.95));
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi-strong),
+        0 24px 70px rgba(0, 0, 0, 0.55);
+}
+.books-scan-progress {
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.books-scan-progress-bar {
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--purple));
+    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6);
+}
+html.theme-light .books-scanning-box {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(238, 243, 250, 0.76));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.98),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.06),
+        0 24px 70px rgba(30, 64, 124, 0.24);
+}
+
+.books-empty-icon {
+    filter: drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.35));
+}
+
+.books-page-btn,
+.books-page-jump input {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--lg-rim);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.10);
+    transition: all var(--dur) var(--ease);
+}
+.books-page-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    box-shadow:
+        inset 0 1px 0 var(--lg-hi),
+        0 4px 14px rgba(var(--accent-rgb), 0.20);
+}
+html.theme-light .books-page-btn,
+html.theme-light .books-page-jump input {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(30, 64, 124, 0.09);
+}
+
+/* ===== 13. 移动端降级（性能优先，关闭卡片级 blur） ===== */
+@media (max-width: 768px) {
+    .books-card,
+    .books-table,
+    .books-stats-bar {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    .books-toolbar {
+        backdrop-filter: blur(18px) saturate(170%);
+        -webkit-backdrop-filter: blur(18px) saturate(170%);
+    }
+    .books-cover::after { display: none; }
+}
+
+/* ===== 14. 无障碍：减少动态效果 ===== */
+@media (prefers-reduced-motion: reduce) {
+    .books-page::before,
+    .books-page::after { animation: none; }
+    .books-card,
+    .books-mode-tab,
+    .books-category-tab,
+    .books-action-btn { transition-duration: 0.01ms !important; }
+    .books-card:hover { transform: none; }
+    .books-cover::after { transition: none; transform: none; }
+}

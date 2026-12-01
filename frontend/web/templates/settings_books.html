@@ -1,0 +1,469 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 书籍管理 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- 书籍管理 -->
+        <div class="settings-tab" id="tab-books">
+            <h1 class="page-title"><img src="/icons/ic_book.svg" alt="" class="icon-lg"> 书籍管理</h1>
+            <p class="page-desc">管理书籍元数据信息，包括书名、主角、简介、标签等</p>
+
+            <div class="guaxiao-subnav">
+                <div class="guaxiao-subnav-item active" data-subtab="workspace" onclick="switchBooksSubtab('workspace')">
+                    <span class="nav-icon"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"></span>工作区
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="batch" onclick="switchBooksSubtab('batch')">
+                    <span class="nav-icon"><img src="/icons/ic_package.svg" alt="" class="icon-sm"></span>批量工作区
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="clean" onclick="switchBooksSubtab('clean')">
+                    <span class="nav-icon"><img src="/icons/ic_filter.svg" alt="" class="icon-sm"></span>清洗规则
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="table" onclick="switchBooksSubtab('table')">
+                    <span class="nav-icon"><img src="/icons/ic_list.svg" alt="" class="icon-sm"></span>数据表
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="config" onclick="switchBooksSubtab('config')">
+                    <span class="nav-icon"><img src="/icons/ic_settings.svg" alt="" class="icon-sm"></span>配置区
+                </div>
+            </div>
+
+            <!-- 工作区 -->
+            <div class="guaxiao-subtab" id="books-subtab-workspace">
+                <div class="settings-section">
+                    <h2 class="section-title">书籍元数据</h2>
+                    <div class="guaxiao-toolbar">
+                        <button class="btn btn-primary" id="books-scan-btn" onclick="scanBooks()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 扫描入库</button>
+                        <button class="btn btn-secondary" onclick="showBooksDirScan()"><img src="/icons/ic_folder.svg" alt="" class="icon-sm"> 扫描目录</button>
+                        <button class="btn btn-secondary" onclick="showBooksList('unscraped')"><img src="/icons/ic_clipboard.svg" alt="" class="icon-sm"> 未刮削书籍</button>
+                        <button class="btn btn-success" onclick="showBooksList('scraped')"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 已刮削书籍</button>
+                    </div>
+                    <div id="books-scan-progress" style="display:none;margin:10px 0;padding:12px;background:var(--glass);border-radius:var(--radius);border:1px solid var(--border);">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <span id="books-scan-status" style="font-size:13px;font-weight:600;color:var(--text);">扫描中...</span>
+                            <span id="books-scan-count" style="font-size:12px;color:var(--text3);">0 / 0</span>
+                        </div>
+                        <div style="height:6px;background:var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+                            <div id="books-scan-bar" style="height:100%;width:0%;background:var(--accent);border-radius:var(--radius-sm);transition:width 0.3s;"></div>
+                        </div>
+                        <div id="books-scan-detail" style="margin-top:6px;font-size:11px;color:var(--text3);"></div>
+                    </div>
+                    <div id="books-workspace">
+                        <div class="empty-state">
+                            <div class="empty-icon"><img src="/icons/ic_book.svg" alt="" class="icon-xl"></div>
+                            <div class="empty-text">请选择书籍进行元数据管理</div>
+                            <div class="empty-hint">点击"扫描入库"按钮扫描书籍文件</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量工作区 -->
+            <div class="guaxiao-subtab" id="books-subtab-batch" style="display:none;">
+                <div class="settings-section">
+                    <h2 class="section-title">批量清洗工作区</h2>
+                    <p class="bc-hint">
+                        选定一个目录，按「清洗规则」批量解析文件名 → 题材 / 作者 / 书名，并按文件体积追加 短篇 / 中篇 / 长篇 标签。
+                        结果先预览、可逐行修改，确认后才写入。<b>AI 刮削或手工编辑过的书籍默认受保护，不会被覆盖。</b>
+                        目录需先在「工作区」扫描入库，批量工作区只处理已入库的书籍记录。
+                        可填写「目录默认标签」为该目录下<b>每本书</b>统一追加一个标签（逗号分隔可多个）；留空则不添加。
+                    </p>
+
+                    <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:8px;">
+                        <button class="btn btn-secondary" onclick="bcPickDir()"><img src="/icons/ic_folder.svg" alt="" class="icon-sm"> 选择目录</button>
+                        <span id="bc-dir-label" class="bc-dir-label">全部目录</span>
+                        <select id="bc-preset" class="bc-select" title="使用哪套清洗规则"></select>
+                        <button class="btn btn-primary" id="bc-preview-btn" onclick="bcPreview()"><img src="/icons/ic_eye.svg" alt="" class="icon-sm"> 生成预览</button>
+                        <button class="btn btn-success" id="bc-apply-btn" onclick="bcApply()" disabled><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 写入选中</button>
+                        <button class="btn btn-warning" id="bc-reset-btn" onclick="bcReset()"><img src="/icons/ic_repeat.svg" alt="" class="icon-sm"> 回滚批量结果</button>
+                    </div>
+
+                    <div class="bc-optbar">
+                        <label><input type="checkbox" id="bc-include-protected"> 预览包含已刮削书籍</label>
+                        <label><input type="checkbox" id="bc-overwrite"> 强制覆盖已刮削书籍</label>
+                        <label>每页条数 <input type="number" id="bc-limit" value="500" min="1" class="bc-num"></label>
+                        <label>目录默认标签 <input type="text" id="bc-dir-tag" class="bc-text" placeholder="留空则不添加" title="为该目录下每本书追加此标签（可逗号分隔多个），留空则不加"></label>
+                    </div>
+
+                    <div id="bc-summary" class="bc-summary">尚未生成预览</div>
+
+                    <div id="bc-pager" class="bc-pager" style="display:none;">
+                        <button class="btn btn-ghost btn-sm" id="bc-prev-btn" onclick="bcPrevPage()">上一页</button>
+                        <span id="bc-page-info" class="bc-count"></span>
+                        <button class="btn btn-ghost btn-sm" id="bc-next-btn" onclick="bcNextPage()">下一页</button>
+                        <button class="btn btn-ghost btn-sm" id="bc-all-btn" onclick="bcLoadAll()">加载全部</button>
+                    </div>
+
+                    <div id="bc-bulkbar" class="bc-bulkbar" style="display:none;">
+                        <button class="btn btn-ghost btn-sm" onclick="bcSelectAll(true)">全选</button>
+                        <button class="btn btn-ghost btn-sm" onclick="bcSelectAll(false)">全不选</button>
+                        <button class="btn btn-ghost btn-sm" onclick="bcSelectInvert()">反选</button>
+                        <span id="bc-selected-count" class="bc-count"></span>
+                        <span id="bc-progress" class="bc-progress" style="display:none;">
+                            <span class="bc-progress-track"><span class="bc-progress-fill" id="bc-progress-fill"></span></span>
+                            <span class="bc-progress-text" id="bc-progress-text"></span>
+                        </span>
+                    </div>
+
+                    <div id="bc-table-container" class="bc-table-wrap">
+                        <div class="bc-empty">选择目录后点击「生成预览」</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 清洗规则 -->
+            <div class="guaxiao-subtab" id="books-subtab-clean" style="display:none;">
+                <div class="settings-section">
+                    <h2 class="section-title">文件名清洗规则</h2>
+                    <p class="bc-hint">
+                        规则按顺序执行：<b>① 去除固定字段 → ② 取开头括号内的题材 → ③ 取分隔符后的作者 → ④ 关键词兜底映射 → ⑤ 剩余部分为书名 → ⑥ 按体积追加标签</b>。
+                        可保存多套预设，批量工作区里选用其中一套。
+                    </p>
+
+                    <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:8px;">
+                        <select id="bcr-preset" class="bc-select" onchange="bcrSwitchPreset(this.value)"></select>
+                        <button class="btn btn-secondary btn-sm" onclick="bcrCreate(false)"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 新建</button>
+                        <button class="btn btn-secondary btn-sm" onclick="bcrCreate(true)"><img src="/icons/ic_copy.svg" alt="" class="icon-sm"> 复制当前</button>
+                        <button class="btn btn-secondary btn-sm" onclick="bcrSetActive()"><img src="/icons/ic_star.svg" alt="" class="icon-sm"> 设为默认</button>
+                        <button class="btn btn-warning btn-sm" onclick="bcrDelete()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除</button>
+                        <span id="bcr-active-hint" class="bc-count"></span>
+                        <button class="btn btn-primary" onclick="bcrSave()"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 保存规则</button>
+                    </div>
+
+                    <div class="bcr-grid">
+                        <div class="bcr-card">
+                            <div class="bcr-card-title">① 固定去除字段</div>
+                            <div class="bcr-card-desc">出现即删除的无用片段，不区分大小写。例：精校版、【完结】、txt下载</div>
+                            <div id="bcr-chips-strip_fields" class="bcr-chips"></div>
+                            <input class="bcr-input" id="bcr-add-strip_fields" placeholder="输入后按回车添加">
+                        </div>
+
+                        <div class="bcr-card">
+                            <div class="bcr-card-title">② 题材括号</div>
+                            <div class="bcr-card-desc">仅识别<b>开头</b>连续出现的括号，括号内即题材；内部可用 / 、 , 再分多个</div>
+                            <div id="bcr-chips-genre_brackets" class="bcr-chips"></div>
+                            <input class="bcr-input" id="bcr-add-genre_brackets" placeholder="成对符号，如 【】 或 []">
+                            <label class="bcr-check"><input type="checkbox" id="bcr-genre-anywhere"> 全文识别括号（不限开头）</label>
+                        </div>
+
+                        <div class="bcr-card">
+                            <div class="bcr-card-title">③ 作者分隔符</div>
+                            <div class="bcr-card-desc">取最靠后的分隔符，其后的短片段视为作者；超过长度上限则判定不是作者</div>
+                            <div id="bcr-chips-author_seps" class="bcr-chips"></div>
+                            <input class="bcr-input" id="bcr-add-author_seps" placeholder="如 - 、 _ 、 by">
+                            <label class="bcr-check">作者最大长度 <input type="number" id="bcr-author-maxlen" min="1" max="60" class="bc-num"></label>
+                        </div>
+
+                        <div class="bcr-card">
+                            <div class="bcr-card-title">④ 关键词 → 题材映射</div>
+                            <div class="bcr-card-desc">文件名里出现关键词就映射为对应题材，可配多条</div>
+                            <div id="bcr-keyword-rows" class="bcr-rows"></div>
+                            <button class="btn btn-ghost btn-sm" onclick="bcrAddKeyword()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 添加映射</button>
+                            <label class="bcr-check"><input type="radio" name="bcr-kwmode" value="fallback"> 仅在没识别到题材时生效</label>
+                            <label class="bcr-check"><input type="radio" name="bcr-kwmode" value="always"> 总是追加</label>
+                        </div>
+
+                        <div class="bcr-card">
+                            <div class="bcr-card-title">⑤ 体积标签</div>
+                            <div class="bcr-card-desc">按文件大小追加标签，与题材共存。阈值留空或填 0 表示「以上全部」，须放最后一行</div>
+                            <label class="bcr-check"><input type="checkbox" id="bcr-size-enabled"> 启用体积标签</label>
+                            <div id="bcr-size-rows" class="bcr-rows"></div>
+                            <button class="btn btn-ghost btn-sm" onclick="bcrAddSizeRule()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 添加分档</button>
+                        </div>
+
+                        <div class="bcr-card">
+                            <div class="bcr-card-title">⑥ 兜底与修剪</div>
+                            <label class="bcr-field">题材缺省值 <input class="bcr-input" id="bcr-default-genre"></label>
+                            <label class="bcr-field">作者缺省值 <input class="bcr-input" id="bcr-default-author"></label>
+                            <label class="bcr-field">书名两端修剪字符 <input class="bcr-input" id="bcr-trim-chars"></label>
+                            <label class="bcr-field">正则去除（每行一条，高级）
+                                <textarea class="bcr-input" id="bcr-strip-regex" rows="3" placeholder="如 \s*\(\d{4}\)$"></textarea>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bcr-card" style="margin-top:12px;">
+                        <div class="bcr-card-title">规则试算</div>
+                        <div class="bcr-card-desc">每行一个示例文件名，可用 <code>文件名|大小KB</code> 指定体积以验证短篇/中篇/长篇</div>
+                        <textarea class="bcr-input" id="bcr-samples" rows="4" placeholder="【玄幻】斗破苍穹-天蚕土豆.txt|900&#10;[都市]我的老师精校版-李四.epub|200&#10;无名小书.txt|10"></textarea>
+                        <button class="btn btn-primary btn-sm" onclick="bcrTrial()" style="margin-top:8px;"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 试算</button>
+                        <div id="bcr-trial-result" class="bcr-trial"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据表 -->
+            <div class="guaxiao-subtab" id="books-subtab-table" style="display:none;">
+                <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                    <button class="btn btn-primary" onclick="loadBooksTable(true)"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                    <div style="display:flex;gap:6px;align-items:center;flex:1;min-width:220px;">
+                        <img src="/icons/ic_search.svg" alt="" class="icon-sm" style="opacity:0.6;">
+                        <input type="text" id="bk-tbl-search" placeholder="搜索书名/文件名/主角..." oninput="scheduleLoadBooksTable()" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                    </div>
+                    <select id="bk-tbl-filter-format" onchange="scheduleLoadBooksTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:120px">
+                        <option value="">格式(全部)</option>
+                        <option value="txt">TXT</option>
+                        <option value="epub">EPUB</option>
+                        <option value="pdf">PDF</option>
+                        <option value="mobi">MOBI</option>
+                        <option value="azw3">AZW3</option>
+                    </select>
+                    <select id="bk-tbl-filter-status" onchange="scheduleLoadBooksTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:120px">
+                        <option value="">状态(全部)</option>
+                        <option value="scraped">已刮削</option>
+                        <option value="unscraped">未刮削</option>
+                        <option value="missing">缺失</option>
+                    </select>
+                    <input type="text" id="bk-tbl-filter-tag" placeholder="标签筛选..." oninput="scheduleLoadBooksTable()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:120px">
+                    <button class="btn btn-ghost" onclick="exportBooksTable('csv')"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 导出CSV</button>
+                    <button class="btn btn-warning" onclick="checkMissingBooks()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 清除不存在书籍</button>
+                </div>
+                <div id="bk-tbl-summary" style="padding:6px 8px;margin-bottom:8px;font-size:12px;color:var(--text2);display:flex;gap:14px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);">
+                    <span>共 <b style="color:var(--text)">0</b> 条</span>
+                </div>
+                <div id="books-table-container" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);overflow:auto;background:var(--card);">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">点击"刷新"加载数据</div>
+                </div>
+                <div id="books-table-pager" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:12px;color:var(--text2);">
+                </div>
+            </div>
+
+            <!-- 配置区 -->
+            <div class="guaxiao-subtab" id="books-subtab-config" style="display:none;">
+                <div class="settings-section">
+                    <h2 class="section-title">书籍管理配置</h2>
+                    <div style="padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;">
+                        <div style="font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:600;">分词后端选择</div>
+                        <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">分词引擎用于高频词提取，可在后台扩展服务中安装 jieba 或 HanLP。</div>
+                        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                            <label style="font-size:12px;color:var(--text2);">默认后端:</label>
+                            <select id="bk-config-segmenter-backend" onchange="saveBooksSegmenterBackend()" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;">
+                                <option value="jieba">jieba（轻量，推荐）</option>
+                                <option value="hanlp">HanLP 2.x（精准）</option>
+                            </select>
+                            <button class="btn btn-secondary btn-sm" onclick="checkSegmenterStatus()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 检查状态</button>
+                        </div>
+                        <div id="books-segmenter-status" style="font-size:12px;color:var(--text3);"></div>
+                    </div>
+                    <div style="padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;">
+                        <div style="font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:600;">封面默认生成方式</div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <label style="font-size:12px;color:var(--text2);">无封面时:</label>
+                            <select id="bk-config-cover-mode" onchange="saveBooksCoverMode()" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;">
+                                <option value="random">随机默认 SVG（推荐）</option>
+                                <option value="ai">AI 生成封面</option>
+                                <option value="none">不生成</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;">
+                        <div style="font-size:13px;color:var(--text2);margin-bottom:8px;">AI 提示词预设用于书籍标题、简介、标签的翻译生成，可在"AI管理"中配置。</div>
+                        <button class="btn btn-secondary btn-sm" onclick="switchSettingTab('ai')"><img src="/icons/ic_globe.svg" alt="" class="icon-sm"> 前往 AI 管理</button>
+                    </div>
+                    <div style="padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);">
+                        <div style="font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:600;">书名显示屏蔽</div>
+                        <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">书城/书库中书名包含这些字符时将自动隐藏该字符（仅影响显示，不影响真实文件名与搜索）。多个词用逗号或空格分隔，例如配置 <b>www.98T.la</b>，书名 <b>www.98T.la@书名</b> 将显示为 <b>书名</b>。</div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="text" id="bk-config-title-filter" placeholder="www.98T.la, www" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px;">
+                            <button class="btn btn-primary btn-sm" onclick="saveBooksTitleFilter()"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 保存</button>
+                        </div>
+                        <div id="bk-title-filter-msg" style="font-size:12px;color:var(--text3);margin-top:6px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 扫描目录选择弹窗 -->
+<div class="custom-dialog-overlay" id="books-dirscan-modal" style="display:none" onclick="if(event.target===this)closeBooksDirScan()">
+    <div class="custom-dialog-box" style="width:520px;max-width:90vw" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title">
+            <span>选择扫描目录</span>
+            <button class="custom-dialog-close" onclick="closeBooksDirScan()">&times;</button>
+        </div>
+        <div style="padding:12px 0;">
+            <!-- 面包屑 -->
+            <div id="books-dirscan-breadcrumb" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--text3);min-height:28px;"></div>
+            <!-- 目录列表 -->
+            <div id="books-dirscan-list" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);"></div>
+        </div>
+        <div class="custom-dialog-actions">
+            <button class="btn btn-ghost" onclick="closeBooksDirScan()">取消</button>
+            <button class="btn btn-primary" id="books-dirscan-confirm" onclick="confirmBooksDirScan()">扫描当前目录</button>
+        </div>
+    </div>
+</div>
+
+<!-- 书籍列表弹窗 -->
+<div class="custom-dialog-overlay" id="books-list-modal" style="display:none" onclick="closeBooksListModal(event)">
+    <div class="custom-dialog-box guaxiao-list-dialog" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span id="books-list-title">书籍列表</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeBooksListModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow-y:auto">
+            <div style="display:flex;gap:8px;align-items:center">
+                <img src="/icons/ic_search.svg" alt="" class="icon-sm" style="opacity:0.6">
+                <input type="text" id="books-list-search" placeholder="搜索书名或文件名..." oninput="filterBooksList()" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                <span id="books-list-search-count" style="font-size:11px;color:var(--text3);white-space:nowrap;min-width:80px;text-align:right">显示 0 / 0</span>
+            </div>
+            <div id="books-list-content" style="flex:1;min-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:4px">
+                <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">加载中...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 书籍编辑器弹窗 -->
+<div class="custom-dialog-overlay" id="books-editor-modal" style="display:none" onclick="closeBooksEditor(event)">
+    <div class="custom-dialog-box" style="width:900px;max-width:95vw;max-height:90vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span id="books-editor-title">编辑书籍</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeBooksEditor()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px;display:flex;gap:16px;flex:1;min-height:0;overflow-y:auto">
+            <!-- 左侧封面 -->
+            <div style="width:200px;flex-shrink:0;">
+                <div id="books-editor-cover" style="width:200px;height:280px;background:var(--glass);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                    <img src="/icons/ic_book.svg" alt="" class="icon-xl" style="opacity:0.3">
+                </div>
+                <div style="margin-top:8px;font-size:11px;color:var(--text3);text-align:center" id="books-editor-format">-</div>
+            </div>
+            <!-- 右侧表单 -->
+            <div style="flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;">
+                <!-- 序号 -->
+                <div style="display:flex;gap:12px;">
+                    <div style="flex:1;">
+                        <label style="font-size:12px;color:var(--text3);">序号</label>
+                        <input type="text" id="bk-ed-index" readonly style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text2);font-size:13px">
+                    </div>
+                    <div style="flex:1;">
+                        <label style="font-size:12px;color:var(--text3);">大小</label>
+                        <input type="text" id="bk-ed-size" readonly style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text2);font-size:13px">
+                    </div>
+                </div>
+                <!-- 文件名 -->
+                <div>
+                    <label style="font-size:12px;color:var(--text3);">文件名</label>
+                    <input type="text" id="bk-ed-filename" readonly style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--glass);color:var(--text2);font-size:13px">
+                </div>
+                <!-- 书名 + 翻译 -->
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <label style="font-size:12px;color:var(--text3);">书名</label>
+                        <div style="display:flex;gap:4px;align-items:center;">
+                            <select id="bk-ed-prompt-title" style="font-size:11px;padding:2px 4px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);max-width:120px"></select>
+                            <label style="font-size:11px;display:flex;align-items:center;gap:2px;cursor:pointer;color:var(--text2)">
+                                <input type="checkbox" id="bk-ed-translate-title"> 翻译
+                            </label>
+                        </div>
+                    </div>
+                    <input type="text" id="bk-ed-title" style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                </div>
+                <!-- 作者 -->
+                <div>
+                    <label style="font-size:12px;color:var(--text3);">作者</label>
+                    <input type="text" id="bk-ed-author" style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                </div>
+                <!-- 主角 -->
+                <div>
+                    <label style="font-size:12px;color:var(--text3);">主角</label>
+                    <input type="text" id="bk-ed-protagonist" style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                </div>
+                <!-- 简介 + 翻译 -->
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <label style="font-size:12px;color:var(--text3);">简介</label>
+                        <div style="display:flex;gap:4px;align-items:center;">
+                            <select id="bk-ed-prompt-description" style="font-size:11px;padding:2px 4px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);max-width:120px"></select>
+                            <label style="font-size:11px;display:flex;align-items:center;gap:2px;cursor:pointer;color:var(--text2)">
+                                <input type="checkbox" id="bk-ed-translate-description"> 翻译
+                            </label>
+                        </div>
+                    </div>
+                    <textarea id="bk-ed-description" rows="4" style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px;resize:vertical"></textarea>
+                </div>
+                <!-- 标签 + 翻译 -->
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <label style="font-size:12px;color:var(--text3);">标签（逗号分隔）</label>
+                        <div style="display:flex;gap:4px;align-items:center;">
+                            <select id="bk-ed-prompt-tags" style="font-size:11px;padding:2px 4px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);max-width:120px"></select>
+                            <label style="font-size:11px;display:flex;align-items:center;gap:2px;cursor:pointer;color:var(--text2)">
+                                <input type="checkbox" id="bk-ed-translate-tags"> 翻译
+                            </label>
+                        </div>
+                    </div>
+                    <input type="text" id="bk-ed-tags" placeholder="标签1, 标签2, 标签3" style="width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                </div>
+                <!-- 分词与 AI 分析按钮 -->
+                <div style="display:flex;gap:8px;margin-top:8px;">
+                    <button class="btn btn-info btn-sm" onclick="extractBooksWords()"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 提取高频词</button>
+                </div>
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border)">
+            <button class="btn btn-secondary" onclick="closeBooksEditor()">取消</button>
+            <button class="btn btn-primary" onclick="saveBookMeta()"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 高频词弹窗 -->
+<div class="custom-dialog-overlay" id="books-words-modal" style="display:none" onclick="closeBooksWordsModal(event)">
+    <div class="custom-dialog-box" style="width:700px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span>高频词提取</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeBooksWordsModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto">
+            <div id="books-words-info" style="font-size:12px;color:var(--text3);"></div>
+            <div id="books-words-content" style="flex:1;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:8px;">
+                <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">加载中...</div>
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border)">
+            <span id="books-words-selected" style="font-size:12px;color:var(--text2);">已选 0 个</span>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary" onclick="closeBooksWordsModal()">取消</button>
+                <button class="btn btn-primary" onclick="aiAnalyzeBooksWords()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> AI 分析</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 不存在书籍弹窗 -->
+<div class="custom-dialog-overlay" id="books-missing-modal" style="display:none" onclick="closeBooksMissingModal(event)">
+    <div class="custom-dialog-box" style="width:600px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span>不存在的书籍</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeBooksMissingModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text2)">
+                    <input type="checkbox" id="books-missing-select-all" onchange="selectAllMissingBooks(this.checked)" checked> 全选
+                </label>
+                <span id="books-missing-count" style="font-size:12px;color:var(--text3);">0 条</span>
+            </div>
+            <div id="books-missing-content" style="flex:1;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:4px;">
+                <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">检查中...</div>
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border)">
+            <button class="btn btn-secondary" onclick="closeBooksMissingModal()">取消</button>
+            <button class="btn btn-danger" onclick="deleteMissingBooks()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除选中</button>
+        </div>
+    </div>
+</div>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+<script src="{{ asset('/js/guaxiao.js') }}"></script>
+<script src="{{ asset('/js/books_manage.js') }}"></script>
+<script src="{{ asset('/js/book_clean_rules.js') }}"></script>
+<script src="{{ asset('/js/book_batch.js') }}"></script>
+{% endblock %}

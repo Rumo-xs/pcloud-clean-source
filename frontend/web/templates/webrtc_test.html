@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRTC 帧级直推 · 测试</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #0d1117; color: #e6edf3; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
+  }
+  .card {
+    width: 100%; max-width: 860px; background: rgba(22,27,34,.85);
+    border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+    padding: 20px; backdrop-filter: blur(12px); margin-bottom: 16px;
+  }
+  h1 { font-size: 18px; margin-bottom: 4px; }
+  .sub { color: #8b949e; font-size: 12px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  input[type=text] {
+    flex: 1; min-width: 260px; padding: 9px 12px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.15); background: #161b22; color: #e6edf3;
+    font-size: 13px;
+  }
+  button {
+    padding: 9px 18px; border: none; border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 600;
+  }
+  #btnConnect { background: #238636; color: #fff; }
+  #btnConnect:disabled { opacity: .5; cursor: not-allowed; }
+  #btnStop { background: #b62324; color: #fff; }
+  video {
+    width: 100%; background: #000; border-radius: 8px; display: block;
+    min-height: 200px; max-height: 70vh; object-fit: contain;
+  }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 8px; margin-top: 14px; }
+  .stat { background: #161b22; border: 1px solid rgba(255,255,255,.06); border-radius: 8px; padding: 10px; }
+  .stat .k { color: #8b949e; font-size: 11px; }
+  .stat .v { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .state { font-size: 13px; margin-top: 10px; }
+  .state.on { color: #3fb950; }
+  .state.off { color: #b62324; }
+  #log { font-size: 12px; color: #8b949e; line-height: 1.7; max-height: 120px; overflow-y: auto; white-space: pre-wrap; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 6px; background: #1f6feb22; color: #58a6ff; border: 1px solid #1f6feb55; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>WebRTC 帧级直推测试 <span class="badge">NVDEC 硬解 + NVENC 硬编</span></h1>
+    <div class="sub">独立于 HLS 播放链路：视频帧经 GPU 硬解 → GPU 硬编 → WebRTC(UDP) 帧级推送。测试页不修改现有播放器行为。</div>
+    <div class="row">
+      <input type="text" id="path" placeholder="视频路径（与视频库一致，可带 @ 前缀）">
+      <button id="btnConnect">连接</button>
+      <button id="btnStop">断开</button>
+    </div>
+    <video id="video" autoplay playsinline muted controls></video>
+    <div class="stats">
+      <div class="stat"><div class="k">连接状态</div><div class="v" id="stConn">-</div></div>
+      <div class="stat"><div class="k">RTT (ms)</div><div class="v" id="stRtt">-</div></div>
+      <div class="stat"><div class="k">首帧耗时 (s)</div><div class="v" id="stFirst">-</div></div>
+      <div class="stat"><div class="k">帧率 (fps)</div><div class="v" id="stFps">-</div></div>
+    </div>
+    <div class="state" id="state">就绪</div>
+  </div>
+  <div class="card">
+    <div class="sub">运行日志</div>
+    <div id="log"></div>
+  </div>
+
+  <script src="{{ asset('/js/csrf_guard.js') }}"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const video = $('video');
+  const pathInput = $('path');
+  let pc = null;
+  let statsTimer = null;
+  const t0 = performance.now();
+
+  function log(msg) {
+    const el = $('log');
+    const t = (performance.now() - t0) / 1000;
+    el.textContent += `[${t.toFixed(1)}s] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setState(text, ok) {
+    const el = $('state');
+    el.textContent = text;
+    el.className = 'state ' + (ok ? 'on' : 'off');
+  }
+
+  // 从 URL 读取 video 参数预填
+  (function init() {
+    const params = new URLSearchParams(location.search);
+    const v = params.get('video') || '';
+    if (v) pathInput.value = v;
+    $('btnStop').disabled = true;
+    log('页面就绪，请填写视频路径后点击「连接」');
+  })();
+
+  $('btnConnect').onclick = async () => {
+    const videoPath = pathInput.value.trim();
+    if (!videoPath) { setState('请先填写视频路径', false); return; }
+    if (pc) await stop();
+    try {
+      setState('正在申请信令 token…', true);
+      $('btnConnect').disabled = true;
+      const res = await fetch('/api/video/webrtc/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ video_path: videoPath })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setState('token 申请失败: ' + (data.error || res.status), false);
+        log('token 失败: ' + JSON.stringify(data));
+        $('btnConnect').disabled = false;
+        return;
+      }
+      log('已获取 token: ' + data.token.slice(0, 8) + '… 源=' + data.path);
+
+      pc = new RTCPeerConnection({ iceServers: [] });
+      window.__pc = pc; // 暴露给调试/统计脚本
+      pc.addTransceiver('video', { direction: 'recvonly' });
+
+      pc.ontrack = (e) => {
+        log('收到视频轨道: ' + e.streams[0].id);
+        video.srcObject = e.streams[0];
+        video.onplaying = () => {
+          $('stFirst').textContent = ((performance.now() - t0) / 1000).toFixed(1);
+          setState('播放中', true);
+        };
+        video.play().catch(() => setState('点击画面开始播放', false));
+      };
+
+      pc.onconnectionstatechange = () => {
+        $('stConn').textContent = pc.connectionState;
+        if (pc.connectionState === 'failed') {
+          setState('连接失败（ICE 不通）', false);
+          log('连接失败，可能是信令服务未启动或端口被占用');
+          stop();
+        } else if (pc.connectionState === 'disconnected') {
+          setState('连接中断', false);
+        } else if (pc.connectionState === 'connected') {
+          setState('WebRTC 已连接', true);
+          log('WebRTC connected');
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      log('已发送 offer，等待 answer…');
+
+      const signalRes = await fetch(data.signal_url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sdp: pc.localDescription.sdp,
+          type: pc.localDescription.type,
+          token: data.token
+        })
+      });
+      if (!signalRes.ok) {
+        const err = await signalRes.json().catch(() => ({}));
+        setState('信令失败: ' + (err.error || signalRes.status), false);
+        log('信令失败: ' + JSON.stringify(err));
+        await stop();
+        return;
+      }
+      const answer = await signalRes.json();
+      await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      log('answer 已设置，开始建立 P2P 连接…');
+
+      // 统计轮询：RTT 与帧率
+      clearInterval(statsTimer);
+      statsTimer = setInterval(async () => {
+        if (!pc) return;
+        try {
+          const stats = await pc.getStats();
+          let rtt = '-';
+          let fps = '-';
+          stats.forEach(report => {
+            if (report.type === 'candidate-pair' && report.state === 'succeeded' && report.currentRoundTripTime) {
+              rtt = (report.currentRoundTripTime * 1000).toFixed(1);
+            }
+            if (report.type === 'inbound-rtp' && report.kind === 'video') {
+              const frames = report.framesPerSecond;
+              if (frames) fps = frames;
+            }
+          });
+          $('stRtt').textContent = rtt;
+          $('stFps').textContent = fps;
+        } catch (e) { /* stats 刷新期间 pc 已关闭 */ }
+      }, 1000);
+
+      $('btnConnect').disabled = false;
+      $('btnStop').disabled = false;
+    } catch (e) {
+      log('连接异常: ' + e);
+      setState('连接异常: ' + e.message, false);
+      $('btnConnect').disabled = false;
+      await stop();
+    }
+  };
+
+  async function stop() {
+    clearInterval(statsTimer);
+    if (pc) {
+      try { pc.close(); } catch (e) { /* ignore */ }
+      pc = null;
+      window.__pc = null;
+    }
+    video.srcObject = null;
+    video.removeAttribute('src');
+    $('stConn').textContent = '已断开';
+    $('stRtt').textContent = '-';
+    $('stFps').textContent = '-';
+    $('btnStop').disabled = true;
+    $('btnConnect').disabled = false;
+    setState('已断开', false);
+    log('已断开连接');
+  }
+
+  $('btnStop').onclick = stop;
+</script>
+</body>
+</html>

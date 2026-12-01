@@ -1,0 +1,241 @@
+/* mobile_ui.css — 手机端统一设计层（影视 / 漫画 / 书城 / 图库）
+ *
+ * 为什么单独一层：四个手机模板各有自己的 CSS（内联 style + 专属 .css），
+ * 直接把字号/圆角散着改，下次再调就找不到落点。这里只在**最后**加载，
+ * 按页面类名前缀（m- / cm- / bm- / gl-）覆盖，各页互不串味。
+ *
+ * 设计口径（对齐 bilibili 移动端的阅读密度）：
+ *   字号    微 11 / 辅 12 / 卡片标题 13.5 / 正文 14 / 页面标题 17
+ *   圆角    卡片 14 / 封面 10 / 控件 12 / 胶囊 999
+ *   触控    ≥ 40px（iOS HIG 下限 44，Android 48；这里取 40 作硬下限）
+ *   间距    网格 10、页面 12
+ *
+ * 只做"显示层"：不动 DOM、不动 JS 依赖的类名与 id。
+ */
+
+:root {
+    --mui-f-micro: 11px;
+    --mui-f-aux: 12px;
+    --mui-f-card-title: 13.5px;
+    --mui-f-base: 14px;
+    --mui-f-page-title: 17px;
+
+    --mui-r-card: 14px;
+    --mui-r-cover: 10px;
+    --mui-r-ctrl: 12px;
+
+    --mui-gap: 10px;
+    --mui-pad: 12px;
+    --mui-tap: 40px;
+}
+
+/* ==================== 底部导航（四页共用） ==================== */
+.mobile-bottom-nav {
+    /* 2026-10-25 压矮：原 7+5+25+4+13+5+7 ≈ 67px，偏高；现约 55px */
+    padding: 5px 0 calc(5px + env(safe-area-inset-bottom, 0px));
+}
+.mobile-bottom-nav-item {
+    font-size: 11px;
+    gap: 3px;
+    letter-spacing: 0.2px;
+    padding: 3px 0;
+}
+.mobile-bottom-nav-item .nav-icon {
+    width: 23px;
+    height: 23px;
+    transition: transform 0.18s ease;
+}
+.mobile-bottom-nav-item .nav-icon img { width: 21px; height: 21px; }
+.mobile-bottom-nav-item.active .nav-icon { transform: translateY(-1px); }
+
+/* ==================== 影视列表（.m-*） ==================== */
+/* 卡片原本 height:180px + thumb flex:4 + info flex:1 ⇒ 信息区只有 36px，
+   标题被迫 12px、播放量/大小掉到 9px。改成封面定比 + 文字自然高度。 */
+.m-card {
+    height: auto;
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+}
+.m-thumb {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--mui-r-cover);
+    background: var(--bg-card);
+}
+.m-info {
+    flex: none;
+    padding: 6px 2px 0;
+    justify-content: flex-start;
+}
+.m-title {
+    font-size: var(--mui-f-card-title);
+    line-height: 1.36;
+    font-weight: 600;
+    -webkit-line-clamp: 2;
+    margin-bottom: 3px;
+    letter-spacing: 0.1px;
+}
+.m-stats {
+    font-size: 11.5px;
+    gap: 7px;
+    color: var(--text3);
+}
+.m-stat svg { width: 12px !important; height: 12px !important; opacity: 0.85; }
+.m-dur {
+    font-size: var(--mui-f-micro);
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+.m-progress-time { font-size: 10.5px; border-radius: 4px; }
+.m-sub { font-size: 10.5px; border-radius: 6px; }
+.m-actors-overlay { font-size: 10.5px; }
+.m-tagbtn { width: 30px; height: 30px; font-size: 13px; }
+.m-card.selected { outline: 2px solid var(--accent); outline-offset: 0; }
+
+/* 网格：列间距略小于行间距，两列更贴合；卡片无底板，行间要多留 2px 透气 */
+.m-grid { gap: 14px 9px; }
+.m-grid-wrap { padding-left: var(--mui-pad); padding-right: var(--mui-pad); }
+
+/* 顶部：搜索框与筛选按钮统一到 40 高 */
+.m-search input { height: 38px; font-size: 14px; border-radius: var(--mui-r-ctrl); }
+.m-filter-btn { min-width: var(--mui-tap); min-height: var(--mui-tap); }
+.m-mode-tab { min-height: 36px; font-size: 13px; padding: 0 14px; }
+.m-tag { font-size: 12.5px; padding: 6px 14px; }
+.m-carousel-btn { width: 36px; height: 36px; }
+
+/* 热门轮播：占屏从 28vh 收到 24vh，首屏多出一行列表 */
+.m-carousel-stage { height: 24vh; min-height: 158px; }
+/* 卡片下沿统一比上沿更圆：底部压着 overlay 的深色渐变，等半径的圆弧会被"吃"成直角。
+   侧边卡片略收（18px，缩放到 0.75 后约 13.5px），焦点卡片 22px。 */
+.m-carousel-card { border-radius: var(--mui-r-card) var(--mui-r-card) 18px 18px; }
+.m-carousel-card.focus { border-radius: var(--mui-r-card) var(--mui-r-card) 22px 22px; }
+.m-carousel-title { font-size: 15.5px; }
+.m-carousel-card .m-carousel-title-text { font-size: 13px; line-height: 1.35; }
+
+/* ==================== 书城（.bm-*） ==================== */
+/* 3 列在 390 宽下每列约 112px：卡片内边距收到 8，标题 13px 才能稳住两行。 */
+.bm-grid { gap: 10px; padding: var(--mui-pad); }
+.bm-card {
+    padding: 8px;
+    border-radius: var(--mui-r-card);
+}
+.bm-title-text {
+    font-size: 13px;
+    line-height: 1.36;
+    margin-top: 7px;
+    min-height: 36px;
+    font-weight: 600;
+}
+.bm-meta { font-size: 11px; gap: 4px; }
+.bm-badge { font-size: 11px; padding: 2px 7px; }
+.bm-more { width: 28px; height: 28px; }
+.bm-tab, .bm-mode-tab {
+    min-height: 36px;
+    font-size: 13px;
+}
+.bm-cover { border-radius: 9px; }
+/* 搜索框收一点，把首屏让给书籍（.bm-search 本身就是 input，不是 wrapper） */
+.bm-search { height: 34px; padding: 0 12px; font-size: 14px; }
+/* 极窄屏（≤380）：标题 + 4 个模式 tab + 搜索框一行放不下，
+   搜索框被压成 50px 宽几乎不可用 ⇒ 让搜索独占第二行，模式 tab 可横滑。 */
+@media (max-width: 380px) {
+    .bm-header { flex-wrap: wrap; row-gap: 8px; }
+    .bm-mode {
+        flex: 1 1 auto; min-width: 0; overflow-x: auto;
+        scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .bm-mode::-webkit-scrollbar { display: none; }
+    .bm-search { flex: 1 1 100%; order: 9; }
+}
+
+/* ==================== 漫画（.cm-*） ==================== */
+.cm-grid { gap: 10px; padding: var(--mui-pad); }
+.cm-card { border-radius: var(--mui-r-card); }
+.cm-title-text { font-size: 13.5px; line-height: 1.36; margin-top: 7px; }
+.cm-meta,
+.cm-meta-det { font-size: 11px; }
+.cm-badge { font-size: 11px; padding: 2px 7px; border-radius: 7px; }
+.cm-cover { border-radius: 9px; }
+.cm-tab { min-height: 34px; font-size: 13px; padding: 6px 13px; }
+.cm-tab .ct { font-size: 10.5px; }
+/* 分类条可横滑：右端做 24px 渐隐，否则最后一项像被"切掉" */
+.cm-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
+}
+.cm-filter { margin-left: 4px; }
+.cm-search { height: 38px; font-size: 14px; }
+.cm-filter select { height: 34px; min-width: 0; width: 62px; padding: 0 4px; font-size: 12px; }
+
+/* ==================== 图库（.gl-*） ==================== */
+/* 原来 gap 3px + 无圆角，几千张铺开像一堵墙；给 4px 缝 + 8px 圆角做呼吸感。 */
+.gl-grid { gap: 4px; padding: 6px; }
+.gl-card { border-radius: 8px; }
+.gl-back,
+.gl-iconbtn { width: var(--mui-tap); height: var(--mui-tap); border-radius: var(--mui-r-ctrl); }
+.gl-album { padding: 8px 15px; font-size: 13px; }
+.gl-album .cnt { font-size: 11px; }
+.gl-subtitle { font-size: 12.5px; padding: 9px 14px 3px; }
+.gl-search { height: 34px; padding: 0 14px; font-size: 14px; margin-bottom: 8px; }
+
+/* ==================== 通用细节 ==================== */
+/* 四页页面标题统一 17px（原 15/18 两档不齐） */
+.cm-title, .bm-title, .gl-title, .m-header-title { font-size: var(--mui-f-page-title); }
+
+/* 顶部安全区：四个模板的 viewport 已开 viewport-fit=cover，
+   不补这一层的话，刘海屏/状态栏会直接压住标题行。 */
+.m-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.cm-header { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+.bm-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.gl-header-top { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.m-app { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+
+/* 移动端不给长按选中文本的蓝色块（输入框/正文除外） */
+.m-card, .cm-card, .bm-card, .gl-card, .m-tag, .cm-tab, .bm-tab {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+/* 卡片按下反馈统一（轻一点，别整块跳） */
+.m-card:active, .cm-card:active, .bm-card:active, .gl-card:active {
+    transform: scale(0.985);
+    transition: transform 0.12s ease;
+}
+
+/* 书城手机端：筛选默认收起，首屏只保留模式/搜索/筛选入口。 */
+.bm-mobile-filter-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--bm-border, var(--border));
+    border-radius: 10px;
+    background: var(--bm-glass, var(--glass));
+    color: var(--bm-text2, var(--text2));
+}
+.bm-mobile-filter-toggle img { width: 19px; height: 19px; }
+.bm-mobile-filter-toggle.active { color: var(--bm-accent, var(--accent)); border-color: var(--bm-accent, var(--accent)); }
+@media (max-width: 768px) {
+    .bm-header {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) 40px;
+        gap: 8px;
+    }
+    .bm-title { grid-column: 1; grid-row: 1; }
+    .bm-mode { grid-column: 2; grid-row: 1; min-width: 0; }
+    .bm-search { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+    .bm-mobile-filter-toggle { display: inline-flex; grid-column: 3; grid-row: 1; }
+    body:not(.bm-filters-open) .bm-tabs,
+    body:not(.bm-filters-open) .bm-filter { display: none !important; }
+    body.bm-filters-open .bm-tabs { display: flex !important; }
+    body.bm-filters-open .bm-filter { display: flex !important; }
+}
+

@@ -1,0 +1,155 @@
+/* ===== 移动端底部导航（全局唯一实现，2026-10-24 统一） =====
+ * 使用方：layout.html（继承它的所有页面）+ 独立移动模板（books/comics/gallery/video_mobile）
+ *   <link href="{{ asset('/css/mobile_nav.css') }}" rel="stylesheet">
+ *   {% include "_mobile_nav.html" %}
+ * 以前 layout 自带一份 style、4 个独立模板共用本文件，两套视觉（纯色 vs 毛玻璃）不一致；
+ * 现在统一到这里：毛玻璃 + 安全区 + 横向可滚动 + 高亮态。
+ */
+
+.mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(28, 30, 38, 0.92);
+    backdrop-filter: blur(30px) saturate(160%);
+    -webkit-backdrop-filter: blur(30px) saturate(160%);
+    border-top: 1px solid var(--border, rgba(255, 255, 255, 0.10));
+    padding: 5px 0 calc(5px + env(safe-area-inset-bottom, 0px));
+    z-index: 1000;
+}
+html.theme-light .mobile-bottom-nav,
+html[data-theme="light"] .mobile-bottom-nav {
+    background: rgba(255, 255, 255, 0.82);
+    border-top-color: rgba(0, 0, 0, 0.12);
+}
+
+/* 移动端关掉毛玻璃：WebView 里 backdrop-filter 是每帧重算的高斯模糊，
+ * 滚动或切页时表现为闪烁/抖动（用户感知就是"底部导航不稳定"）。
+ * 换成接近不透明的实色，视觉差异极小，但省掉整层合成开销。 */
+@media (max-width: 1024px) {
+    .mobile-bottom-nav {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: rgba(20, 22, 30, 0.985);
+    }
+    html.theme-light .mobile-bottom-nav,
+    html[data-theme="light"] .mobile-bottom-nav {
+        background: rgba(250, 251, 253, 0.985);
+    }
+}
+
+/* 桌面宽度下不显示。
+ * 但独立移动模板（body.is-mobile-page）必须例外：
+ * 折叠屏/大屏设备 CSS 宽度会远超 769（实测 2064×3096 @400dpi ≈ 825 CSS px），
+ * 一刀切隐藏会让移动页永远看不到底部导航。
+ * 这些模板本来就是路由按 UA 选出来的移动专用页，不会出现在桌面浏览场景。
+ *
+ * 注意：PC 布局（body.app-shell-pc）**不加底部导航** ——
+ * 大屏已经有顶部横向导航，再加一条底部栏是重复且占空间。 */
+@media (min-width: 769px) {
+    body:not(.is-mobile-page) .mobile-bottom-nav { display: none; }
+}
+
+.mobile-bottom-nav-items {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 4px;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    overflow: visible;
+}
+
+.mobile-bottom-nav-item,
+.mobile-bottom-more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    width: 100%;
+    padding: 3px 2px;
+    color: var(--text3, #6b7a94);
+    font: inherit;
+    font-size: 10px;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color .18s, background .18s, transform .12s;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+}
+.mobile-bottom-nav-item .nav-icon,
+.mobile-bottom-more .nav-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.mobile-bottom-nav-item .nav-icon img,
+.mobile-bottom-more .nav-icon img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+.mobile-bottom-nav-item.active,
+.mobile-bottom-nav-item[aria-current="page"],
+.mobile-bottom-more.active,
+.mobile-bottom-more[aria-current="page"] {
+    color: var(--accent, #4f9dff);
+    background: var(--accent-soft, rgba(79, 157, 255, 0.12));
+}
+.mobile-bottom-nav-item:active,
+.mobile-bottom-more:active { transform: scale(.94); }
+
+.mobile-more-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1250;
+    background: rgba(0, 0, 0, .38);
+}
+.mobile-more-backdrop[hidden],
+.mobile-more-panel[hidden] { display: none !important; }
+.mobile-more-panel {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 1251;
+    padding: 16px;
+    border: 1px solid var(--border, rgba(255, 255, 255, .12));
+    border-radius: 16px;
+    background: var(--bg2, #20242d);
+    box-shadow: 0 -16px 48px rgba(0, 0, 0, .38);
+}
+.mobile-more-title { margin-bottom: 10px; font-size: 14px; font-weight: 650; color: var(--text, #eee); }
+.mobile-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mobile-more-grid a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--glass, rgba(255, 255, 255, .06));
+    color: var(--text, #eee);
+    text-decoration: none;
+    font-size: 14px;
+}
+.mobile-more-grid img { width: 22px; height: 22px; }
+
+/* 内容区给底栏留位（含安全区），避免最后一行被遮住 */
+@media (max-width: 768px) {
+    .main-area { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    body.has-mobile-nav { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    @supports (selector(:has(*))) {
+        .main-area:has(.bilibili-layout) { padding-bottom: 0; }
+    }
+}

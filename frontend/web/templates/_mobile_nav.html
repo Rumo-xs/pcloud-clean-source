@@ -1,0 +1,75 @@
+{# 移动端底部导航（全局唯一 DOM）
+   使用：{% include "_mobile_nav.html" %}
+   高亮：layout_inline.js 按 data-path 匹配 location.pathname，无需各页写脚本。
+   项的顺序即展示顺序；新增一级入口只改这里。 #}
+<nav class="mobile-bottom-nav">
+    <div class="mobile-bottom-nav-items">
+        <a href="/video" class="mobile-bottom-nav-item" data-path="/video">
+            <span class="nav-icon"><img src="/icons/nav_video.svg" alt="影视"></span>
+            <span>影视</span>
+        </a>
+        <a href="/player/swipe" class="mobile-bottom-nav-item" data-path="/player/swipe">
+            <span class="nav-icon"><img src="/icons/nav_swipe.svg" alt="刷视频"></span>
+            <span>刷视频</span>
+        </a>
+        <a href="/books" class="mobile-bottom-nav-item" data-path="/books">
+            <span class="nav-icon"><img src="/icons/nav_books.svg" alt="书城"></span>
+            <span>书城</span>
+        </a>
+        <a href="/music" class="mobile-bottom-nav-item" data-path="/music">
+            <span class="nav-icon"><img src="/icons/nav_music.svg" alt="音乐"></span>
+            <span>音乐</span>
+        </a>
+        <a href="/file" class="mobile-bottom-nav-item" data-path="/file">
+            <span class="nav-icon"><img src="/icons/nav_files.svg" alt="文件"></span>
+            <span>文件</span>
+        </a>
+        <button type="button" class="mobile-bottom-more" id="mobile-more-toggle" onclick="toggleMobileMore()" aria-expanded="false" aria-controls="mobile-more-panel">
+            <span class="nav-icon"><img src="/icons/ic_menu.svg" alt="更多"></span>
+            <span>更多</span>
+        </button>
+    </div>
+</nav>
+<div class="mobile-more-backdrop" id="mobile-more-backdrop" hidden onclick="toggleMobileMore(false)"></div>
+<div class="mobile-more-panel" id="mobile-more-panel" hidden aria-label="更多导航">
+    <div class="mobile-more-title">更多</div>
+    <div class="mobile-more-grid">
+        <a href="/series"><img src="/icons/nav_series.svg" alt=""><span>系列</span></a>
+        <a href="/gallery"><img src="/icons/nav_gallery.svg" alt=""><span>图库</span></a>
+        <a href="/comics"><img src="/icons/nav_comics.svg" alt=""><span>漫画</span></a>
+        <a href="/settings"><img src="/icons/nav_settings.svg" alt=""><span>设置</span></a>
+    </div>
+</div>
+<script>
+/* 当前页高亮：主入口按前缀匹配；二级入口统一高亮“更多”。 */
+(function () {
+    var p = location.pathname;
+    var items = document.querySelectorAll('.mobile-bottom-nav-item');
+    for (var i = 0; i < items.length; i++) {
+        var t = items[i].getAttribute('data-path') || '';
+        if (t && (p === t || p.indexOf(t + '/') === 0)) {
+            items[i].classList.add('active');
+            items[i].setAttribute('aria-current', 'page');
+        }
+    }
+    var more = document.getElementById('mobile-more-toggle');
+    var moreRoots = ['/series', '/gallery', '/comics', '/settings'];
+    if (more && moreRoots.some(function (root) { return p === root || p.indexOf(root + '/') === 0; })) {
+        more.classList.add('active');
+        more.setAttribute('aria-current', 'page');
+    }
+})();
+function toggleMobileMore(force) {
+    var panel = document.getElementById('mobile-more-panel');
+    var backdrop = document.getElementById('mobile-more-backdrop');
+    var toggle = document.getElementById('mobile-more-toggle');
+    if (!panel || !backdrop || !toggle) return;
+    var show = typeof force === 'boolean' ? force : panel.hidden;
+    panel.hidden = !show;
+    backdrop.hidden = !show;
+    toggle.setAttribute('aria-expanded', String(show));
+}
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') toggleMobileMore(false);
+});
+</script>

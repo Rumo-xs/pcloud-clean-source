@@ -1,0 +1,19 @@
+HEAD blob  : <APP_ROOT>\deliverables\software-company\ts-migration-baseline\pre-migration-originals\_orig_gallery.js
+HEAD sha256: 195bea37a1a5c056426bab87812e0a0cd7ee77e21841ff7399a94edd83905be6  size=481
+disk sha256: cfc34246b49eaf8e10249189058a05fe2b2e6d17afbc15f6b45a582a830f437e  size=493
+disk == HEAD(blob): False
+
+--- HEAD blob content (utf-8) ---
+async function loadGallery() {
+    const res = await fetch('/api/gallery/list');
+    const images = await res.json();
+    const container = document.getElementById('gallery-container');
+    container.innerHTML = '';
+    images.forEach(img => {
+        const el = document.createElement('img');
+        el.src = `/api/gallery/image?path=${encodeURIComponent(img.path)}`;
+        el.style.width = '200px';
+        el.style.margin = '5px';
+        container.appendChild(el);
+    });
+}

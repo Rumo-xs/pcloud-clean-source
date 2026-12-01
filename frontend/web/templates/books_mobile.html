@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+<script>
+/* 早期主题判定：这些模板的 <html> 曾硬编码 class="theme-dark"，导致切到亮色后进来又变深色。
+   必须在 <head> 最前执行，避免先画深色再翻白（闪一下）。 */
+(function () {
+    try {
+        var m = document.cookie.match(/(?:^|; )pcloud_theme=([^;]+)/);
+        var t = m ? decodeURIComponent(m[1])
+                  : (localStorage.getItem('pcloud:theme') || localStorage.getItem('theme') || 'dark');
+        if (t === 'system') {
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                ? 'dark' : 'light';
+        }
+        var h = document.documentElement;
+        h.classList.remove('theme-dark', 'theme-light');
+        h.classList.add(t === 'light' ? 'theme-light' : 'theme-dark');
+        h.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    } catch (e) { /* 隐私模式等，保持默认深色 */ }
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>书城 - Smedia</title>
+    <link rel="icon" href="/icons/ic_book.svg">
+    <link href="{{ asset('/css/style.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/books_mobile.css') }}" rel="stylesheet">
+    {# 外部书源面板的样式由插件声明（head.json → ui.entries[role=books_source_panel].styles），
+       插件缺失时这里渲染为空，页面其余部分不受影响 #}
+    {% for u in plugin_assets('books_source_panel', 'style') %}<link href="{{ u }}" rel="stylesheet">{% endfor %}
+    <link href="{{ asset('/css/mobile_nav.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <!-- 统一移动端设计层（最后加载，覆盖上面各页样式） -->
+    <link href="{{ asset('/css/mobile_ui.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/accent_unify.css') }}" rel="stylesheet">
+<link href="{{ asset('/css/redesign.css') }}" rel="stylesheet">
+</head>
+<body class="is-mobile-page">
+    <!-- 顶部栏 -->
+    <header class="bm-header">
+        <span class="bm-title"><img src="/icons/ic_book.svg" alt="" style="width:20px;height:20px;">书城</span>
+        <div class="bm-mode" id="bm-mode">
+            <button class="bm-mode-tab active" data-mode="shelf">书架</button>
+            <button class="bm-mode-tab" data-mode="library">书库</button>
+            <button class="bm-mode-tab" data-mode="audio" title="有声书库">有声</button>
+            <button class="bm-mode-tab plugin-off" data-mode="plugin-books-source" data-plugin-entry="books_source" hidden></button>
+        </div>
+        <input type="text" class="bm-search" id="bm-search" placeholder="搜索书籍...">
+        <button type="button" class="bm-mobile-filter-toggle" id="bm-mobile-filter-toggle" onclick="toggleBooksMobileFilters()" aria-expanded="false" title="筛选与排序">
+            <img src="/icons/ic_filter.svg" alt="筛选">
+        </button>
+    </header>
+
+    <!-- 书架模式 -->
+    <div id="bm-shelf-view">
+        <!-- 分类横滑 -->
+        <div class="bm-tabs" id="bm-tabs"></div>
+
+        <!-- 筛选条 -->
+        <div class="bm-filter">
+            <select id="bm-status">
+                <option value="">全部状态</option>
+                <option value="已读">已读</option>
+                <option value="在读">在读</option>
+                <option value="想读">想读</option>
+            </select>
+            <select id="bm-sort">
+                <option value="title">按标题</option>
+                <option value="rating">按评分</option>
+                <option value="status">按状态</option>
+                <option value="added">按添加时间</option>
+            </select>
+        </div>
+
+        <!-- 书籍网格 -->
+        <div class="bm-grid" id="bm-grid"></div>
+    </div>
+
+    <!-- 书库模式：类型/排序筛选 + 表格 -->
+    <div id="bm-library-view" style="display:none;">
+        <div class="bm-filter">
+            <select id="bm-lib-genre">
+                <option value="">全部类型</option>
+            </select>
+            <select id="bm-lib-sort">
+                <option value="title">按书名</option>
+                <option value="author">按作者</option>
+                <option value="modified">按修改时间</option>
+            </select>
+        </div>
+        <div class="bm-lib-wrap">
+            <table class="bm-lib-table">
+                <thead>
+                    <tr>
+                        <th class="bm-lib-th-type">标签</th>
+                        <th class="bm-lib-th-title">书名</th>
+                        <th class="bm-lib-th-author">作者</th>
+                    </tr>
+                </thead>
+                <tbody id="bm-lib-tbody"></tbody>
+            </table>
+        </div>
+        <div class="bm-lib-pager" id="bm-lib-pager">
+            <button class="bm-pager-btn" id="bm-lib-prev">上一页</button>
+            <span class="bm-pager-info">第 <b id="bm-lib-cur">1</b> / <b id="bm-lib-pages">1</b> 页</span>
+            <button class="bm-pager-btn" id="bm-lib-next">下一页</button>
+            <span class="bm-pager-jump">
+                <input type="number" id="bm-lib-input" min="1" value="1">
+                <button class="bm-pager-btn" id="bm-lib-jump">跳页</button>
+            </span>
+        </div>
+    </div>
+
+    <!-- 有声书库模式：表格展示 mtxt 有声书 -->
+    <div id="bm-audio-view" style="display:none;">
+        <div class="bm-filter">
+            <select id="bm-audio-type">
+                <option value="">全部</option>
+                <option value="book">目录书</option>
+                <option value="file">单本</option>
+            </select>
+            <select id="bm-audio-sort">
+                <option value="title">按书名</option>
+                <option value="duration">按时长</option>
+                <option value="created">按添加时间</option>
+            </select>
+        </div>
+        <div class="bm-lib-wrap">
+            <table class="bm-lib-table">
+                <thead>
+                    <tr>
+                        <th class="bm-lib-th-type">类型</th>
+                        <th class="bm-lib-th-title">有声书</th>
+                        <th class="bm-lib-th-author">时长</th>
+                    </tr>
+                </thead>
+                <tbody id="bm-audio-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 外部书源面板挂载点：DOM 由插件脚本注入，插件缺失时整块为空且隐藏 -->
+    <div id="plugin-books-source-view" style="display:none"></div>
+
+    <!-- 底部浮动按钮 -->
+    <button class="bm-fab" id="bm-fab">+</button>
+
+    <!-- 遮罩 -->
+    <div class="bm-mask" id="bm-mask"></div>
+
+    <!-- 底部操作菜单 -->
+    <div class="bm-sheet" id="bm-sheet">
+        <div class="bm-sheet-item" data-act="open"><img src="/icons/ic_book.svg" alt="" class="icon-md">打开阅读</div>
+        <div class="bm-sheet-item" data-act="edit"><img src="/icons/ic_edit.svg" alt="" class="icon-md">编辑状态</div>
+        <div class="bm-sheet-item" data-act="favorite"><img src="/icons/ic_star.svg" alt="" class="icon-md">收藏</div>
+        <div class="bm-sheet-item danger" data-act="remove"><img src="/icons/ic_delete.svg" alt="" class="icon-md">从书架移除</div>
+        <div class="bm-sheet-cancel" data-act="cancel">取消</div>
+    </div>
+
+    <!-- 添加书籍弹窗 -->
+    <div class="bm-modal-mask" id="bm-add-modal">
+        <div class="bm-modal">
+            <div class="bm-modal-head">
+                <span>添加书籍</span>
+                <button class="bm-modal-close" data-close="bm-add-modal">×</button>
+            </div>
+            <div class="bm-modal-body">
+                <input type="text" class="bm-input" id="bm-add-search" placeholder="搜索..." style="margin-bottom:10px;">
+                <div class="bm-field">
+                    <label class="bm-label">目标分类</label>
+                    <select class="bm-select" id="bm-add-category"></select>
+                </div>
+                <div class="bm-field">
+                    <label class="bm-label">阅读状态</label>
+                    <div class="bm-options" id="bm-add-status">
+                        <button class="bm-opt active" data-s="在读">在读</button>
+                        <button class="bm-opt" data-s="想读">想读</button>
+                        <button class="bm-opt" data-s="已读">已读</button>
+                    </div>
+                </div>
+                <div class="bm-add-list" id="bm-add-list"></div>
+            </div>
+            <div class="bm-modal-foot">
+                <button class="bm-btn bm-btn-cancel" data-close="bm-add-modal">取消</button>
+                <button class="bm-btn bm-btn-primary" id="bm-add-confirm">添加选中</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建分类弹窗 -->
+    <div class="bm-modal-mask" id="bm-cat-modal">
+        <div class="bm-modal">
+            <div class="bm-modal-head">
+                <span>创建分类</span>
+                <button class="bm-modal-close" data-close="bm-cat-modal">×</button>
+            </div>
+            <div class="bm-modal-body">
+                <div class="bm-field">
+                    <label class="bm-label">分类名称</label>
+                    <input type="text" class="bm-input" id="bm-cat-name" placeholder="请输入分类名称">
+                </div>
+                <div class="bm-field">
+                    <label class="bm-label">分类图标</label>
+                    <input type="text" class="bm-input" id="bm-cat-icon" placeholder="图标名称（可选）">
+                </div>
+            </div>
+            <div class="bm-modal-foot">
+                <button class="bm-btn bm-btn-cancel" data-close="bm-cat-modal">取消</button>
+                <button class="bm-btn bm-btn-primary" id="bm-cat-confirm">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑状态弹窗 -->
+    <div class="bm-modal-mask" id="bm-status-modal">
+        <div class="bm-modal">
+            <div class="bm-modal-head">
+                <span>编辑状态</span>
+                <button class="bm-modal-close" data-close="bm-status-modal">×</button>
+            </div>
+            <div class="bm-modal-body">
+                <div class="bm-field">
+                    <label class="bm-label">阅读状态</label>
+                    <div class="bm-options" id="bm-status-options">
+                        <button class="bm-opt" data-s="在读">在读</button>
+                        <button class="bm-opt" data-s="想读">想读</button>
+                        <button class="bm-opt" data-s="已读">已读</button>
+                    </div>
+                </div>
+                <div class="bm-field">
+                    <label class="bm-label">评分</label>
+                    <div class="bm-options" id="bm-rating-options">
+                        <button class="bm-opt" data-r="1">1</button>
+                        <button class="bm-opt" data-r="2">2</button>
+                        <button class="bm-opt" data-r="3">3</button>
+                        <button class="bm-opt" data-r="4">4</button>
+                        <button class="bm-opt" data-r="5">5</button>
+                    </div>
+                </div>
+            </div>
+            <div class="bm-modal-foot">
+                <button class="bm-btn bm-btn-cancel" data-close="bm-status-modal">取消</button>
+                <button class="bm-btn bm-btn-primary" id="bm-status-confirm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ asset('/js/csrf_guard.js') }}"></script>
+    <script src="{{ asset('/js/utils.js') }}"></script>
+    {# 外部书源面板脚本（必须早于 books_mobile.js：后者要读 window.WaiwuBooks） #}
+    {% for u in plugin_assets('books_source_panel', 'script') %}<script src="{{ u }}"></script>{% endfor %}
+    <script src="{{ asset('/js/books_mobile.js') }}"></script>
+
+    <!-- 底部导航：切换主界面 -->
+    {% include "_mobile_nav.html" %}
+</body>
+</html>

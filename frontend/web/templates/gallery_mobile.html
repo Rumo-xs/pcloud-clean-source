@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+<script>
+/* 早期主题判定：这些模板的 <html> 曾硬编码 class="theme-dark"，导致切到亮色后进来又变深色。
+   必须在 <head> 最前执行，避免先画深色再翻白（闪一下）。 */
+(function () {
+    try {
+        var m = document.cookie.match(/(?:^|; )pcloud_theme=([^;]+)/);
+        var t = m ? decodeURIComponent(m[1])
+                  : (localStorage.getItem('pcloud:theme') || localStorage.getItem('theme') || 'dark');
+        if (t === 'system') {
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                ? 'dark' : 'light';
+        }
+        var h = document.documentElement;
+        h.classList.remove('theme-dark', 'theme-light');
+        h.classList.add(t === 'light' ? 'theme-light' : 'theme-dark');
+        h.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    } catch (e) { /* 隐私模式等，保持默认深色 */ }
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>图库 - Smedia</title>
+    <link rel="icon" href="/icons/nav_gallery.svg">
+    <style>
+    /* ===== 图库移动端样式（内联，避免额外请求）===== */
+    :root {
+        --gl-bg: #0a0e17;
+        --gl-bg2: #111827;
+        --gl-card: #141b2d;
+        --gl-border: #2d3748;
+        --gl-accent: #6366f1;
+        --gl-text: #f9fafb;
+        --gl-text2: #9ca3af;
+        --gl-text3: #6b7280;
+        --gl-danger: #f85149;
+        --gl-glass: rgba(255,255,255,0.05);
+        --gl-glass2: rgba(255,255,255,0.09);
+        --gl-safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    html.theme-light {
+        --gl-bg: #eaf1fc;   /* 浅色背景改淡蓝白，玻璃才有颜色可折射 */
+        --gl-bg2: #ffffff;
+        --gl-card: #ffffff;
+        --gl-border: #dfe8f5;
+        --gl-text: #16263f;
+        --gl-text2: #5b6b85;
+        --gl-text3: #8a97ad;
+        --gl-glass: rgba(30,64,124,0.06);
+        --gl-glass2: rgba(30,64,124,0.11);
+    }
+    html.theme-light body {
+        background-color: #eaf1fc;
+        background-image:
+            radial-gradient(55% 45% at 12% 8%, rgba(59,130,246,0.30) 0%, rgba(59,130,246,0.08) 55%, transparent 100%),
+            radial-gradient(50% 42% at 88% 14%, rgba(34,211,238,0.26) 0%, rgba(34,211,238,0.08) 60%, transparent 100%),
+            radial-gradient(55% 50% at 70% 95%, rgba(124,111,247,0.22) 0%, transparent 100%);
+        background-attachment: fixed;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+        background: var(--gl-bg);
+        color: var(--gl-text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        min-height: 100vh;
+        padding-bottom: calc(var(--gl-safe-b) + 76px);
+    }
+
+    /* 顶部栏 */
+    .gl-header {
+        position: sticky; top: 0; z-index: 100;
+        background: var(--gl-bg2);
+        border-bottom: 1px solid var(--gl-border);
+        backdrop-filter: blur(12px);
+    }
+    .gl-header-top {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 12px;
+    }
+    .gl-back {
+        width: 34px; height: 34px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--gl-glass); border: 1px solid var(--gl-border);
+        border-radius: 10px; color: var(--gl-text); font-size: 18px; cursor: pointer;
+    }
+    .gl-title {
+        flex: 1; min-width: 0; font-size: 17px; font-weight: 700;
+        display: flex; align-items: center; gap: 6px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .gl-title img { width: 20px; height: 20px; flex-shrink: 0; }
+    .gl-iconbtn {
+        width: 34px; height: 34px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--gl-glass); border: 1px solid var(--gl-border);
+        border-radius: 10px; cursor: pointer;
+    }
+    .gl-iconbtn img { width: 18px; height: 18px; }
+    .gl-search {
+        margin: 0 12px 10px;
+        padding: 9px 14px;
+        background: var(--gl-glass);
+        border: 1px solid var(--gl-border); border-radius: 999px;
+        color: var(--gl-text); font-size: 14px; width: calc(100% - 24px);
+    }
+    .gl-search::placeholder { color: var(--gl-text3); }
+    .gl-search:focus { outline: none; border-color: var(--gl-accent); }
+
+    /* 相册横滑 */
+    .gl-albums {
+        display: flex; gap: 8px; padding: 10px 12px;
+        overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--gl-border);
+        background: var(--gl-bg);
+    }
+    .gl-albums::-webkit-scrollbar { display: none; }
+    .gl-album {
+        flex-shrink: 0; padding: 7px 14px; border-radius: 999px;
+        font-size: 13px; color: var(--gl-text2);
+        background: var(--gl-glass); border: 1px solid transparent; cursor: pointer;
+        white-space: nowrap; display: flex; align-items: center; gap: 5px;
+    }
+    .gl-album.active { background: var(--gl-accent); color: #fff; }
+    .gl-album .cnt { font-size: 11px; opacity: 0.7; }
+
+    /* 子标题 */
+    .gl-subtitle {
+        padding: 8px 14px 2px; font-size: 12px; color: var(--gl-text3);
+        display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* 图片网格 */
+    .gl-grid {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 4px;
+    }
+    .gl-card { position: relative; aspect-ratio: 1; overflow: hidden; cursor: pointer; }
+    .gl-card img {
+        width: 100%; height: 100%; object-fit: cover; display: block; background: var(--gl-bg2);
+    }
+    .gl-check {
+        position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+        border-radius: 50%; border: 2px solid rgba(255,255,255,0.8);
+        background: rgba(0,0,0,0.35); display: none;
+        align-items: center; justify-content: center; z-index: 2;
+    }
+    .gl-card.selecting .gl-check { display: flex; }
+    .gl-card.selected .gl-check { background: var(--gl-accent); border-color: var(--gl-accent); }
+    .gl-card.selected .gl-check::after {
+        content: '✓'; color: #fff; font-size: 13px; font-weight: 700;
+    }
+    .gl-card.selected img { filter: brightness(0.7); }
+
+    /* 空状态 */
+    .gl-empty {
+        text-align: center; padding: 70px 20px; color: var(--gl-text3); font-size: 14px;
+    }
+    .gl-empty img { opacity: 0.5; margin-bottom: 12px; }
+
+    /* 底部浮动按钮 */
+    .gl-fab {
+        position: fixed; right: 16px; bottom: calc(var(--gl-safe-b) + 78px); z-index: 90;
+        width: 54px; height: 54px; border-radius: 50%; border: none;
+        background: linear-gradient(135deg, var(--gl-accent), #22d3ee); color: #fff;
+        font-size: 24px; cursor: pointer; box-shadow: 0 6px 20px rgba(99,102,241,0.45);
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    /* 批量操作栏 */
+    .gl-batch {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 95;
+        background: var(--gl-bg2); border-top: 1px solid var(--gl-border);
+        padding: 10px 14px calc(var(--gl-safe-b) + 10px);
+        display: none; gap: 8px; align-items: center;
+    }
+    .gl-batch.show { display: flex; }
+    .gl-batch-info { flex: 1; font-size: 13px; color: var(--gl-text2); }
+    .gl-batch-info b { color: var(--gl-text); }
+    .gl-batch-btn {
+        padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; border: none; cursor: pointer;
+    }
+    .gl-batch-btn.ghost { background: var(--gl-glass); color: var(--gl-text2); }
+    .gl-batch-btn.danger { background: var(--gl-danger); color: #fff; }
+
+    /* 底部操作菜单 */
+    .gl-mask {
+        position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,0.5);
+        opacity: 0; visibility: hidden; transition: all 0.25s;
+    }
+    .gl-mask.open { opacity: 1; visibility: visible; }
+    .gl-sheet {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
+        background: var(--gl-card); border-radius: 16px 16px 0 0;
+        padding: 8px 0 calc(var(--gl-safe-b) + 8px);
+        transform: translateY(100%); transition: transform 0.25s ease; box-shadow: 0 -8px 30px rgba(0,0,0,0.4);
+    }
+    .gl-sheet.open { transform: translateY(0); }
+    .gl-sheet-item {
+        padding: 14px 20px; font-size: 15px; color: var(--gl-text);
+        display: flex; align-items: center; gap: 10px; cursor: pointer;
+    }
+    .gl-sheet-item:active { background: var(--gl-glass); }
+    .gl-sheet-item.danger { color: var(--gl-danger); }
+    .gl-sheet-cancel {
+        padding: 14px; font-size: 15px; color: var(--gl-text2); text-align: center;
+        border-top: 1px solid var(--gl-border); margin-top: 6px; cursor: pointer;
+    }
+
+    /* 弹窗 */
+    .gl-modal-mask {
+        position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.55);
+        display: flex; align-items: center; justify-content: center;
+        opacity: 0; visibility: hidden; transition: all 0.2s;
+    }
+    .gl-modal-mask.open { opacity: 1; visibility: visible; }
+    .gl-modal {
+        width: 86%; max-width: 400px; background: var(--gl-bg2);
+        border: 1px solid var(--gl-border); border-radius: 16px; overflow: hidden;
+        transform: scale(0.95); transition: transform 0.2s;
+    }
+    .gl-modal-mask.open .gl-modal { transform: scale(1); }
+    .gl-modal-head {
+        padding: 14px 16px; background: var(--gl-glass); border-bottom: 1px solid var(--gl-border);
+        display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 700;
+    }
+    .gl-modal-close {
+        background: var(--gl-glass); border: none; border-radius: 8px;
+        color: var(--gl-text2); font-size: 15px; width: 28px; height: 28px; cursor: pointer;
+    }
+    .gl-modal-body { padding: 16px; max-height: 60vh; overflow-y: auto; }
+    .gl-field { margin-bottom: 14px; }
+    .gl-label { font-size: 13px; color: var(--gl-text2); margin-bottom: 6px; display: block; }
+    .gl-list { display: flex; flex-direction: column; gap: 8px; }
+    .gl-opt {
+        padding: 12px 14px; border-radius: 10px; font-size: 14px;
+        background: var(--gl-glass); border: 1px solid var(--gl-border); color: var(--gl-text);
+        cursor: pointer; text-align: left;
+    }
+    .gl-opt:active { background: var(--gl-glass2); }
+    .gl-modal-foot {
+        padding: 12px 16px; background: var(--gl-glass); border-top: 1px solid var(--gl-border);
+        display: flex; gap: 10px; justify-content: flex-end;
+    }
+    .gl-btn {
+        padding: 9px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; border: none; cursor: pointer;
+    }
+    .gl-btn-cancel { background: var(--gl-glass2); color: var(--gl-text2); }
+    .gl-btn-primary { background: linear-gradient(135deg, var(--gl-accent), #22d3ee); color: #fff; }
+
+    .gl-input {
+        width: 100%; padding: 10px 12px; background: var(--gl-glass);
+        border: 1px solid var(--gl-border); border-radius: 10px; color: var(--gl-text); font-size: 14px;
+    }
+    .gl-input:focus { outline: none; border-color: var(--gl-accent); }
+
+    /* 轻提示 */
+    .gl-toast {
+        position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+        background: rgba(0,0,0,0.8); color: #fff; padding: 10px 18px;
+        border-radius: 999px; font-size: 14px; z-index: 400; transition: opacity .3s;
+    }
+
+    /* Lightbox */
+    .gl-lightbox {
+        position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,0.95);
+        display: none; align-items: center; justify-content: center;
+    }
+    .gl-lightbox.show { display: flex; }
+    .gl-lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.2s ease; }
+    .gl-lb-close {
+        position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; z-index: 2;
+        background: rgba(255,255,255,0.1); border: none; border-radius: 50%; color: #fff; font-size: 18px; cursor: pointer;
+    }
+    .gl-lb-nav {
+        position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px;
+        background: rgba(255,255,255,0.1); border: none; border-radius: 50%; color: #fff; font-size: 20px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .gl-lb-nav.prev { left: 10px; }
+    .gl-lb-nav.next { right: 10px; }
+    .gl-lb-cap {
+        position: absolute; bottom: 20px; left: 0; right: 0; text-align: center;
+        color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    }
+    .gl-lb-tools {
+        position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%);
+        display: flex; gap: 12px; background: rgba(255,255,255,0.08);
+        backdrop-filter: blur(10px); padding: 10px 16px; border-radius: 30px; z-index: 2;
+    }
+    .gl-lb-tools .tip { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.1);
+        display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .gl-lb-tools .tip img { width: 18px; height: 18px; filter: invert(1); }
+    /* 底部导航：用图库自身令牌着色（本页无 --bg2/--accent 等通用令牌） */
+    .mobile-bottom-nav {
+        background: var(--gl-bg2);
+        border-top-color: var(--gl-border);
+    }
+    .mobile-bottom-nav-item { color: var(--gl-text3); }
+    .mobile-bottom-nav-item.active { color: var(--gl-accent); background: var(--gl-glass2); }
+
+    /* ===== Liquid Glass 液态玻璃增强层（同全站 glass_global.css 手法） ===== */
+    .gl-header {
+        background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.035));
+        backdrop-filter: blur(22px) saturate(180%);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+        border-bottom: 1px solid transparent;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 8px 26px rgba(0,0,0,0.26);
+    }
+    .gl-header::after {
+        content: '';
+        position: absolute;
+        left: 8%; right: 8%; bottom: -1px; height: 1px;
+        background: linear-gradient(90deg, transparent 0%, var(--gl-accent) 30%, #7c6ff7 70%, transparent 100%);
+        opacity: 0.8; pointer-events: none;
+    }
+    html.theme-light .gl-header {
+        background: linear-gradient(180deg, rgba(255,255,255,0.68), rgba(255,255,255,0.40));
+        backdrop-filter: blur(24px) saturate(220%);
+        -webkit-backdrop-filter: blur(24px) saturate(220%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(30,64,124,0.12), 0 8px 26px rgba(30,64,124,0.14);
+    }
+    .gl-back, .gl-iconbtn {
+        background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+        border-color: rgba(255,255,255,0.10);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 1px rgba(0,0,0,0.10);
+    }
+    .gl-search {
+        background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03));
+        border: 1px solid rgba(255,255,255,0.10);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 1px rgba(0,0,0,0.12);
+    }
+    .gl-search:focus {
+        border-color: var(--gl-accent);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 0 0 3px rgba(99,102,241,0.18), 0 0 18px rgba(99,102,241,0.16);
+    }
+    .gl-albums {
+        background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015));
+        border-bottom-color: rgba(255,255,255,0.09);
+    }
+    .gl-album {
+        background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+        border: 1px solid rgba(255,255,255,0.10);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 1px rgba(0,0,0,0.10);
+    }
+    .gl-album.active {
+        background: linear-gradient(135deg, var(--gl-accent), #22d3ee, #7c6ff7);
+        border-color: transparent;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.38), 0 4px 14px rgba(99,102,241,0.40);
+    }
+    .gl-fab {
+        background: linear-gradient(135deg, var(--gl-accent), #22d3ee, #7c6ff7);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 8px 24px rgba(99,102,241,0.55), 0 2px 6px rgba(0,0,0,0.30);
+    }
+    .gl-fab::before {
+        content: '';
+        position: absolute; top: 5px; left: 12px; right: 12px; height: 18px; border-radius: 50%;
+        background: linear-gradient(180deg, rgba(255,255,255,0.55), transparent); pointer-events: none;
+    }
+    .gl-batch {
+        background: linear-gradient(180deg, rgba(36,40,50,0.88), rgba(16,20,28,0.95));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        border-top-color: transparent;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 -8px 28px rgba(0,0,0,0.30);
+    }
+    .gl-batch-btn.ghost {
+        background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+    }
+    .gl-sheet {
+        background: linear-gradient(180deg, rgba(23,30,42,0.94), rgba(13,18,28,0.97));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        border: 1px solid rgba(255,255,255,0.09);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 -10px 34px rgba(0,0,0,0.45);
+    }
+    .gl-sheet::before {
+        content: '';
+        position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+        background: linear-gradient(90deg, transparent 0%, var(--gl-accent) 35%, #7c6ff7 70%, transparent 100%);
+        pointer-events: none;
+    }
+    .gl-modal {
+        background: linear-gradient(180deg, rgba(23,30,42,0.92), rgba(13,18,28,0.96));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        border: 1px solid rgba(255,255,255,0.09);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 20px 60px rgba(0,0,0,0.55);
+    }
+    .gl-modal-head, .gl-modal-foot {
+        background: rgba(255,255,255,0.05);
+        border-color: rgba(255,255,255,0.09);
+    }
+    .gl-opt, .gl-input {
+        background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+        border-color: rgba(255,255,255,0.09);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+    }
+    .gl-input:focus {
+        border-color: var(--gl-accent);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 0 0 3px rgba(99,102,241,0.16);
+    }
+    .gl-btn-primary {
+        background: linear-gradient(135deg, var(--gl-accent), #22d3ee, #7c6ff7);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.40), 0 4px 14px rgba(99,102,241,0.30);
+    }
+    html.theme-light .gl-sheet,
+    html.theme-light .gl-modal {
+        background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(238,243,250,0.76));
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.98), inset 0 -1px 1px rgba(30,64,124,0.06), 0 20px 60px rgba(30,64,124,0.24);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .gl-fab::before { display: none; }
+    }
+    </style>
+    <link href="{{ asset('/css/mobile_nav.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <!-- 统一移动端设计层（最后加载，覆盖本页内联样式） -->
+    <link href="{{ asset('/css/mobile_ui.css') }}" rel="stylesheet">
+    <link href="{{ asset('/css/accent_unify.css') }}" rel="stylesheet">
+<link href="{{ asset('/css/redesign.css') }}" rel="stylesheet">
+</head>
+<body class="is-mobile-page">
+    <!-- 顶部栏 -->
+    <header class="gl-header">
+        <div class="gl-header-top">
+            <button class="gl-back" onclick="history.back()">‹</button>
+            <div class="gl-title" id="gl-title"><img src="/icons/nav_gallery.svg" alt="">图库</div>
+            <button class="gl-iconbtn" id="gl-more" title="更多" style="font-size:18px;color:var(--gl-text2);">⋯</button>
+            <button class="gl-iconbtn" id="gl-upload" title="上传"><img src="/icons/ic_upload.svg" alt=""></button>
+        </div>
+        <input type="text" class="gl-search" id="gl-search" placeholder="搜索图片...">
+    </header>
+
+    <!-- 相册横滑 -->
+    <div class="gl-albums" id="gl-albums"></div>
+
+    <!-- 子标题 -->
+    <div class="gl-subtitle"><span id="gl-subtitle-text">共 0 张</span></div>
+
+    <!-- 图片网格 -->
+    <div class="gl-grid" id="gl-grid"></div>
+
+    <!-- 底部浮动按钮 -->
+    <button class="gl-fab" id="gl-fab">+</button>
+
+    <!-- 批量操作栏 -->
+    <div class="gl-batch" id="gl-batch">
+        <div class="gl-batch-info">已选 <b id="gl-selected-count">0</b> 张</div>
+        <button class="gl-batch-btn ghost" id="gl-batch-move">移动</button>
+        <button class="gl-batch-btn ghost" id="gl-batch-clear">取消</button>
+        <button class="gl-batch-btn danger" id="gl-batch-delete">删除</button>
+    </div>
+
+    <!-- 遮罩 + 底部菜单 -->
+    <div class="gl-mask" id="gl-mask"></div>
+    <div class="gl-sheet" id="gl-sheet">
+        <div class="gl-sheet-item" id="gl-sheet-new">＋ 新建相册</div>
+        <div class="gl-sheet-item" id="gl-sheet-delete-in-here">删除当前相册</div>
+        <div class="gl-sheet-cancel" id="gl-sheet-cancel">取消</div>
+    </div>
+
+    <!-- 新建相册弹窗 -->
+    <div class="gl-modal-mask" id="gl-new-modal">
+        <div class="gl-modal">
+            <div class="gl-modal-head">
+                <span>新建相册</span>
+                <button class="gl-modal-close" data-close="gl-new-modal">×</button>
+            </div>
+            <div class="gl-modal-body">
+                <div class="gl-field">
+                    <label class="gl-label">相册名称</label>
+                    <input type="text" class="gl-input" id="gl-new-name" placeholder="请输入相册名称">
+                </div>
+            </div>
+            <div class="gl-modal-foot">
+                <button class="gl-btn gl-btn-cancel" data-close="gl-new-modal">取消</button>
+                <button class="gl-btn gl-btn-primary" id="gl-new-confirm">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 移动图片弹窗 -->
+    <div class="gl-modal-mask" id="gl-move-modal">
+        <div class="gl-modal">
+            <div class="gl-modal-head">
+                <span>移动图片</span>
+                <button class="gl-modal-close" data-close="gl-move-modal">×</button>
+            </div>
+            <div class="gl-modal-body">
+                <div class="gl-field"><label class="gl-label">选择目标相册</label></div>
+                <div class="gl-list" id="gl-move-list"></div>
+            </div>
+            <div class="gl-modal-foot">
+                <button class="gl-btn gl-btn-cancel" data-close="gl-move-modal">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片查看器 -->
+    <div class="gl-lightbox" id="gl-lightbox">
+        <button class="gl-lb-close" onclick="closeMobileLightbox()">✕</button>
+        <button class="gl-lb-nav prev" onclick="event.stopPropagation();mobileLbNav(-1)">‹</button>
+        <img id="gl-lb-img" src="" alt="" onclick="event.stopPropagation()">
+        <button class="gl-lb-nav next" onclick="event.stopPropagation();mobileLbNav(1)">›</button>
+        <div class="gl-lb-tools">
+            <div class="tip" id="gl-lb-zoom-in"><img src="/icons/ic_plus.svg" alt="放大"></div>
+            <div class="tip" id="gl-lb-zoom-out"><img src="/icons/ic_minus.svg" alt="缩小"></div>
+            <div class="tip" id="gl-lb-reset"><img src="/icons/ic_refresh.svg" alt="重置"></div>
+            <div class="tip" id="gl-lb-download"><img src="/icons/ic_download.svg" alt="下载"></div>
+        </div>
+        <div class="gl-lb-cap" id="gl-lb-cap"></div>
+    </div>
+
+    <script src="{{ asset('/js/csrf_guard.js') }}"></script>
+    <script src="{{ asset('/js/gallery_mobile.js') }}"></script>
+
+    <!-- 底部导航：切换主界面 -->
+    {% include "_mobile_nav.html" %}
+</body>
+</html>

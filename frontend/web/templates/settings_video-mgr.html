@@ -1,0 +1,1329 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 视频管理 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- 视频管理（合并转码、刮削、字幕） -->
+        <div class="settings-tab" id="tab-video-mgr">
+            <h1 class="page-title"><img src="/icons/ic_video.svg" alt="" class="icon-lg"> 视频管理</h1>
+            <p class="page-desc">管理视频转码、元数据刮削和字幕任务</p>
+            <!-- 子导航 -->
+            <div class="guaxiao-subnav">
+                <div class="guaxiao-subnav-item active" data-subtab="transcode" onclick="switchVideoMgrSubtab('transcode')">
+                    <span class="nav-icon"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"></span>格式转换
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="transcode-jobs" onclick="switchVideoMgrSubtab('transcode-jobs')">
+                    <span class="nav-icon"><img src="/icons/ic_clipboard.svg" alt="" class="icon-sm"></span>转码任务
+                    <span class="badge" id="video-mgr-jobs-badge" style="display:none;">0</span>
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="guaxiao" onclick="switchVideoMgrSubtab('guaxiao')">
+                    <span class="nav-icon"><img src="/icons/ic_video.svg" alt="" class="icon-sm"></span>刮削管理
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="subtitle" onclick="switchVideoMgrSubtab('subtitle')">
+                    <span class="nav-icon"><img src="/icons/ic_globe.svg" alt="" class="icon-sm"></span>字幕任务
+                </div>
+                <div class="guaxiao-subnav-item" data-subtab="playback" onclick="switchVideoMgrSubtab('playback')">
+                    <span class="nav-icon"><img src="/icons/ic_video.svg" alt="" class="icon-sm"></span>播放模式
+                </div>
+            </div>
+
+            <!-- 视频播放模式（独立子标签，全局所有播放页生效） -->
+            <div id="video-mgr-subtab-playback" style="display:none;">
+                <h1 class="page-title"><img src="/icons/ic_video.svg" alt="" class="icon-lg"> 播放模式</h1>
+                <p class="page-desc">选择视频播放通道，对之后打开的播放页生效</p>
+                <div class="settings-section" id="playback-mode-section">
+                    <div class="setting-row" style="align-items:flex-start;">
+                        <div class="setting-info">
+                            <div class="setting-name">视频播放通道</div>
+                            <div class="setting-desc">
+                                <b>WebRTC 直推</b>：NVDEC 硬解 + NVENC 硬编，帧级推流，延迟低、可实时调画质码率（默认推荐）；<b>原始视频流</b>：浏览器直连原文件播放，不经服务端转码，兼容性优先。<br>
+                                修改后对之后打开的播放页生效（各端即时读取本机设置）。
+                            </div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="pm-options">
+                                <label class="pm-opt" data-pm="webrtc">
+                                    <input type="radio" name="pcloud_playback_mode" value="webrtc">
+                                    <span class="pm-box"><span class="pm-name">WebRTC 直推</span><span class="pm-sub">默认 · 低延迟</span></span>
+                                </label>
+                                <label class="pm-opt" data-pm="direct">
+                                    <input type="radio" name="pcloud_playback_mode" value="direct">
+                                    <span class="pm-box"><span class="pm-name">原始视频流</span><span class="pm-sub">直连原文件</span></span>
+                                </label>
+                            </div>
+                            <div class="pm-saved" id="pm-saved" style="display:none;">✓ 已保存，播放页生效</div>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    .pm-options { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
+                    .pm-opt { position: relative; cursor: pointer; }
+                    .pm-opt input { position: absolute; opacity: 0; pointer-events: none; }
+                    .pm-box {
+                        display: flex; flex-direction: column; gap: 2px; padding: 10px 14px;
+                        border: 1px solid var(--border); border-radius: 8px;
+                        background: var(--card); transition: border-color .15s, box-shadow .15s;
+                    }
+                    .pm-opt:hover .pm-box { border-color: var(--border-strong); }
+                    .pm-opt input:checked + .pm-box { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+                    .pm-name { font-size: 13px; font-weight: 600; color: var(--text); }
+                    .pm-sub { font-size: 11px; color: var(--text3); }
+                    .pm-saved { font-size: 12px; color: var(--accent); margin-top: 6px; }
+                </style>
+                <script>
+                (function () {
+                    var MODE_KEY = 'pcloud_playback_mode';
+                    function curMode() {
+                        var m = null;
+                        try { m = localStorage.getItem(MODE_KEY); } catch (e) {}
+                        return (m === 'webrtc' || m === 'direct') ? m : 'webrtc';
+                    }
+                    function apply(m) {
+                        var radios = document.querySelectorAll('input[name="pcloud_playback_mode"]');
+                        for (var i = 0; i < radios.length; i++) {
+                            radios[i].checked = (radios[i].value === m);
+                        }
+                    }
+                    function bind() {
+                        var saved = document.getElementById('pm-saved');
+                        var opts = document.querySelectorAll('.pm-opt');
+                        for (var i = 0; i < opts.length; i++) {
+                            opts[i].addEventListener('click', function () {
+                                var input = this.querySelector('input');
+                                if (!input || input.checked) return;
+                                input.checked = true;
+                                try { localStorage.setItem(MODE_KEY, input.value); } catch (e) {}
+                                if (saved) { saved.style.display = 'block'; clearTimeout(saved._t); saved._t = setTimeout(function () { saved.style.display = 'none'; }, 2000); }
+                            });
+                        }
+                    }
+                    function boot() { apply(curMode()); bind(); }
+                    if (document.readyState === 'loading') {
+                        document.addEventListener('DOMContentLoaded', boot);
+                    } else { boot(); }
+                })();
+                </script>
+            </div>
+
+            <!-- 格式转换设置 -->
+            <div id="video-mgr-subtab-transcode">
+                <h1 class="page-title"><img src="/icons/ic_refresh.svg" alt="" class="icon-lg"> 视频格式转换</h1>
+                <p class="page-desc">配置视频转码的默认参数，受系统硬件资源和文件管理资源管控</p>
+
+                <div class="settings-section">
+                    <h2 class="section-title">基础设置</h2>
+                    
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">最大并发任务数</div>
+                            <div class="setting-desc">同时进行的转码任务数量，受 CPU 核心数限制</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="max_concurrent" onchange="saveTranscodeSetting('max_concurrent', this.value)">
+                                <option value="1">1 个</option>
+                                <option value="2">2 个</option>
+                                <option value="3">3 个</option>
+                                <option value="4">4 个</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">GPU 加速</div>
+                            <div class="setting-desc">启用后将使用显卡硬件加速转码（需支持 NVENC/QSV）</div>
+                            <div class="setting-gpu-info" id="gpu-info"></div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="switch">
+                                <input type="checkbox" id="gpu_enabled" onchange="saveTranscodeSetting('gpu_enabled', this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <h2 class="section-title">GPU 资源保护</h2>
+                    <p class="page-desc">限制转码对显卡的占用，避免转码时桌面和其它程序卡顿（仅在开启 GPU 加速后生效）</p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">启用资源保护</div>
+                            <div class="setting-desc">超限时挂起转码进程让出显卡时间片，转码会变慢但系统保持流畅</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="switch">
+                                <input type="checkbox" id="gpu_guard_enabled" onchange="saveTranscodeSetting('gpu_guard_enabled', this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">显卡占用率上限</div>
+                            <div class="setting-desc">超过该占用率时转码进程主动让出时间片；数值越低越流畅、转码越慢</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="gpu_util_limit" onchange="saveTranscodeSetting('gpu_util_limit', this.value)">
+                                <option value="50">50%（最保守，明显变慢）</option>
+                                <option value="65">65%（流畅优先）</option>
+                                <option value="80">80%（推荐，均衡）</option>
+                                <option value="95">95%（几乎不限制）</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">显存占用上限</div>
+                            <div class="setting-desc">整机显存超过该值时暂停转码等待释放；留 0 = 自动（显卡总显存的 60%）</div>
+                        </div>
+                        <div class="setting-control bitrate-input-wrap">
+                            <input type="number" id="gpu_mem_limit_mb" min="0" step="256" placeholder="0"
+                                   onchange="saveTranscodeSetting('gpu_mem_limit_mb', this.value)">
+                            <span class="unit">MB</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">GPU 转码并发上限</div>
+                            <div class="setting-desc">同时走显卡的转码路数（单路 4K 约需 850MB 显存），超出的任务排队等待</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="gpu_max_concurrent" onchange="saveTranscodeSetting('gpu_max_concurrent', this.value)">
+                                <option value="1">1 路（推荐）</option>
+                                <option value="2">2 路</option>
+                                <option value="3">3 路</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">实时状态</div>
+                            <div class="setting-desc" id="gpu-live-status">未获取</div>
+                        </div>
+                        <div class="setting-control">
+                            <button class="btn btn-secondary" onclick="refreshGpuStatus()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <h2 class="section-title">转码默认参数</h2>
+                    
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">默认输出格式</div>
+                            <div class="setting-desc">转码后生成的视频容器格式</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="default_output_format" onchange="saveTranscodeSetting('default_output_format', this.value)">
+                                <option value="mp4">MP4</option>
+                                <option value="mkv">MKV</option>
+                                <option value="mov">MOV</option>
+                                <option value="webm">WebM</option>
+                                <option value="avi">AVI</option>
+                                <option value="ts">TS</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">默认视频编码</div>
+                            <div class="setting-desc">视频压缩编码方式</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="default_codec" onchange="saveTranscodeSetting('default_codec', this.value)">
+                                <option value="libx264">H.264 (libx264)</option>
+                                <option value="libx265">H.265 (libx265)</option>
+                                <option value="copy">直接复制 (不重新编码)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">码率模式</div>
+                            <div class="setting-desc">目标码率的计算方式</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="default_bitrate_mode" onchange="saveTranscodeSetting('default_bitrate_mode', this.value); updateBitrateInput()">
+                                <option value="percent">原始码率百分比</option>
+                                <option value="value">指定码率值</option>
+                                <option value="crf">CRF 恒定质量（手动）</option>
+                                <option value="auto_crf">智能瘦身（动态CRF）</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">目标码率</div>
+                            <div class="setting-desc" id="bitrate_desc">原始码率的百分比</div>
+                        </div>
+                        <div class="setting-control bitrate-input-wrap">
+                            <input type="number" id="default_bitrate_value" value="100" 
+                                   onchange="saveTranscodeSetting('default_bitrate_value', this.value)">
+                            <span class="unit" id="bitrate_unit">%</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-row" id="slim_level_row" style="display:none;">
+                        <div class="setting-info">
+                            <div class="setting-name">瘦身档位</div>
+                            <div class="setting-desc">智能瘦身模式下的画质/体积平衡偏好</div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="default_slim_level" onchange="saveTranscodeSetting('default_slim_level', this.value)">
+                                <option value="light">轻量（画质优先，体积减少约40%）</option>
+                                <option value="standard">标准（平衡，体积减少约55%）</option>
+                                <option value="extreme">极致（体积优先，减少约70%）</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">默认输出位置</div>
+                            <div class="setting-desc">留空则输出到源文件所在目录</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="text" id="default_output_dir" placeholder="留空=源文件目录"
+                                   onchange="saveTranscodeSetting('default_output_dir', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">临时文件目录</div>
+                            <div class="setting-desc">继承元数据瘦身时的临时文件存放目录，留空则使用源文件所在目录。源盘空间不足时可指定其他盘符目录。</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="text" id="default_temp_dir" placeholder="留空=源文件目录"
+                                   onchange="saveTranscodeSetting('default_temp_dir', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-name">转换后删除源文件</div>
+                            <div class="setting-desc">转码成功后自动删除原始文件（请谨慎开启）</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="switch danger">
+                                <input type="checkbox" id="default_delete_source" onchange="saveTranscodeSetting('default_delete_source', this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section">
+                    <h2 class="section-title">支持的格式</h2>
+                    <div class="format-list">
+                        <span class="format-tag">MP4</span>
+                        <span class="format-tag">MKV</span>
+                        <span class="format-tag">MOV</span>
+                        <span class="format-tag">AVI</span>
+                        <span class="format-tag">FLV</span>
+                        <span class="format-tag">WMV</span>
+                        <span class="format-tag">MPEG</span>
+                        <span class="format-tag">MPG</span>
+                        <span class="format-tag">TS</span>
+                        <span class="format-tag">WebM</span>
+                        <span class="format-tag">M2TS</span>
+                        <span class="format-tag">3GP</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 转码任务列表 -->
+            <div id="video-mgr-subtab-transcode-jobs" style="display:none;">
+                <div class="jobs-header">
+                    <h1 class="page-title"><img src="/icons/ic_clipboard.svg" alt="" class="icon-lg"> 转码任务</h1>
+                    <div class="jobs-stats">
+                        <span class="stat-item"><span class="stat-dot running"></span>运行中 <b id="stat-running">0</b></span>
+                        <span class="stat-item"><span class="stat-dot queued"></span>排队中 <b id="stat-queued">0</b></span>
+                        <span class="stat-item"><span class="stat-dot completed"></span>已完成 <b id="stat-completed">0</b></span>
+                        <span class="stat-item"><span class="stat-dot error"></span>失败 <b id="stat-error">0</b></span>
+                    </div>
+                </div>
+
+                <div class="jobs-toolbar">
+                    <div class="jobs-filter">
+                        <button class="filter-btn active" data-status="" onclick="filterJobs(this, '')">全部</button>
+                        <button class="filter-btn" data-status="running" onclick="filterJobs(this, 'running')">运行中</button>
+                        <button class="filter-btn" data-status="queued" onclick="filterJobs(this, 'queued')">排队中</button>
+                        <button class="filter-btn" data-status="completed" onclick="filterJobs(this, 'completed')">已完成</button>
+                        <button class="filter-btn" data-status="error" onclick="filterJobs(this, 'error')">失败</button>
+                    </div>
+                    <div class="jobs-actions">
+                        <button class="btn btn-secondary" onclick="clearFinishedJobs()">清除已完成</button>
+                        <button class="btn btn-primary" onclick="openTranscodeDialog([])"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 新建任务</button>
+                        <button class="btn btn-secondary" onclick="refreshJobs()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                    </div>
+                </div>
+
+                <div class="jobs-list" id="jobs-list">
+                    <div class="empty-state">
+                        <div class="empty-icon"><img src="/icons/ic_package.svg" alt="" class="icon-xl"></div>
+                        <div class="empty-text">暂无转码任务</div>
+                        <div class="empty-hint">在视频列表或文件管理中选择视频，点击"格式转换"开始</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 刮削管理 -->
+            <div id="video-mgr-subtab-guaxiao" style="display:none;">
+                <h1 class="page-title"><img src="/icons/ic_video.svg" alt="" class="icon-lg"> 刮削管理</h1>
+                <p class="page-desc">管理视频元数据信息，包括名称、海报、演员、时长等信息</p>
+
+                <div class="guaxiao-subnav">
+                    <div class="guaxiao-subnav-item active" data-subtab="workspace" onclick="switchGuaxiaoSubtab('workspace')">
+                        <span class="nav-icon"><img src="/icons/ic_cog.svg" alt="" class="icon-sm"></span>工作区
+                    </div>
+                    <div class="guaxiao-subnav-item" data-subtab="table" onclick="switchGuaxiaoSubtab('table')">
+                        <span class="nav-icon"><img src="/icons/ic_list.svg" alt="" class="icon-sm"></span>数据表
+                    </div>
+                    <div class="guaxiao-subnav-item" data-subtab="config" onclick="switchGuaxiaoSubtab('config')">
+                        <span class="nav-icon"><img src="/icons/ic_settings.svg" alt="" class="icon-sm"></span>配置区
+                    </div>
+                </div>
+
+                <!-- 工作区 -->
+                <div class="guaxiao-subtab" id="guaxiao-subtab-workspace">
+                    <div class="settings-section">
+                        <h2 class="section-title">视频刮削</h2>
+
+                        <div class="guaxiao-toolbar">
+                            <button class="btn btn-primary" onclick="showGuaxiaoList('unscraped')"><img src="/icons/ic_clipboard.svg" alt="" class="icon-sm"> 未刮削视频</button>
+                            <button class="btn btn-secondary" onclick="showGuaxiaoList('scraped')"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 已刮削视频</button>
+                            <button class="btn btn-warning" onclick="showGuaxiaoList('manual')"><img src="/icons/ic_edit.svg" alt="" class="icon-sm"> 待手工处理</button>
+                            <div id="batch-progress-wrap" style="display:none;flex:1;align-items:center;gap:8px;margin-left:8px;margin-right:4px">
+                                <div style="flex:1;height:8px;background:var(--glass);border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border)">
+                                    <div id="batch-progress-bar" style="width:0%;height:100%;background:var(--accent);border-radius:var(--radius-sm);transition:width 0.3s"></div>
+                                </div>
+                                <span id="batch-progress-text" style="font-size:12px;color:var(--text2);white-space:nowrap;font-weight:600">0/0</span>
+                            </div>
+                            <button class="btn btn-success" onclick="showBatchScrapeModal()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 批量刮削</button>
+                            <button class="btn btn-info" onclick="exportGuaxiaoMetadata()" title="将当前刮削数据导出到 video_Metadata 目录做备份"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 导出</button>
+                        </div>
+
+                        <div id="guaxiao-workspace">
+                            <div class="empty-state">
+                                <div class="empty-icon"><img src="/icons/ic_video.svg" alt="" class="icon-xl"></div>
+                                <div class="empty-text">请选择视频进行刮削</div>
+                                <div class="empty-hint">点击上方按钮查看未刮削或已刮削的视频列表</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据表区域 -->
+                <div class="guaxiao-subtab" id="guaxiao-subtab-table" style="display:none;">
+                    <!-- 顶部：筛选+导出工具栏 -->
+                    <div class="guaxiao-toolbar" style="flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                        <button class="btn btn-primary" onclick="loadGuaxiaoTable(true)"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                        <div style="display:flex;gap:6px;align-items:center;flex:1;min-width:220px;">
+                            <img src="/icons/ic_search.svg" alt="" class="icon-sm" style="opacity:0.6;">
+                            <input type="text" id="gx-tbl-search" placeholder="搜索视频名/文件名/演员/厂商/媒体编号..." oninput="scheduleLoadGuaxiaoTable()" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                        </div>
+                        <select id="gx-tbl-filter-format" onchange="scheduleLoadGuaxiaoTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:120px">
+                            <option value="">格式(全部)</option>
+                        </select>
+                        <select id="gx-tbl-filter-resolution" onchange="scheduleLoadGuaxiaoTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:120px">
+                            <option value="">分辨率(全部)</option>
+                        </select>
+                        <select id="gx-tbl-filter-vcodec" onchange="scheduleLoadGuaxiaoTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:120px">
+                            <option value="">编码(全部)</option>
+                        </select>
+                        <select id="gx-tbl-filter-year" onchange="scheduleLoadGuaxiaoTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:110px">
+                            <option value="">年份(全部)</option>
+                        </select>
+                        <select id="gx-tbl-filter-size" onchange="scheduleLoadGuaxiaoTable()" style="padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;max-width:130px">
+                            <option value="">大小(全部)</option>
+                            <option value="0-104857600">小于 100 MB</option>
+                            <option value="104857600-1073741824">100 MB - 1 GB</option>
+                            <option value="1073741824-5368709120">1 GB - 5 GB</option>
+                            <option value="5368709120-0">大于 5 GB</option>
+                        </select>
+                        <button class="btn btn-ghost" onclick="exportGuaxiaoTable('csv')"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 导出CSV</button>
+                        <button class="btn btn-info" onclick="exportGuaxiaoTable('xlsx')"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 导出Excel</button>
+                        <button class="btn btn-secondary" onclick="openDynamicBatchModal()"><img src="/icons/ic_image.svg" alt="" class="icon-sm"> 批量生成动态图</button>
+                        <button class="btn btn-secondary" onclick="gxBatchToTranscode()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 批量转码</button>
+                        <button class="btn btn-secondary" onclick="openExportModal()"><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 导出元数据</button>
+                        <button class="btn btn-danger" onclick="gxBatchDelete()" title="删除选中视频的原文件与元数据目录"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除视频</button>
+                        <button class="btn btn-sm btn-ghost" onclick="gxSelectAllFiltered()" title="勾选当前筛选条件下的全部视频（可选跨页）"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 全选筛选结果(<span id="gx-tbl-filtered-count">0</span>)</button>
+                        <button class="btn btn-sm btn-secondary" id="gx-tbl-toggle-pivot" onclick="toggleGuaxiaoPivotPanel()" style="margin-left:4px"><img src="/icons/ic_bar_chart.svg" alt="" class="icon-sm"> 透视</button>
+                    </div>
+
+                    <!-- 侧边统计 + 表格 + 透视 -->
+                    <div style="display:flex;gap:12px;min-height:62vh;">
+                        <!-- 透视面板（可折叠） -->
+                        <div id="gx-pivot-panel" style="width:0;overflow:hidden;flex-shrink:0;transition:width 0.2s;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);">
+                            <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                                <div style="font-weight:600;font-size:13px;">数据透视</div>
+                                <select id="gx-pivot-dim" onchange="loadGuaxiaoPivot()" style="padding:4px 6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px">
+                                    <option value="format">按格式</option>
+                                    <option value="resolution">按分辨率</option>
+                                    <option value="vcodec">按编码</option>
+                                    <option value="studio">按厂商</option>
+                                    <option value="actors">按演员</option>
+                                    <option value="year">按年份</option>
+                                    <option value="rating">按评分</option>
+                                </select>
+                            </div>
+                            <div id="gx-pivot-content" style="padding:8px;max-height:58vh;overflow-y:auto;">
+                                <div style="padding:20px;color:var(--text3);font-size:12px;text-align:center;">加载中...</div>
+                            </div>
+                        </div>
+                        <!-- 主表格 -->
+                        <div style="flex:1;display:flex;flex-direction:column;min-width:0;">
+                            <!-- 汇总栏 -->
+                            <div id="gx-tbl-summary" style="padding:6px 8px;margin-bottom:8px;font-size:12px;color:var(--text2);display:flex;gap:14px;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);">
+                                <span>共 <b style="color:var(--text)">0</b> 条</span>
+                                <span>总大小 <b style="color:var(--text)">0</b></span>
+                                <span>格式数 <b style="color:var(--text)">0</b></span>
+                                <span>分辨率数 <b style="color:var(--text)">0</b></span>
+                            </div>
+                            <!-- 表格容器（WPS风格） -->
+                            <div class="gx-spreadsheet-wrap" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);overflow:auto;min-height:0;max-height:75vh;">
+                                <table class="gx-spreadsheet" id="gx-spreadsheet-table" style="border-collapse:collapse;width:max-content;min-width:100%;">
+                                    <thead style="position:sticky;top:0;z-index:5;">
+                                        <tr>
+                                            <th data-sort="index" style="min-width:64px;"><input type="checkbox" id="gx-select-all-cb" onclick="event.stopPropagation()" onchange="gxToggleSelectAll(this.checked)" title="全选当前页" style="vertical-align:middle;margin-right:4px;cursor:pointer">序号<div class="gx-sort-icon"></div></th>
+                                            <th data-sort="title" style="min-width:260px;">视频名<div class="gx-sort-icon"></div></th>
+                                            <th data-sort="name" style="min-width:260px;">视频文件名<div class="gx-sort-icon"></div></th>
+                                            <th data-sort="format" style="min-width:72px;">格式<span class="gx-col-filter" data-col="format" onclick="event.stopPropagation();toggleGxColFilter('format')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                            <th data-sort="bitrate" style="min-width:108px;">码率<div class="gx-sort-icon"></div></th>
+                                            <th data-sort="size_bytes" style="min-width:96px;">大小<div class="gx-sort-icon"></div></th>
+                                            <th data-sort="resolution" style="min-width:108px;">分辨率<span class="gx-col-filter" data-col="resolution" onclick="event.stopPropagation();toggleGxColFilter('resolution')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                            <th class="gx-poster-header" style="min-width:88px;" onclick="event.stopPropagation();window._gxTogglePosterMenu(event)">
+                                                <span>海报</span>
+                                                <span style="float:right;opacity:0.55;font-size:10px;">▾</span>
+                                                <div class="gx-poster-menu" id="gx-poster-menu">
+                                                    <div data-action="toggle" class="checked" id="gx-poster-menu-toggle">显示海报缩略图</div>
+                                                    <div data-action="open-all" id="gx-poster-menu-open">点击海报打开大图</div>
+                                                </div>
+                                            </th>
+                                            <th class="gx-dynamic-header" style="min-width:88px;" onclick="event.stopPropagation();window._gxToggleDynamicMenu(event)">
+                                                <span>动态图</span>
+                                                <span style="float:right;opacity:0.55;font-size:10px;">▾</span>
+                                                <div class="gx-poster-menu" id="gx-dynamic-menu">
+                                                    <div data-action="generate" id="gx-dynamic-menu-generate">生成动态图</div>
+                                                    <div data-action="toggle" class="checked" id="gx-dynamic-menu-toggle">显示动态图缩略图</div>
+                                                    <div class="gx-dyn-group-section" data-action="noop">
+                                                        <div class="gx-dyn-group-title">动态图组</div>
+                                                        <div id="gx-dynamic-group-list"></div>
+                                                        <div class="gx-dyn-group-add" data-action="add-group">+ 添加组</div>
+                                                    </div>
+                                                </div>
+                                            </th>
+                                            <th data-sort="actors" style="min-width:220px;">演员<span class="gx-col-filter" data-col="actors" onclick="event.stopPropagation();toggleGxColFilter('actors')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                            <th data-sort="studio" style="min-width:150px;">厂商<span class="gx-col-filter" data-col="studio" onclick="event.stopPropagation();toggleGxColFilter('studio')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                            <th data-sort="code" style="min-width:120px;">媒体编号<span class="gx-col-filter" data-col="code" onclick="event.stopPropagation();toggleGxColFilter('code')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                            <th data-sort="year" style="min-width:96px;">年份<span class="gx-col-filter" data-col="year" onclick="event.stopPropagation();toggleGxColFilter('year')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                            <th data-sort="vcodec" style="min-width:140px;">文件编码类型<span class="gx-col-filter" data-col="vcodec" onclick="event.stopPropagation();toggleGxColFilter('vcodec')"><img src="/icons/ic_filter.svg" alt="" style="width:12px;height:12px;opacity:0.5;"></span><div class="gx-sort-icon"></div></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="gx-tbl-body">
+                                        <tr><td colspan="13" style="padding:32px;text-align:center;color:var(--text3);font-size:12px;">加载中...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- 分页 -->
+                            <div style="padding:8px 4px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text2);flex-wrap:wrap;gap:6px">
+                                <div id="gx-tbl-pageinfo">第 0-0 条，共 0 条</div>
+                                <div style="display:flex;gap:4px;align-items:center;">
+                                    <button class="btn btn-sm btn-ghost" onclick="changeGxTablePage(-100)">«</button>
+                                    <button class="btn btn-sm btn-ghost" onclick="changeGxTablePage(-1)">‹ 上一页</button>
+                                    <span id="gx-tbl-pagecur" style="min-width:40px;text-align:center;font-weight:600;">1 / 1</span>
+                                    <button class="btn btn-sm btn-ghost" onclick="changeGxTablePage(1)">下一页 ›</button>
+                                    <button class="btn btn-sm btn-ghost" onclick="changeGxTablePage(100)">»</button>
+                                    <select id="gx-tbl-perpage" onchange="scheduleLoadGuaxiaoTable()" style="padding:4px 6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;margin-left:6px">
+                                        <option value="50">50条/页</option>
+                                        <option value="100" selected>100条/页</option>
+                                        <option value="200">200条/页</option>
+                                        <option value="0">全部</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 配置区 -->
+                <div class="guaxiao-subtab" id="guaxiao-subtab-config" style="display:none;">
+                    <div class="settings-section">
+                        <h2 class="section-title">联网海报搜索配置</h2>
+                        <p class="section-desc">启用/禁用用作联网搜索海报的网站</p>
+
+                        <div class="settings-card">
+                            <div class="settings-card-title"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 启用的搜索网站</div>
+                            <div id="guaxiao-sites-list" style="margin-top:12px">
+                                <div style="padding:8px;color:var(--text3);font-size:12px">加载中...</div>
+                            </div>
+                            <div class="form-row" style="justify-content:flex-end;margin-top:16px">
+                                <button class="btn btn-ghost" onclick="loadGuaxiaoSites()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 重新加载</button>
+                                <button class="btn btn-primary" onclick="saveGuaxiaoSites()"><img src="/icons/ic_check2.svg" alt="" class="icon-sm"> 保存</button>
+                            </div>
+                        </div>
+
+                        <div class="settings-card" style="margin-top:16px">
+                            <div class="settings-card-title" style="display:flex;justify-content:space-between;align-items:center">
+                                <span><img src="/icons/ic_package.svg" alt="" class="icon-sm"> 自定义解析网站</span>
+                                <button class="btn btn-sm btn-primary" onclick="openCustomSiteEditor()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 添加网站</button>
+                            </div>
+                            <p class="section-desc" style="margin-top:8px">添加任意网站，通过正则表达式提取视频元数据。URL 中用 <code>{keyword}</code> 作为搜索关键词占位符。</p>
+                            <div id="custom-sites-list" style="margin-top:12px">
+                                <div style="padding:8px;color:var(--text3);font-size:12px">加载中...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 字幕任务 -->
+            <div id="video-mgr-subtab-subtitle" style="display:none;">
+                <h1 class="page-title"><img src="/icons/ic_globe.svg" alt="" class="icon-lg"> 字幕任务</h1>
+                <p class="page-desc">管理视频字幕，支持联网搜索匹配和AI自动生成</p>
+
+                <!-- 字幕任务子导航 -->
+                <div class="guaxiao-subnav">
+                    <div class="guaxiao-subnav-item active" data-subtab="sub-has" onclick="switchSubtab('sub-has')">
+                        <span class="nav-icon"><img src="/icons/ic_check.svg" alt="" class="icon-sm"></span>已有字幕
+                        <span class="badge" id="sub-has-badge" style="display:none;">0</span>
+                    </div>
+                    <div class="guaxiao-subnav-item" data-subtab="sub-none" onclick="switchSubtab('sub-none')">
+                        <span class="nav-icon"><img src="/icons/ic_warning.svg" alt="" class="icon-sm"></span>无字幕
+                        <span class="badge" id="sub-none-badge" style="display:none;">0</span>
+                    </div>
+                    <div class="guaxiao-subnav-item" data-subtab="sub-tasks" onclick="switchSubtab('sub-tasks')">
+                        <span class="nav-icon"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"></span>任务列表
+                        <span class="badge" id="sub-tasks-badge" style="display:none;background:var(--info);">0</span>
+                    </div>
+                </div>
+
+                <!-- 已有字幕列表 -->
+                <div id="subtab-has" class="guaxiao-subtab">
+                    <div class="guaxiao-toolbar" style="margin-bottom:12px;">
+                        <button class="btn btn-primary" onclick="loadSubtitleList()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新列表</button>
+                        <input type="text" id="sub-has-search" placeholder="搜索视频名..." oninput="filterSubList('has')" style="flex:1;max-width:300px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                    </div>
+                    <div id="sub-has-list" style="max-height:60vh;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius)">
+                        <div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">点击刷新加载列表</div>
+                    </div>
+                </div>
+
+                <!-- 无字幕列表 -->
+                <div id="subtab-none" class="guaxiao-subtab" style="display:none">
+                    <div class="guaxiao-toolbar" style="margin-bottom:12px;">
+                        <button class="btn btn-primary" onclick="loadSubtitleList()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新列表</button>
+                        <input type="text" id="sub-none-search" placeholder="搜索视频名..." oninput="filterSubList('none')" style="flex:1;max-width:300px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                    </div>
+
+                    <!-- 批量操作栏 -->
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;padding:10px 16px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);flex-wrap:wrap">
+                        <span style="font-size:13px;color:var(--text2);font-weight:500">批量操作:</span>
+                        <select id="sub-lang-select" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                            <option value="">自动检测语言</option>
+                            <option value="ja">日语</option>
+                            <option value="zh">中文</option>
+                            <option value="en">英语</option>
+                            <option value="ko">韩语</option>
+                            <option value="ru">俄语</option>
+                            <option value="fr">法语</option>
+                            <option value="de">德语</option>
+                            <option value="es">西班牙语</option>
+                            <option value="th">泰语</option>
+                        </select>
+                        <select id="sub-batch-prompt" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px" title="翻译提示词预设（仅API翻译模式生效）">
+                            <option value="">默认提示词</option>
+                        </select>
+                        <select id="sub-max-concurrent" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                            <option value="1">1个并发</option>
+                            <option value="2" selected>2个并发</option>
+                            <option value="3">3个并发</option>
+                        </select>
+                        <div id="sub-batch-modes" style="display:flex;gap:10px;align-items:center;font-size:12px;color:var(--text2)">
+                            <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="将视频语音转写为原语言字幕">
+                                <input type="checkbox" class="sub-batch-mode-cb" value="asr" checked> 识别
+                            </label>
+                            <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="将原语言字幕翻译为中文+双语">
+                                <input type="checkbox" class="sub-batch-mode-cb" value="translate" checked> 翻译
+                            </label>
+                            <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="将中文字幕由繁体转为简体">
+                                <input type="checkbox" class="sub-batch-mode-cb" value="t2s"> 繁转简
+                            </label>
+                        </div>
+                        <div id="sub-batch-provider-wrap" style="display:none;gap:8px;align-items:center;font-size:12px;color:var(--text2)">
+                            <span>识别引擎:</span>
+                            <select id="sub-batch-provider" onchange="onSubProviderChange('batch')" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px">
+                                <option value="local">本地/云端 ASR</option>
+                                <option value="vivo">vivo 插件</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-info btn-sm" onclick="batchGenerateSubtitles()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 批量AI生成</button>
+                        <button class="btn btn-secondary btn-sm" onclick="batchSearchSubtitles()"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 批量联网搜索</button>
+                        <span id="sub-selected-count" style="font-size:12px;color:var(--text3);margin-left:auto">已选 0 个</span>
+                    </div>
+
+                    <div id="sub-none-list" style="max-height:60vh;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius)">
+                        <div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">点击刷新加载列表</div>
+                    </div>
+                </div>
+
+                <!-- 任务列表面板 -->
+                <div id="subtab-tasks" class="guaxiao-subtab" style="display:none">
+                    <div class="guaxiao-toolbar" style="margin-bottom:12px;gap:8px;">
+                        <button class="btn btn-primary" onclick="loadSubTaskList()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 刷新</button>
+                        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);cursor:pointer">
+                            <input type="checkbox" id="sub-tasks-auto-refresh" onchange="toggleSubTaskAutoRefresh(this)"> 自动刷新(3s)
+                        </label>
+                        <select id="sub-tasks-filter" onchange="loadSubTaskList()" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                            <option value="">全部状态</option>
+                            <option value="running">运行中</option>
+                            <option value="queued">排队中</option>
+                            <option value="done">已完成</option>
+                            <option value="error">失败</option>
+                            <option value="cancelled">已取消</option>
+                        </select>
+                        <button class="btn btn-secondary btn-sm" onclick="clearSubFinishedTasks()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 清理已完成</button>
+                        <span id="sub-tasks-stats" style="font-size:12px;color:var(--text3);margin-left:auto"></span>
+                    </div>
+                    <div id="sub-tasks-list" style="max-height:65vh;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius)">
+                        <div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">点击刷新加载任务列表</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：自定义解析网站编辑弹窗 -->
+<div class="custom-dialog-overlay" id="custom-site-modal" onclick="closeCustomSiteEditor(event)">
+    <div class="custom-dialog-box" style="width:780px;max-height:90vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span id="custom-site-modal-title"><img src="/icons/ic_package.svg" alt="" class="icon-sm"> 添加自定义解析网站</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeCustomSiteEditor()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px;overflow-y:auto;flex:1">
+            <input type="hidden" id="custom-site-id">
+            <div style="margin-bottom:12px">
+                <label style="display:block;margin-bottom:6px;color:var(--text);font-size:13px;font-weight:600">网站名称 *</label>
+                <input type="text" id="custom-site-name" placeholder="如：示例影视站" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="display:block;margin-bottom:6px;color:var(--text);font-size:13px;font-weight:600">URL 模板 *（包含 {keyword} 占位符）</label>
+                <input type="text" id="custom-site-url" placeholder="如：https://example.com/search?q={keyword}" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+            </div>
+            <div style="margin-bottom:16px;display:flex;gap:16px">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-size:13px">
+                    <input type="checkbox" id="custom-site-verify-ssl" checked>
+                    <span>验证 SSL 证书</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;color:var(--text);font-size:13px">
+                    <span>超时(秒):</span>
+                    <input type="number" id="custom-site-timeout" value="12" min="3" max="60" style="width:60px;padding:4px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                </label>
+            </div>
+
+            <div style="margin-bottom:12px;padding:12px;background:#fef3c7;border-radius:var(--radius-sm);border:1px solid #f59e0b">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <label style="color:#92400e;font-size:13px;font-weight:600"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 搜索规则（两阶段模式）</label>
+                    <span style="font-size:11px;color:#d97706">填写后启用搜索→详情页两阶段抓取</span>
+                </div>
+                <div style="display:flex;gap:8px">
+                    <label style="min-width:100px;color:#92400e;font-size:12px;padding-top:6px">视频链接</label>
+                    <input type="text" id="custom-site-search-url" placeholder='正则: <a[^>]+href="(/v/[^"]+)" 或 JSON路径: $.props.pageProps.videos[*].id' style="flex:1;padding:6px 8px;border:1px solid #f59e0b;border-radius:var(--radius-sm);background:#fffbeb;color:#92400e;font-size:12px;font-family:monospace">
+                </div>
+                <div style="font-size:11px;color:#d97706;margin-top:6px">从搜索结果页提取视频详情页链接，支持正则（捕获组）或 JSON 路径（以 $. 开头）</div>
+            </div>
+
+            <div style="margin-bottom:12px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <label style="color:var(--text);font-size:13px;font-weight:600"><img src="/icons/ic_doc.svg" alt="" class="icon-sm"> 详情页解析规则（正则表达式）</label>
+                    <span style="font-size:11px;color:var(--text3)">每条规则需包含一个捕获组 <code>(...)</code>；或以 <code>$.props.pageProps.video.name</code> 格式从 Next.js 数据提取</span>
+                </div>
+                <div id="custom-site-rules" style="display:flex;flex-direction:column;gap:8px">
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">标题 title</label>
+                        <input type="text" data-field="title" class="rule-input" placeholder='正则: <title>(.*?)</title> 或 JSON路径: $.props.pageProps.video.name' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                    <div data-result="title" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                </div>
+                <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                    <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">媒体编号 code</label>
+                    <input type="text" data-field="code" class="rule-input" placeholder='正则: og:url[^>]+content=["\x27][^"\x27]*-([a-z]+-\d+)["\x27] 或 JSON: $.props.pageProps.video.vid' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="code" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">海报 poster</label>
+                        <input type="text" data-field="poster" class="rule-input" placeholder='正则: og:image[^>]+content=["\x27]([^"\x27]+) 或 JSON: $.props.pageProps.video.coverImageUrl' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="poster" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">演员 actors *</label>
+                        <input type="text" data-field="actors" class="rule-input" placeholder='正则: og:video:actor[^>]+content=["\x27]([^"\x27]+) 或 JSON: $.props.pageProps.video.actors' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="actors" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">标签 tags *</label>
+                        <input type="text" data-field="tags" class="rule-input" placeholder='正则: keywords[^>]+content=["\x27]([^"\x27]+) 或 JSON: $.props.pageProps.video.tags' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="tags" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">简介 description</label>
+                        <input type="text" data-field="description" class="rule-input" placeholder='如：og:description[^>]+content=["\x27]([^"\x27]+)' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="description" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:80px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">导演 director</label>
+                        <input type="text" data-field="director" class="rule-input" placeholder='如：og:video:director[^>]+content=["\x27]([^"\x27]+)' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="director" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">发行商 publisher</label>
+                        <input type="text" data-field="publisher" class="rule-input" placeholder='如：發行商[:：]\s*([^\n<]+)' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="publisher" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                    <div class="rule-row" style="display:flex;gap:8px;align-items:flex-start">
+                        <label style="min-width:90px;color:var(--text);font-size:12px;padding-top:6px">发行日期 release_date</label>
+                        <input type="text" data-field="release_date" class="rule-input" placeholder='如：og:video:release_date[^>]+content=["\x27]([^"\x27]+)' style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px;font-family:monospace">
+                        <div data-result="release_date" class="rule-result" style="min-width:180px;max-width:260px;padding:6px 8px;background:var(--glass);border:1px dashed var(--border);border-radius:var(--radius-sm);font-size:11px;color:var(--text3);max-height:60px;overflow-y:auto;word-break:break-all">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-bottom:12px;padding:12px;background:var(--glass);border-radius:var(--radius-sm);border:1px solid var(--border)">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:13px;font-weight:600"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 测试解析</label>
+                <div style="display:flex;gap:8px">
+                    <input type="text" id="custom-site-test-keyword" placeholder="输入测试关键词（媒体编号或片名）" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:12px">
+                    <button class="btn btn-sm btn-ghost" onclick="testCustomSite()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 测试</button>
+                </div>
+                <div id="custom-site-test-result" style="margin-top:8px;font-size:12px;color:var(--text3);max-height:200px;overflow-y:auto;display:none"></div>
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border)">
+            <button class="btn btn-secondary" onclick="closeCustomSiteEditor()">取消</button>
+            <button class="btn btn-primary" onclick="saveCustomSite()"><img src="/icons/ic_check2.svg" alt="" class="icon-sm"> 保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：视频列表弹窗 -->
+<div class="custom-dialog-overlay" id="guaxiao-list-modal" onclick="closeGuaxiaoListModal(event)">
+    <div class="custom-dialog-box guaxiao-list-dialog" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span id="guaxiao-list-title">视频列表</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeGuaxiaoListModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow-y:auto">
+            <!-- 搜索框 -->
+            <div style="display:flex;gap:8px;align-items:center">
+                <img src="/icons/ic_search.svg" alt="" class="icon-sm" style="opacity:0.6">
+                <input type="text" id="guaxiao-list-search" placeholder="搜索视频名或文件名..." oninput="filterGuaxiaoList()" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px">
+                <span id="guaxiao-list-search-count" style="font-size:11px;color:var(--text3);white-space:nowrap;min-width:80px;text-align:right">显示 0 / 0</span>
+            </div>
+            <div id="guaxiao-list-content" style="flex:1;min-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:4px">
+                <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">加载中...</div>
+            </div>
+            <div id="guaxiao-list-count" style="text-align:center;color:var(--text3);font-size:12px;padding-top:12px;border-top:1px solid var(--border)">
+                共有 0 个视频
+            </div>
+            <div id="guaxiao-scraped-actions" style="display:none;text-align:center;padding-top:8px;border-top:1px solid var(--border)">
+                <button class="btn btn-warning" onclick="rescrapeAllVideos()"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 重新刮削所有视频</button>
+                <button class="btn btn-secondary" onclick="checkMissingVideos()" style="margin-left:8px"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 清除不存在视频</button>
+            </div>
+            <div id="guaxiao-manual-actions" style="display:none;padding-top:8px;border-top:1px solid var(--border)">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer">
+                        <input type="checkbox" id="guaxiao-manual-select-all" onchange="toggleSelectAllManual(this)"> 全选
+                    </label>
+                    <span id="guaxiao-manual-selected-count" style="font-size:12px;color:var(--text3)">已选 0 个</span>
+                </div>
+                <div id="guaxiao-manual-list" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px;background:var(--bg)">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">加载中...</div>
+                </div>
+                <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);margin-right:auto;cursor:pointer">
+                        <input type="checkbox" id="guaxiao-manual-delete-meta" checked> 同时删除元数据目录
+                    </label>
+                    <button class="btn btn-warning" id="guaxiao-manual-restore-btn" onclick="restoreManualToUnscraped()" disabled>
+                        <img src="/icons/ic_chevron_left.svg" alt="" class="icon-sm"> 回退至未刮削状态
+                    </button>
+                </div>
+                <div style="margin-top:6px;font-size:11px;color:var(--text3);line-height:1.5">
+                    仅对待手工处理区的视频可执行回退；回退后将删除该视频在刮削数据中的记录，可重新加入刮削队列。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：批量刮削对话框 -->
+<div class="custom-dialog-overlay" id="batch-scrape-modal" onclick="closeBatchScrapeModal(event)">
+    <div class="custom-dialog-box" style="width:480px" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 批量刮削</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeBatchScrapeModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px">
+            <div style="margin-bottom:16px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">同时任务数量</label>
+                <select id="batch-scrape-tasks" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                    <option value="1">1 个任务</option>
+                    <option value="2">2 个任务</option>
+                    <option value="3" selected>3 个任务</option>
+                    <option value="4">4 个任务</option>
+                    <option value="5">5 个任务</option>
+                    <option value="6">6 个任务</option>
+                    <option value="7">7 个任务</option>
+                    <option value="8">8 个任务</option>
+                    <option value="9">9 个任务</option>
+                    <option value="10">10 个任务（最大）</option>
+                </select>
+            </div>
+            <div style="margin-bottom:16px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">刮削选项</label>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer">
+                    <input type="checkbox" id="batch-smart-scrape" onchange="toggleSmartScrapeUI()">
+                    <span style="color:var(--text)">智能刮削（AI 解析文件名：翻译标题、生成中文简介、识别主演与厂商；结果进入待手工处理）</span>
+                </label>
+                <div id="batch-smart-hint" style="display:none;font-size:11px;color:var(--text3);margin:-2px 0 8px 24px">
+                    已启用智能刮削：由 AI 直接产出中文数据，无需联网匹配与翻译；按批处理，重复文件名命中缓存不消耗 token。
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer">
+                    <input type="checkbox" id="batch-online-match" checked>
+                    <span style="color:var(--text)">是否联网匹配（关闭则全部用默认值并写入待手工处理）</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer">
+                    <input type="checkbox" id="batch-translate-non-chinese" checked>
+                    <span style="color:var(--text)">是否自动翻译非中文的数据</span>
+                </label>
+            </div>
+            <div id="batch-scrape-status" style="font-size:12px;color:var(--text3);margin-bottom:12px;min-height:24px"></div>
+            <div id="batch-scrape-results" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;display:none">
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px">
+            <button class="btn btn-secondary" onclick="closeBatchScrapeModal()">取消</button>
+            <button class="btn btn-primary" onclick="startBatchScrape()">开始刮削</button>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：不存在视频弹窗 -->
+<div class="custom-dialog-overlay" id="missing-videos-modal" onclick="closeMissingVideosModal(event)">
+    <div class="custom-dialog-box" style="width:560px" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 不存在的视频</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeMissingVideosModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px">
+            <div id="missing-videos-info" style="font-size:13px;color:var(--text3);text-align:center"></div>
+            <div id="missing-videos-list" style="max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:4px"></div>
+            <div style="display:flex;gap:8px;justify-content:center;padding-top:8px;border-top:1px solid var(--border)">
+                <button class="btn btn-sm btn-secondary" onclick="closeMissingVideosModal()">取消</button>
+                <button class="btn btn-sm btn-warning" onclick="selectAllMissing()">全选</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteMissingVideos()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 删除选中元数据</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：联网搜索海报结果弹窗 -->
+<div class="custom-dialog-overlay" id="poster-search-modal" onclick="closePosterSearchModal(event)">
+    <div class="custom-dialog-box" style="width:780px;max-height:80vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 联网搜索海报</span>
+            <button class="btn btn-sm btn-secondary" onclick="closePosterSearchModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:12px 16px;overflow:hidden;display:flex;flex-direction:column">
+            <div class="form-row" style="margin-bottom:12px">
+                <input type="text" id="poster-search-keyword" placeholder="输入关键词（视频名或媒体编号，如 DLDSS-494）" style="flex:1">
+                <button class="btn btn-primary" onclick="doSearchPoster()">搜索</button>
+            </div>
+            <div id="poster-search-status" style="font-size:12px;color:var(--text3);margin-bottom:8px"></div>
+            <div id="poster-search-results" style="flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:4px">
+                <div style="grid-column:1/-1;padding:20px;text-align:center;color:var(--text3);font-size:12px">点击搜索按钮开始</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 字幕：字幕操作弹窗（单个视频） -->
+<div class="custom-dialog-overlay" id="subtitle-action-modal" onclick="closeSubActionModal(event)">
+    <div class="custom-dialog-box" style="width:680px;max-height:80vh;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_globe.svg" alt="" class="icon-sm"> <span id="sub-action-title">字幕操作</span></span>
+            <button class="btn btn-sm btn-secondary" onclick="closeSubActionModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto">
+            <!-- 操作方式切换 -->
+            <div style="display:flex;gap:8px;border-bottom:1px solid var(--border);padding-bottom:8px">
+                <button class="btn btn-sm btn-primary" id="sub-tab-search" onclick="switchSubActionTab('search')">联网搜索</button>
+                <button class="btn btn-sm btn-secondary" id="sub-tab-generate" onclick="switchSubActionTab('generate')">AI生成</button>
+            </div>
+
+            <!-- 联网搜索面板 -->
+            <div id="sub-action-search" style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;gap:8px">
+                    <input type="text" id="sub-search-keyword" placeholder="搜索关键词（留空则使用视频文件名）" style="flex:1;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                    <button class="btn btn-primary btn-sm" onclick="doSubSearch()"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 搜索</button>
+                </div>
+                <div id="sub-search-results" style="max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:4px;min-height:80px">
+                    <div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">输入关键词后点击搜索</div>
+                </div>
+            </div>
+
+            <!-- AI生成面板 -->
+            <div id="sub-action-generate" style="display:none;flex-direction:column;gap:12px">
+                <div id="sub-gen-provider-wrap" style="display:none;flex-direction:column;gap:6px;padding:8px 10px;background:var(--bg3);border-radius:var(--radius-sm)">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <label style="font-size:13px;color:var(--text2);min-width:80px">识别引擎:</label>
+                        <select id="sub-gen-provider" onchange="onSubProviderChange('gen')" style="flex:1;min-width:220px;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                            <option value="local">本地/云端 ASR（whisper / FunASR）</option>
+                            <option value="vivo">vivo 语音转写（外部应用插件）</option>
+                        </select>
+                    </div>
+                    <div id="sub-gen-provider-hint" style="font-size:11px;color:var(--text3);line-height:1.6"></div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <label style="font-size:13px;color:var(--text2);min-width:80px">视频语言:</label>
+                    <select id="sub-gen-lang" style="flex:1;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                        <option value="">自动检测</option>
+                        <option value="ja">日语</option>
+                        <option value="zh">中文</option>
+                        <option value="en">英语</option>
+                        <option value="ko">韩语</option>
+                        <option value="ru">俄语</option>
+                        <option value="fr">法语</option>
+                        <option value="de">德语</option>
+                        <option value="es">西班牙语</option>
+                        <option value="th">泰语</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <label style="font-size:13px;color:var(--text2);min-width:80px">任务模式:</label>
+                    <div id="sub-gen-modes" style="flex:1;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+                        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);cursor:pointer">
+                            <input type="checkbox" class="sub-gen-mode-cb" value="asr" checked> 语音识别
+                        </label>
+                        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);cursor:pointer">
+                            <input type="checkbox" class="sub-gen-mode-cb" value="translate" checked> 翻译
+                        </label>
+                        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);cursor:pointer">
+                            <input type="checkbox" class="sub-gen-mode-cb" value="t2s"> 繁转简
+                        </label>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <label style="font-size:13px;color:var(--text2);min-width:80px">翻译提示词:</label>
+                    <select id="sub-gen-prompt" style="flex:1;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+                        <option value="">使用默认预设</option>
+                    </select>
+                </div>
+                <div style="font-size:12px;color:var(--text3);line-height:1.6;padding:8px 12px;background:var(--bg3);border-radius:var(--radius-sm)">
+                    任务模式说明：<br>
+                    · <b>语音识别</b>：将视频语音转写为原语言字幕（无需原字幕）<br>
+                    · <b>翻译</b>：将已有原语言字幕翻译为中文 + 生成双语字幕（需要原字幕）<br>
+                    · <b>繁转简</b>：将已有中文字幕由繁体转为简体（需要中文字幕）<br>
+                    提示词仅在API翻译模式下生效，至少勾选一项。
+                </div>
+                <button class="btn btn-info" onclick="doSubGenerate()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> 开始生成</button>
+                <div id="sub-gen-progress" style="display:none;font-size:13px;color:var(--text2);padding:8px 12px;background:var(--bg3);border-radius:var(--radius-sm)"></div>
+            </div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px">
+            <button class="btn btn-secondary" onclick="closeSubActionModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- 转码：转码对话框 -->
+<div class="custom-dialog-overlay" id="transcode-dialog" onclick="closeTranscodeDialog(event)">
+    <div class="custom-dialog-box transcode-dialog-box" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"> 视频格式转换</div>
+        <div class="custom-dialog-body">
+            <div class="transcode-file-list" id="transcode-file-list"></div>
+            <div class="transcode-add-files">
+                <input type="text" id="dlg_add_file_path" placeholder="输入视频文件路径，多个用逗号分隔" onkeydown="if(event.key==='Enter')addTranscodeFile()">
+                <div class="transcode-action-pills">
+                    <button class="tc-pill" onclick="addTranscodeFile()"><img src="/icons/ic_plus.svg" alt="" class="icon-sm"> 添加</button>
+                    <button class="tc-pill" onclick="openFileSelectorForTranscode()"><img src="/icons/ic_folder.svg" alt="" class="icon-sm"> 浏览</button>
+                    <button class="tc-pill" onclick="openVideoPickerDialog()"><img src="/icons/ic_video.svg" alt="" class="icon-sm"> 选择</button>
+                    <button class="tc-pill" onclick="openVideoSearchForTranscode()"><img src="/icons/ic_search.svg" alt="" class="icon-sm"> 搜索</button>
+                </div>
+            </div>
+
+            <div class="transcode-params">
+                <div class="param-row">
+                    <label>输出格式</label>
+                    <select id="dlg_output_format">
+                        <option value="mp4">MP4</option>
+                        <option value="mkv">MKV</option>
+                        <option value="mov">MOV</option>
+                        <option value="webm">WebM</option>
+                    </select>
+                </div>
+                <div class="param-row">
+                    <label>视频编码</label>
+                    <select id="dlg_video_codec" onchange="onDlgCodecChange()">
+                        <option value="libx264">H.264</option>
+                        <option value="libx265">H.265</option>
+                        <option value="copy">直接复制</option>
+                    </select>
+                </div>
+                <div class="param-row">
+                    <label>音频编码</label>
+                    <select id="dlg_audio_codec">
+                        <option value="aac">AAC</option>
+                        <option value="mp3">MP3</option>
+                        <option value="copy">直接复制</option>
+                    </select>
+                </div>
+                <div class="param-row">
+                    <label>码率模式</label>
+                    <select id="dlg_bitrate_mode" onchange="updateDlgBitrateUnit()">
+                        <option value="percent">原始百分比</option>
+                        <option value="value">指定码率</option>
+                        <option value="crf">CRF 恒定质量</option>
+                        <option value="auto_crf">智能瘦身（动态CRF）</option>
+                    </select>
+                </div>
+                <div class="param-row">
+                    <label id="dlg_bitrate_label">目标码率</label>
+                    <div class="bitrate-row">
+                        <input type="number" id="dlg_bitrate_value" value="100" oninput="debounceEstimate()">
+                        <span id="dlg_bitrate_unit">%</span>
+                    </div>
+                </div>
+                <div class="param-row" id="dlg_slim_level_row" style="display:none;">
+                    <label>瘦身档位</label>
+                    <select id="dlg_slim_level">
+                        <option value="light">轻量（画质优先）</option>
+                        <option value="standard">标准（平衡）</option>
+                        <option value="extreme">极致（体积优先）</option>
+                    </select>
+                </div>
+                <div class="param-row">
+                    <label>输出位置</label>
+                    <input type="text" id="dlg_output_dir" placeholder="留空=源文件目录">
+                </div>
+                <div class="param-row">
+                    <label>临时文件目录</label>
+                    <input type="text" id="dlg_temp_dir" placeholder="留空=源文件目录（跨盘符瘦身用）">
+                </div>
+                <div class="param-row checkbox-row">
+                    <label>
+                        <input type="checkbox" id="dlg_delete_source">
+                        转换后删除源文件
+                    </label>
+                </div>
+                <div class="param-row checkbox-row">
+                    <label>
+                        <input type="checkbox" id="dlg_inherit_metadata" onchange="onInheritMetadataChange()">
+                        继承原视频元数据
+                    </label>
+                    <span style="font-size:12px;color:var(--text3,#888);margin-left:8px;">开启后：保存到原目录、删除原文件、更新刮削数据指向新文件</span>
+                </div>
+            </div>
+
+            <!-- 预估输出大小 -->
+            <div class="transcode-estimate" id="transcode-estimate" style="display:none;">
+                <div class="estimate-header">
+                    <span class="estimate-title"><img src="/icons/ic_bar_chart.svg" alt="" class="icon-sm"> 预估输出</span>
+                    <button class="btn btn-sm btn-ghost" onclick="refreshEstimate()">刷新</button>
+                </div>
+                <div class="estimate-content" id="estimate-content">
+                    <div class="estimate-loading">计算中...</div>
+                </div>
+            </div>
+        </div>
+        <div class="custom-dialog-buttons">
+            <button class="btn btn-secondary" onclick="closeTranscodeDialog()">取消</button>
+            <button class="btn btn-primary" onclick="startTranscode()">开始转换</button>
+        </div>
+    </div>
+</div>
+
+<!-- 转码：视频选择弹窗 -->
+<div class="custom-dialog-overlay" id="video-picker-dialog" style="display:none;" onclick="closeVideoPickerDialog(event)">
+    <div class="custom-dialog-box video-picker-box" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title"><img src="/icons/ic_video.svg" alt="" class="icon-sm"> 选择视频</div>
+        <div class="video-picker-toolbar">
+            <input type="text" id="vp_search" placeholder="搜索视频名称、标题、演员、媒体编号..." oninput="vpOnSearch()">
+            <select id="vp_sort" onchange="vpOnSort()">
+                <option value="name">按名称</option>
+                <option value="title">按标题</option>
+                <option value="size">按大小</option>
+                <option value="bitrate">按码率</option>
+                <option value="modified">按修改时间</option>
+                <option value="year">按年份</option>
+                <option value="scraped">按刮削状态</option>
+                <option value="index">按索引</option>
+            </select>
+            <select id="vp_order" onchange="vpOnSort()">
+                <option value="asc">升序</option>
+                <option value="desc">降序</option>
+            </select>
+            <select id="vp_format_filter" onchange="vpOnFilter()">
+                <option value="all">所有格式</option>
+                <option value="mp4">MP4</option>
+                <option value="mkv">MKV</option>
+                <option value="avi">AVI</option>
+                <option value="mov">MOV</option>
+                <option value="flv">FLV</option>
+                <option value="wmv">WMV</option>
+                <option value="webm">WEBM</option>
+                <option value="m4v">M4V</option>
+                <option value="ts">TS</option>
+                <option value="mpeg">MPEG</option>
+                <option value="mpg">MPG</option>
+                <option value="3gp">3GP</option>
+                <option value="f4v">F4V</option>
+                <option value="m2ts">M2TS</option>
+                <option value="mts">MTS</option>
+            </select>
+            <select id="vp_codec_filter" onchange="vpOnFilter()">
+                <option value="all">所有编码</option>
+                <option value="h264">H.264</option>
+                <option value="hevc">H.265 (HEVC)</option>
+                <option value="vp9">VP9</option>
+                <option value="av1">AV1</option>
+                <option value="mpeg4">MPEG-4</option>
+                <option value="other">其他编码</option>
+            </select>
+            <button class="btn btn-sm btn-secondary" onclick="vpToggleSelectAll()">全选/反选</button>
+        </div>
+        <div class="video-picker-stats" id="vp_stats"></div>
+        <div class="video-picker-list" id="vp_list"></div>
+        <div class="video-picker-pager" id="vp_pager" style="display:flex;justify-content:center;align-items:center;gap:10px;padding:8px 0 2px;"></div>
+        <div class="custom-dialog-buttons">
+            <span style="flex:1;font-size:12px;color:var(--text3);">已选 <b id="vp_selected_count">0</b> 个视频</span>
+            <button class="btn btn-secondary" onclick="closeVideoPickerDialog()">取消</button>
+            <button class="btn btn-primary" onclick="vpConfirmSelection()">确认选择</button>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：批量生成动态图弹窗 -->
+<div class="custom-dialog-overlay" id="gx-dynamic-batch-modal" style="display:none" onclick="closeDynamicBatchModal(event)">
+    <div class="custom-dialog-box" style="width:480px" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_image.svg" alt="" class="icon-sm"> 批量生成动态图</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeDynamicBatchModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px">
+            <div id="gx-dynamic-batch-info" style="font-size:12px;color:var(--text3);margin-bottom:12px;min-height:18px"></div>
+            <div style="margin-bottom:14px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">输出格式</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;margin-right:16px;cursor:pointer;color:var(--text)">
+                    <input type="radio" name="gx-dyn-fmt" value="webp" checked> WebP（推荐，体积小）
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)">
+                    <input type="radio" name="gx-dyn-fmt" value="gif"> GIF（兼容性好）
+                </label>
+            </div>
+            <div style="margin-bottom:14px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">目标组</label>
+                <select id="gx-dyn-group" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-size:13px"></select>
+            </div>
+            <div style="margin-bottom:14px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">总帧数（3-30）</label>
+                <input type="number" id="gx-dyn-frames" value="10" min="3" max="30" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+            </div>
+            <div style="margin-bottom:14px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">帧率 FPS（1-20）</label>
+                <input type="number" id="gx-dyn-fps" value="8" min="1" max="20" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+            </div>
+            <div style="margin-bottom:8px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">截取位置百分比：<span id="gx-dyn-pos-val" style="color:var(--accent);font-weight:700">50</span>%</label>
+                <input type="range" id="gx-dyn-pos" min="0" max="90" value="50" style="width:100%" oninput="document.getElementById('gx-dyn-pos-val').textContent=this.value">
+            </div>
+            <div id="gx-dynamic-batch-status" style="font-size:12px;color:var(--text3);margin-top:8px;min-height:20px;white-space:pre-wrap"></div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px">
+            <button class="btn btn-secondary" onclick="closeDynamicBatchModal()">取消</button>
+            <button class="btn btn-primary" onclick="confirmBatchGenerateDynamic()">确定生成</button>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：动态图预览弹窗（支持组切换） -->
+<div class="custom-dialog-overlay" id="gx-dynamic-preview-modal" style="display:none" onclick="closeDynamicPreviewModal(event)">
+    <div class="custom-dialog-box" style="width:900px;max-width:96vw" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_image.svg" alt="" class="icon-sm"> 动态图预览</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeDynamicPreviewModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px;text-align:center">
+            <div id="gx-dyn-preview-tabs" style="margin-bottom:12px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap"></div>
+            <img id="gx-dyn-preview-img" src="" style="max-width:100%;max-height:70vh;border-radius:var(--radius-sm);background:#111" alt="动态图">
+            <div id="gx-dyn-preview-status" style="font-size:12px;color:var(--text3);margin-top:8px;min-height:16px"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 刮削：导出视频元数据弹窗 -->
+<div class="custom-dialog-overlay" id="gx-export-modal" style="display:none" onclick="closeExportModal(event)">
+    <div class="custom-dialog-box" style="width:520px" onclick="event.stopPropagation()">
+        <div class="custom-dialog-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span><img src="/icons/ic_upload.svg" alt="" class="icon-sm"> 导出视频元数据</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeExportModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="custom-dialog-body" style="padding:16px">
+            <div style="margin-bottom:14px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">导出资产</label>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;color:var(--text)">
+                    <input type="checkbox" class="gx-export-asset" value="dynamic"> 动态图
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;color:var(--text)">
+                    <input type="checkbox" class="gx-export-asset" value="poster"> 海报
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;color:var(--text)">
+                    <input type="checkbox" class="gx-export-asset" value="metadata" checked> metadata.json
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text)">
+                    <input type="checkbox" class="gx-export-asset" value="strm"> strm 文件
+                </label>
+            </div>
+            <div style="margin-bottom:14px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">目标目录（绝对路径）</label>
+                <input type="text" id="gx-export-dir" placeholder="例如 D:/export" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text)">
+            </div>
+            <div style="margin-bottom:8px">
+                <label style="display:block;margin-bottom:8px;color:var(--text);font-size:14px;font-weight:600">导出范围</label>
+                <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;color:var(--text)">
+                    <input type="radio" name="gx-export-scope" value="all" checked> 全部已刮削视频
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text)">
+                    <input type="radio" name="gx-export-scope" value="selected"> 仅勾选的视频（<span id="gx-export-selected-count">0</span> 个）
+                </label>
+            </div>
+            <div id="gx-export-status" style="font-size:12px;color:var(--text3);margin-top:8px;min-height:20px;white-space:pre-wrap"></div>
+        </div>
+        <div class="custom-dialog-footer" style="padding:12px 16px;display:flex;justify-content:flex-end;gap:8px">
+            <button class="btn btn-secondary" onclick="closeExportModal()">取消</button>
+            <button class="btn btn-primary" onclick="confirmExport()">确定导出</button>
+        </div>
+    </div>
+</div>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+<script src="{{ asset('/js/file_selector.js') }}"></script>
+<script src="{{ asset('/js/transcode.js') }}"></script>
+<script src="{{ asset('/js/guaxiao.js') }}"></script>
+<script src="{{ asset('/js/vivo_caps.js') }}"></script>
+<script src="{{ asset('/js/subtitle_manage.js') }}"></script>
+{% endblock %}

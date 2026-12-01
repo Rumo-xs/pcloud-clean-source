@@ -1,0 +1,76 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+edist/
+.venv/
+venv/
+
+# 项目数据
+data/
+huanchun/
+# 项目级回收站：用户删除待恢复的文件（5G 级），是数据不是源码
+.trash/
+vendor/
+!frontend/web/js/vendor/
+!frontend/web/js/vendor/vue.global.prod.js
+
+# 日志
+*.log
+*.jsonl
+
+# 外部工具和构建产物
+external/bin/
+external/apps/android_app/.gradle/
+external/apps/android_app/build_log.txt
+external/apps/android_app/local.properties
+external/apps/video_c/toolchain/
+external/docs_ref/
+
+# 用户数据（旧目录）
+join/
+
+# AI 模型文件（过大，单独管理）
+mods/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# 临时文件
+*.bak
+*.tmp
+
+# 构建产物
+frontend/web/static/js/main.js
+data/backups/old_databases_20260912/
+
+# frontend_src：TS 源码目录只提交源码（tsconfig/package.json/build_ts.bat/README.md/gen_build_ts.py/ts/**），
+# node_modules 绝不提交（构建产物，靠 npm install 还原）
+frontend_src/node_modules/
+
+# ===== 可执行文件一律不入库 =====
+# 所有二进制统一放 external/（由 external/README.md 约定管理）：
+#   - 源码树（backend/ frontend/ src/ scripts/ tools/）内出现 exe/dll 视为违规，用 scripts/check_external.py 检查
+#   - external/bin、external/apps/*/toolchain 本身已整体忽略，靠部署脚本还原
+# 注意：不要在这里忽略 *.bat —— start.bat / launcher.bat 是项目入口，必须入库。
+*.exe
+*.dll
+*.so
+*.dylib
+*.pyd
+
+# 插件运行期配置：可能含第三方 API Key（2026-10-25 安全审计发现 some_tts 配置里有三组真实 key）
+# 允许入库的只有插件自带的模板/示例，真实配置一律不入库
+external/Plugin/*/config/
+external/Plugin/*/config.json
+external/Plugin/*/*/config/
+external/Plugin/*/*/config.json

@@ -1,0 +1,347 @@
+{% extends "layout.html" %}
+{% block title %}收藏夹 - Smedia{% endblock %}
+{% block content %}
+
+<style>
+:root {
+    --bg: #0a0e14;
+    --bg2: #0f141d;
+    --bg3: #161c28;
+    --card: #12161f;
+    --border: rgba(255,255,255,0.07);
+    --border-strong: rgba(255,255,255,0.13);
+    --accent: #22d3ee;
+    --accent-hover: #1ab9d6;
+    --text: #e6edf3;
+    --text2: #9aa6b8;
+    --text3: #6b7689;
+    --glass: rgba(255,255,255,0.035);
+    --glass-hover: rgba(255,255,255,0.06);
+    --success: #3fb950;
+    --danger: #f85149;
+    --warning: #d29922;
+    --dur: 0.22s;
+}
+
+.favorites-page {
+    min-height: calc(100vh - 48px);
+    background: var(--bg);
+}
+
+.favorites-page .main-area,
+.favorites-page .page-content {
+    padding: 0;
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+}
+
+.favorites-header {
+    background: var(--bg2);
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 48px;
+    z-index: 998;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.favorites-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.favorites-title-icon {
+    font-size: 24px;
+}
+
+.favorites-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.favorites-action-btn {
+    padding: 10px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--dur);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.favorites-action-btn:hover {
+    opacity: 0.9;
+    transform: scale(1.02);
+}
+
+.favorites-action-btn-danger {
+    background: var(--danger);
+}
+
+.favorites-action-btn-danger:hover {
+    opacity: 0.9;
+}
+
+.favorites-stats {
+    font-size: 13px;
+    color: var(--text3);
+}
+
+.favorites-category-tabs {
+    background: var(--bg2);
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.favorites-category-tab {
+    padding: 8px 20px;
+    border-radius: var(--radius-pill);
+    font-size: 14px;
+    color: var(--text2);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--dur);
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.favorites-category-tab:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.favorites-category-tab.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: var(--accent-glow);
+}
+
+.favorites-category-tab .tab-count {
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+.favorites-content {
+    padding: 24px 28px;
+    background: var(--bg);
+}
+
+.favorites-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px;
+}
+
+.favorite-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    transition: all var(--dur);
+    border: 1px solid var(--border);
+}
+
+.favorite-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow);
+}
+
+.favorite-thumb {
+    position: relative;
+    aspect-ratio: 16/10;
+    background: var(--bg3);
+    overflow: hidden;
+}
+
+.favorite-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s;
+}
+
+.favorite-card:hover .favorite-thumb img {
+    transform: scale(1.05);
+}
+
+.favorite-type-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 3px 8px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font-size: 11px;
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+}
+
+.favorite-remove-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    background: var(--danger);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all var(--dur);
+}
+
+.favorite-card:hover .favorite-remove-btn {
+    opacity: 1;
+}
+
+.favorite-remove-btn:hover {
+    transform: scale(1.1);
+}
+
+.favorite-info {
+    padding: 12px;
+}
+
+.favorite-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.favorite-meta {
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text3);
+}
+
+.empty-state-icon {
+    font-size: 64px;
+    margin-bottom: 16px;
+}
+
+.empty-state-text {
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+.empty-state-hint {
+    font-size: 13px;
+    color: var(--text3);
+}
+
+@media (max-width: 768px) {
+    .favorites-header {
+        padding: 14px 16px;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .favorites-category-tabs {
+        padding: 10px 16px;
+        gap: 6px;
+    }
+    .favorites-content {
+        padding: 14px 16px;
+    }
+    .favorites-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+    .favorite-card {
+        border-radius: var(--radius);
+    }
+    .favorite-remove-btn {
+        opacity: 1;
+    }
+}
+</style>
+
+<div class="favorites-page">
+    <div class="favorites-header">
+        <div class="favorites-title">
+            <img src="/icons/ic_star.svg" alt="" class="icon-lg">
+            我的收藏
+        </div>
+        <div class="favorites-header-right">
+            <span class="favorites-stats" id="favorites-stats">共 0 个收藏</span>
+            <button class="favorites-action-btn favorites-action-btn-danger" onclick="clearAllFavorites()">
+                <img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 清空收藏
+            </button>
+        </div>
+    </div>
+
+    <div class="favorites-category-tabs">
+        <button class="favorites-category-tab active" data-type="" onclick="filterByType('')">
+            <img src="/icons/ic_package.svg" alt="" class="icon-sm"> 全部
+            <span class="tab-count" id="count-all">0</span>
+        </button>
+        <button class="favorites-category-tab" data-type="video" onclick="filterByType('video')">
+            <img src="/icons/ic_video.svg" alt="" class="icon-sm"> 视频
+            <span class="tab-count" id="count-video">0</span>
+        </button>
+        <button class="favorites-category-tab" data-type="book" onclick="filterByType('book')">
+            <img src="/icons/ic_book.svg" alt="" class="icon-sm"> 电子书
+            <span class="tab-count" id="count-book">0</span>
+        </button>
+        <button class="favorites-category-tab" data-type="comic" onclick="filterByType('comic')">
+            <img src="/icons/ic_book.svg" alt="" class="icon-sm"> 漫画
+            <span class="tab-count" id="count-comic">0</span>
+        </button>
+        <button class="favorites-category-tab" data-type="music" onclick="filterByType('music')">
+            <img src="/icons/ic_music.svg" alt="" class="icon-sm"> 音乐
+            <span class="tab-count" id="count-music">0</span>
+        </button>
+        <button class="favorites-category-tab" data-type="file" onclick="filterByType('file')">
+            <img src="/icons/ic_folder.svg" alt="" class="icon-sm"> 文件
+            <span class="tab-count" id="count-file">0</span>
+        </button>
+    </div>
+
+    <div class="favorites-content">
+        <div class="favorites-grid" id="favorites-grid">
+            <div class="empty-state">
+                <div class="empty-state-icon"><img src="/icons/ic_star.svg" alt="" class="icon-xl"></div>
+                <div class="empty-state-text">正在加载收藏...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/favorites_inline.js') }}"></script>
+{% endblock %}

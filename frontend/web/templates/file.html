@@ -1,0 +1,2444 @@
+{% extends "layout.html" %}
+{% block title %}文件管理 - Smedia{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/file_mobile.css') }}">
+{% endblock %}
+{% block content %}
+<style>
+:root {
+    --fm-bg: var(--bg);
+    --fm-bg2: var(--bg2);
+    --fm-bg3: var(--bg3);
+    --fm-border: var(--border-solid);
+    --fm-text: var(--text);
+    --fm-text2: var(--text2);
+    --fm-text3: var(--text3);
+    --fm-accent: var(--accent);
+    --fm-accent-hover: #4a8ee8;
+    --fm-success: var(--success);
+    --fm-danger: var(--danger);
+    --fm-warning: var(--warning);
+    --fm-selection: rgba(91, 156, 245, 0.2);
+    --fm-selection-border: rgba(91, 156, 245, 0.5);
+    --fm-hover: var(--glass-hover);
+    --fm-drag-over: rgba(91, 156, 245, 0.3);
+    --fm-drag-border: rgba(91, 156, 245, 0.8);
+}
+
+.file-manager {
+    display: flex;
+    height: calc(100vh - var(--nav-h));
+    background: var(--fm-bg);
+    color: var(--fm-text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.file-manager .main-area,
+.file-manager .page-content {
+    padding: 0;
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.fm-sidebar {
+    width: 288px;
+    background: var(--fm-bg2);
+    border-right: 1px solid var(--fm-border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+}
+
+.fm-sidebar-section {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--fm-border);
+}
+
+.fm-sidebar-title {
+    padding: 0 16px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--fm-text3);
+    letter-spacing: 0.5px;
+}
+
+.fm-sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 16px;
+    border: 0;
+    background: transparent;
+    color: var(--fm-text2);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fm-sidebar-item:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.fm-sidebar-item.active {
+    background: var(--fm-selection);
+    color: var(--fm-accent);
+    border-left: 3px solid var(--fm-accent);
+    padding-left: 13px;
+}
+
+.fm-sidebar-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fm-sidebar-icon img {
+    width: 100%;
+    height: 100%;
+    opacity: 0.7;
+}
+
+.fm-sidebar-item:hover .fm-sidebar-icon img {
+    opacity: 1;
+}
+
+.fm-sidebar-item.active .fm-sidebar-icon img {
+    opacity: 1;
+}
+
+.fm-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.fm-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    background: var(--fm-bg2);
+    border-bottom: 1px solid var(--fm-border);
+    flex-shrink: 0;
+}
+
+.fm-toolbar-row2 {
+    padding: 4px 12px;
+    background: var(--fm-bg);
+    gap: 8px;
+}
+
+.fm-toolbar-row2 .fm-addressbar {
+    flex: 1;
+    height: 32px;
+    min-width: 0;
+}
+
+.fm-toolbar-row2 .fm-search-box {
+    height: 32px;
+}
+
+.fm-toolbar-row2 .fm-search-input {
+    height: 32px;
+    width: 180px;
+}
+
+.fm-toolbar-row2 .fm-search-input:focus {
+    width: 240px;
+}
+
+.fm-toolbar-btn {
+    padding: 5px 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--fm-text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    height: 28px;
+}
+
+.fm-toolbar-btn img {
+    width: 14px;
+    height: 14px;
+    opacity: 0.8;
+}
+
+.fm-toolbar-btn:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.fm-toolbar-btn:hover img {
+    opacity: 1;
+}
+
+.fm-toolbar-btn:active {
+    background: var(--fm-selection);
+}
+
+.fm-toolbar-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.fm-toolbar-btn:disabled img {
+    opacity: 0.4;
+}
+
+.fm-toolbar-btn.active {
+    background: var(--fm-selection);
+    color: var(--fm-accent);
+    border-color: var(--fm-selection-border);
+}
+
+.fm-toolbar-separator {
+    width: 1px;
+    height: 16px;
+    background: var(--fm-border);
+    margin: 0 2px;
+    flex-shrink: 0;
+}
+
+.fm-addressbar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 10px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    min-width: 100px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    height: 28px;
+}
+
+.fm-addressbar::-webkit-scrollbar {
+    height: 3px;
+}
+
+.fm-addressbar::-webkit-scrollbar-thumb {
+    background: var(--fm-border);
+    border-radius: 2px;
+}
+
+.fm-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    white-space: nowrap;
+}
+
+.fm-breadcrumb-item {
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--fm-text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.fm-breadcrumb-item img {
+    width: 12px;
+    height: 12px;
+    opacity: 0.7;
+}
+
+.fm-breadcrumb-item:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.fm-breadcrumb-item:hover img {
+    opacity: 1;
+}
+
+.fm-breadcrumb-item.current {
+    color: var(--fm-text);
+    font-weight: 500;
+}
+
+.fm-breadcrumb-sep {
+    color: var(--fm-text3);
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.fm-search-box {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.fm-search-input {
+    padding: 5px 10px 5px 28px;
+    width: 140px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text);
+    font-size: 12px;
+    transition: all 0.15s;
+    height: 28px;
+}
+
+.fm-search-input:focus {
+    border-color: var(--fm-accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    width: 200px;
+}
+
+.fm-search-icon {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fm-search-icon img {
+    width: 100%;
+    height: 100%;
+    opacity: 0.5;
+}
+
+.fm-search-mode-btn {
+    padding: 0 6px;
+    height: 28px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text3);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.fm-search-mode-btn:hover {
+    border-color: var(--fm-accent);
+    color: var(--fm-accent);
+}
+
+.fm-search-mode-btn.active {
+    background: var(--fm-selection);
+    color: var(--fm-accent);
+    border-color: var(--fm-selection-border);
+}
+
+.fm-view-switcher {
+    display: flex;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+    height: 28px;
+}
+
+.fm-view-btn {
+    padding: 0 8px;
+    background: transparent;
+    border: none;
+    color: var(--fm-text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+}
+
+.fm-view-btn img {
+    width: 14px;
+    height: 14px;
+    opacity: 0.7;
+}
+
+.fm-view-btn:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.fm-view-btn:hover img {
+    opacity: 1;
+}
+
+.fm-view-btn.active {
+    background: var(--fm-selection);
+    color: var(--fm-accent);
+}
+
+.fm-view-btn.active img {
+    opacity: 1;
+}
+
+.fm-panels {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+}
+
+.fm-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-right: 1px solid var(--fm-border);
+}
+
+.fm-panel:last-child {
+    border-right: none;
+}
+
+.fm-panel.drag-over {
+    background: var(--fm-drag-over);
+}
+
+.fm-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--fm-bg3);
+    border-bottom: 1px solid var(--fm-border);
+    font-size: 12px;
+    color: var(--fm-text3);
+}
+
+.fm-panel-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fm-panel-close {
+    padding: 2px 6px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.15s;
+}
+
+.fm-panel-close:hover {
+    background: var(--fm-hover);
+}
+
+.fm-file-area {
+    flex: 1;
+    overflow: auto;
+    padding: 12px 16px;
+    position: relative;
+}
+
+.fm-file-area.view-list {
+    padding: 0;
+}
+
+.fm-file-area.drag-over {
+    background: var(--fm-drag-over);
+    border: 2px dashed var(--fm-drag-border);
+    border-radius: 8px;
+}
+
+.fm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 8px;
+}
+
+.fm-grid-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+    text-align: center;
+}
+
+.fm-grid-item:hover {
+    background: var(--fm-hover);
+}
+
+.fm-grid-item.selected {
+    background: var(--fm-selection);
+    border-color: var(--fm-selection-border);
+}
+
+.fm-grid-item.dragging {
+    opacity: 0.5;
+    transform: scale(0.95);
+}
+
+.fm-grid-icon {
+    font-size: 42px;
+    margin-bottom: 6px;
+    line-height: 1;
+}
+
+.fm-grid-name {
+    font-size: 12px;
+    color: var(--fm-text);
+    line-height: 1.3;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 100%;
+}
+
+.fm-list-header {
+    display: grid;
+    grid-template-columns: 1fr 120px 160px 100px;
+    padding: 8px 16px;
+    background: var(--fm-bg2);
+    border-bottom: 1px solid var(--fm-border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fm-text3);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    user-select: none;
+}
+
+.fm-list-header-item {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.fm-list-header-item:hover {
+    color: var(--fm-text2);
+}
+
+.fm-list-header-item.sort-asc::after {
+    content: '↑';
+    font-size: 10px;
+}
+
+.fm-list-header-item.sort-desc::after {
+    content: '↓';
+    font-size: 10px;
+}
+
+.fm-list-item {
+    display: grid;
+    grid-template-columns: 1fr 120px 160px 100px;
+    padding: 6px 16px;
+    font-size: 13px;
+    color: var(--fm-text2);
+    cursor: pointer;
+    transition: all 0.1s;
+    align-items: center;
+    border-bottom: 1px solid rgba(42, 52, 72, 0.5);
+}
+
+.fm-list-item:hover {
+    background: var(--fm-hover);
+}
+
+.fm-list-item.selected {
+    background: var(--fm-selection);
+    color: var(--fm-text);
+}
+
+.fm-list-item.dragging {
+    opacity: 0.5;
+}
+
+.fm-list-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--fm-text);
+    min-width: 0;
+}
+
+.fm-list-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.fm-list-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.fm-list-size,
+.fm-list-time,
+.fm-list-type {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.fm-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 20px;
+    color: var(--fm-text3);
+}
+
+.fm-empty-icon {
+    font-size: 64px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+}
+
+.fm-empty-text {
+    font-size: 15px;
+}
+
+.fm-statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 16px;
+    background: var(--fm-bg2);
+    border-top: 1px solid var(--fm-border);
+    font-size: 12px;
+    color: var(--fm-text3);
+    flex-shrink: 0;
+}
+
+.fm-context-menu {
+    position: fixed;
+    background: var(--fm-bg2);
+    border: 1px solid var(--fm-border);
+    border-radius: 8px;
+    padding: 6px 0;
+    min-width: 180px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    z-index: 10000;
+    display: none;
+}
+
+.fm-context-menu.show {
+    display: block;
+}
+
+.fm-ctx-item {
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--fm-text2);
+    cursor: pointer;
+    transition: all 0.1s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fm-ctx-item:hover {
+    background: var(--fm-selection);
+    color: var(--fm-text);
+}
+
+.fm-ctx-item.danger {
+    color: var(--fm-danger);
+}
+
+.fm-ctx-item.danger:hover {
+    background: rgba(248, 81, 73, 0.1);
+}
+
+.fm-ctx-divider {
+    height: 1px;
+    background: var(--fm-border);
+    margin: 4px 0;
+}
+
+.fm-ctx-icon {
+    font-size: 14px;
+    width: 16px;
+    text-align: center;
+}
+
+.upload-item {
+    display: grid;
+    grid-template-columns: 24px 1fr auto auto;
+    grid-template-rows: auto auto;
+    gap: 4px 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    background: var(--fm-bg3);
+    border: 1px solid var(--fm-border);
+    transition: all 0.2s;
+}
+.upload-item:hover { border-color: rgba(91, 156, 245, 0.3); }
+.upload-item-icon { grid-row: span 2; }
+.upload-item-name {
+    font-size: 13px;
+    color: var(--fm-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.upload-item-size {
+    font-size: 11px;
+    color: var(--fm-text3);
+}
+.upload-item-status {
+    grid-row: span 2;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 10px;
+    text-align: center;
+    min-width: 50px;
+}
+.upload-item-status[data-status="pending"] { background: rgba(155, 163, 186, 0.15); color: var(--fm-text3); }
+.upload-item-status[data-status="uploading"] { background: rgba(91, 156, 245, 0.15); color: var(--fm-accent); }
+.upload-item-status[data-status="done"] { background: rgba(63, 185, 80, 0.15); color: var(--fm-success); }
+.upload-item-status[data-status="failed"] { background: rgba(248, 81, 73, 0.15); color: var(--fm-danger); }
+.upload-item-bar {
+    grid-column: 2 / 4;
+    height: 4px;
+    background: var(--fm-border);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.upload-item-fill {
+    display: block;
+    height: 100%;
+    background: var(--fm-accent);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.15s ease;
+}
+.upload-item[data-status="done"] .upload-item-fill { background: var(--fm-success); }
+.upload-item[data-status="failed"] .upload-item-fill { background: var(--fm-danger); width: 100% !important; }
+.upload-speed {
+    font-size: 10px;
+    color: var(--fm-text3);
+    margin-left: 6px;
+}
+
+@media (max-width: 900px) {
+    .fm-sidebar {
+        display: none;
+    }
+    
+    .fm-search-input {
+        width: 144px;
+    }
+    
+    .fm-search-input:focus {
+        width: 192px;
+    }
+    
+    .fm-list-header,
+    .fm-list-item {
+        grid-template-columns: 1fr 80px 100px;
+    }
+    
+    .fm-list-type {
+        display: none;
+    }
+
+    .fm-panels {
+        flex-direction: column;
+    }
+    
+    .fm-panel {
+        border-right: none;
+        border-bottom: 1px solid var(--fm-border);
+    }
+}
+
+.download-panel {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--fm-bg2);
+    border-top: 1px solid var(--fm-border);
+    transform: translateY(100%);
+    transition: transform 0.3s ease;
+    z-index: 1000;
+    max-height: 60vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.download-panel.show {
+    transform: translateY(0);
+}
+
+.download-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--fm-bg3);
+    border-bottom: 1px solid var(--fm-border);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.download-panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fm-text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.download-panel-badge {
+    background: var(--fm-accent);
+    color: white;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.download-panel-close {
+    font-size: 18px;
+    color: var(--fm-text3);
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.15s;
+}
+
+.download-panel-close:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.download-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px;
+}
+
+.download-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px;
+    color: var(--fm-text3);
+}
+
+.download-empty-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    opacity: 0.4;
+}
+
+.download-empty-text {
+    font-size: 14px;
+}
+
+.download-item {
+    display: grid;
+    grid-template-columns: 36px 1fr auto auto;
+    grid-template-rows: auto auto;
+    gap: 6px 12px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: var(--fm-bg3);
+    border: 1px solid var(--fm-border);
+    transition: all 0.2s;
+}
+
+.download-item:hover {
+    border-color: rgba(91, 156, 245, 0.3);
+}
+
+.download-item-icon {
+    grid-row: span 2;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.download-item-name {
+    font-size: 13px;
+    color: var(--fm-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.download-item-info {
+    font-size: 11px;
+    color: var(--fm-text3);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.download-item-status {
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    min-width: 60px;
+}
+
+.download-status-badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.download-status-badge[data-status="pending"] {
+    background: rgba(155, 163, 186, 0.15);
+    color: var(--fm-text3);
+}
+
+.download-status-badge[data-status="downloading"] {
+    background: rgba(91, 156, 245, 0.15);
+    color: var(--fm-accent);
+}
+
+.download-status-badge[data-status="paused"] {
+    background: rgba(250, 173, 20, 0.15);
+    color: var(--fm-warning);
+}
+
+.download-status-badge[data-status="completed"] {
+    background: rgba(63, 185, 80, 0.15);
+    color: var(--fm-success);
+}
+
+.download-status-badge[data-status="failed"] {
+    background: rgba(248, 81, 73, 0.15);
+    color: var(--fm-danger);
+}
+
+.download-status-badge[data-status="cancelled"] {
+    background: rgba(155, 163, 186, 0.15);
+    color: var(--fm-text3);
+}
+
+.download-item-bar {
+    grid-column: 2 / 4;
+    height: 4px;
+    background: var(--fm-border);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.download-item-fill {
+    display: block;
+    height: 100%;
+    background: var(--fm-accent);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+.download-item[data-status="completed"] .download-item-fill {
+    background: var(--fm-success);
+}
+
+.download-item[data-status="failed"] .download-item-fill {
+    background: var(--fm-danger);
+}
+
+.download-item-actions {
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.download-action-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+    background: transparent;
+    border: 1px solid var(--fm-border);
+    border-radius: 4px;
+    color: var(--fm-text3);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+
+.download-action-btn:hover {
+    background: var(--fm-hover);
+    border-color: var(--fm-accent);
+    color: var(--fm-accent);
+}
+
+.download-action-btn.danger:hover {
+    border-color: var(--fm-danger);
+    color: var(--fm-danger);
+}
+
+.download-add-btn {
+    padding: 6px 12px;
+    background: var(--fm-accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.download-add-btn:hover {
+    background: var(--fm-accent-hover);
+}
+
+.download-add-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+
+.download-add-modal.show {
+    display: flex;
+}
+
+.download-add-panel {
+    background: var(--fm-bg2);
+    border: 1px solid var(--fm-border);
+    border-radius: 12px;
+    width: 504px;
+    padding: 20px;
+}
+
+.download-add-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--fm-text);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.download-add-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.download-add-label {
+    font-size: 13px;
+    color: var(--fm-text2);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.download-add-input {
+    padding: 8px 12px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text);
+    font-size: 13px;
+    outline: none;
+}
+
+.download-add-input:focus {
+    border-color: var(--fm-accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.download-add-select {
+    padding: 8px 12px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text);
+    font-size: 13px;
+    outline: none;
+}
+
+.download-add-footer {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+    justify-content: flex-end;
+}
+
+.download-add-cancel {
+    padding: 6px 16px;
+    background: transparent;
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text2);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.download-add-cancel:hover {
+    background: var(--fm-hover);
+}
+
+.download-add-submit {
+    padding: 6px 16px;
+    background: var(--fm-accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.download-add-submit:hover {
+    background: var(--fm-accent-hover);
+}
+
+.download-add-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.archive-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    backdrop-filter: blur(4px);
+}
+
+.archive-panel {
+    background: var(--fm-bg2);
+    border: 1px solid var(--fm-border);
+    border-radius: 12px;
+    width: 440px;
+    max-width: 90vw;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.archive-panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--fm-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.archive-panel-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--fm-text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.archive-panel-title img {
+    width: 18px;
+    height: 18px;
+    opacity: 0.8;
+}
+
+.archive-panel-close {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--fm-text3);
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s;
+}
+
+.archive-panel-close:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.archive-panel-body {
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.archive-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.archive-form-label {
+    font-size: 12px;
+    color: var(--fm-text2);
+    font-weight: 500;
+}
+
+.archive-form-input {
+    padding: 8px 12px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text);
+    font-size: 13px;
+    transition: all 0.15s;
+}
+
+.archive-form-input:focus {
+    outline: none;
+    border-color: var(--fm-accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.archive-form-select {
+    padding: 8px 12px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.archive-form-select:focus {
+    outline: none;
+    border-color: var(--fm-accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.archive-form-row {
+    display: flex;
+    gap: 12px;
+}
+
+.archive-form-row .archive-form-group {
+    flex: 1;
+}
+
+.archive-form-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--fm-text2);
+}
+
+.archive-form-checkbox input {
+    cursor: pointer;
+    accent-color: var(--fm-accent);
+}
+
+.archive-form-slider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.archive-form-slider input[type="range"] {
+    flex: 1;
+    accent-color: var(--fm-accent);
+}
+
+.archive-slider-value {
+    font-size: 12px;
+    color: var(--fm-accent);
+    font-weight: 600;
+    min-width: 30px;
+    text-align: right;
+}
+
+.archive-file-list {
+    max-height: 120px;
+    overflow-y: auto;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 12px;
+    color: var(--fm-text2);
+}
+
+.archive-file-item {
+    padding: 4px 8px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.archive-file-item:hover {
+    background: var(--fm-hover);
+}
+
+.archive-panel-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--fm-border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.archive-btn-cancel {
+    padding: 8px 16px;
+    background: transparent;
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    color: var(--fm-text2);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.archive-btn-cancel:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.archive-btn-submit {
+    padding: 8px 20px;
+    background: var(--fm-accent);
+    border: none;
+    border-radius: 6px;
+    color: white;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.archive-btn-submit:hover {
+    background: var(--fm-accent-hover);
+}
+
+.archive-btn-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.archive-task-panel {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    width: 380px;
+    max-height: 50vh;
+    background: var(--fm-bg2);
+    border: 1px solid var(--fm-border);
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.archive-task-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--fm-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+}
+
+.archive-task-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fm-text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.archive-task-title img {
+    width: 16px;
+    height: 16px;
+    opacity: 0.8;
+}
+
+.archive-task-badge {
+    background: var(--fm-accent);
+    color: white;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+}
+
+.archive-task-close {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--fm-text3);
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 16px;
+}
+
+.archive-task-close:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.archive-task-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.archive-task-item {
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    background: var(--fm-bg);
+    border: 1px solid var(--fm-border);
+}
+
+.archive-task-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.archive-task-name {
+    font-size: 12px;
+    color: var(--fm-text);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    margin-right: 8px;
+}
+
+.archive-task-status {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.archive-task-status.running {
+    background: rgba(91, 156, 245, 0.15);
+    color: var(--fm-accent);
+}
+
+.archive-task-status.completed {
+    background: rgba(63, 185, 80, 0.15);
+    color: var(--fm-success);
+}
+
+.archive-task-status.error {
+    background: rgba(248, 81, 73, 0.15);
+    color: var(--fm-danger);
+}
+
+.archive-task-status.stopped {
+    background: rgba(210, 153, 34, 0.15);
+    color: var(--fm-warning);
+}
+
+.archive-task-progress {
+    height: 4px;
+    background: var(--fm-bg3);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
+.archive-task-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--fm-accent), #a78bfa);
+    border-radius: 2px;
+    transition: width 0.3s;
+}
+
+.archive-task-progress-bar.error {
+    background: var(--fm-danger);
+}
+
+.archive-task-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--fm-text3);
+}
+
+.archive-task-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.archive-task-action-btn {
+    padding: 3px 8px;
+    background: transparent;
+    border: 1px solid var(--fm-border);
+    border-radius: 4px;
+    color: var(--fm-text3);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.archive-task-action-btn:hover {
+    background: var(--fm-hover);
+    color: var(--fm-text);
+}
+
+.archive-task-action-btn.danger:hover {
+    background: rgba(248, 81, 73, 0.1);
+    border-color: var(--fm-danger);
+    color: var(--fm-danger);
+}
+
+.archive-task-empty {
+    padding: 30px 20px;
+    text-align: center;
+    color: var(--fm-text3);
+    font-size: 13px;
+}
+
+.icon-sm {
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+    opacity: 0.85;
+}
+
+.icon-md {
+    width: 18px;
+    height: 18px;
+    vertical-align: -3px;
+}
+
+.icon-lg {
+    width: 42px;
+    height: 42px;
+}
+
+.icon-xl {
+    width: 64px;
+    height: 64px;
+    opacity: 0.4;
+}
+
+.fm-empty-icon img {
+    width: 64px;
+    height: 64px;
+    opacity: 0.4;
+}
+
+.download-empty-icon img {
+    width: 48px;
+    height: 48px;
+    opacity: 0.4;
+}
+
+.fm-grid-icon img {
+    width: 42px;
+    height: 42px;
+}
+
+.fm-list-icon img {
+    width: 20px;
+    height: 20px;
+}
+
+.fm-ctx-icon img {
+    width: 14px;
+    height: 14px;
+    opacity: 0.8;
+}
+
+.archive-file-item img {
+    width: 14px;
+    height: 14px;
+    opacity: 0.7;
+}
+
+.download-item-icon img {
+    width: 24px;
+    height: 24px;
+}
+
+.upload-item-icon img {
+    width: 24px;
+    height: 24px;
+}
+
+/* 安全状态图标 */
+.fm-security-icon {
+    font-size: 12px;
+    margin-left: 4px;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.fm-security-icon .safe,
+.fm-security-icon .manually_approved {
+    color: var(--fm-success);
+}
+.fm-security-icon .dangerous {
+    color: var(--fm-danger);
+}
+.fm-security-icon .pending,
+.fm-security-icon .scanning {
+    color: var(--fm-text3);
+}
+
+/* dangerous 文件高亮 */
+.fm-grid-item.dangerous-file {
+    border-color: rgba(248, 81, 73, 0.3);
+}
+.fm-grid-item.dangerous-file .fm-grid-name {
+    color: var(--fm-danger);
+    font-weight: 500;
+}
+.fm-list-item.dangerous-file {
+    background: rgba(248, 81, 73, 0.05);
+}
+.fm-list-item.dangerous-file:hover {
+    background: rgba(248, 81, 73, 0.1);
+}
+.fm-list-item.dangerous-file .fm-list-name-text {
+    color: var(--fm-danger);
+    font-weight: 500;
+}
+
+/* 威胁标签 */
+.fm-threat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(248, 81, 73, 0.15);
+    color: var(--fm-danger);
+    margin-left: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* 右键菜单安全信息 */
+.fm-ctx-security {
+    padding: 8px 16px;
+    font-size: 12px;
+    color: var(--fm-text2);
+    border-top: 1px solid var(--fm-border);
+    border-bottom: 1px solid var(--fm-border);
+    margin: 4px 0;
+}
+.fm-ctx-security-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.fm-ctx-security-title i {
+    color: var(--fm-accent);
+}
+.fm-ctx-security-detail {
+    font-size: 11px;
+    color: var(--fm-text3);
+    line-height: 1.5;
+}
+
+/* ===== 传输中心（上传 / 文件下载统一面板，替代原先的上传弹窗） ===== */
+.transfer-panel {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    width: 420px;
+    max-width: calc(100vw - 32px);
+    max-height: 66vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--fm-bg2);
+    border: 1px solid var(--fm-border);
+    border-radius: 12px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .45);
+    z-index: 900;
+    transform: translateX(calc(100% + 24px));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .25s ease, opacity .25s ease;
+}
+.transfer-panel.show {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+.transfer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: var(--fm-bg3);
+    border-bottom: 1px solid var(--fm-border);
+    border-radius: 12px 12px 0 0;
+    cursor: pointer;
+}
+.transfer-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fm-text);
+}
+.transfer-title img { width: 16px; height: 16px; }
+.transfer-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--fm-accent);
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+}
+.transfer-badge:empty, .transfer-badge[data-zero="1"] { display: none; }
+.transfer-close {
+    width: 24px; height: 24px;
+    border: 0; border-radius: 6px;
+    background: transparent;
+    color: var(--fm-text3);
+    font-size: 16px;
+    cursor: pointer;
+}
+.transfer-close:hover { background: var(--fm-bg); color: var(--fm-text); }
+.transfer-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 10px 0;
+    border-bottom: 1px solid var(--fm-border);
+}
+.transfer-tab {
+    padding: 6px 12px 8px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--fm-text3);
+    font-size: 12px;
+    cursor: pointer;
+}
+.transfer-tab b { font-weight: 600; margin-left: 2px; }
+.transfer-tab.active {
+    color: var(--fm-accent);
+    border-bottom-color: var(--fm-accent);
+}
+.transfer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+}
+.transfer-list > * + * { margin-top: 6px; }
+.transfer-empty {
+    padding: 28px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--fm-text3);
+}
+.transfer-footer {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 8px 10px;
+    border-top: 1px solid var(--fm-border);
+}
+.transfer-footer button {
+    padding: 5px 12px;
+    border: 1px solid var(--fm-border);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--fm-text2);
+    font-size: 12px;
+    cursor: pointer;
+}
+.transfer-footer button:hover { border-color: var(--fm-accent); color: var(--fm-accent); }
+/* 传输条目：上传与下载共用 */
+.transfer-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--fm-border);
+    border-radius: 9px;
+    background: var(--fm-bg);
+}
+.transfer-item-main { flex: 1; min-width: 0; }
+.transfer-item-name {
+    font-size: 12px;
+    color: var(--fm-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.transfer-item-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--fm-text3);
+    margin-top: 3px;
+}
+.transfer-bar {
+    height: 3px;
+    margin-top: 5px;
+    background: var(--fm-border);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.transfer-bar > i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--fm-accent);
+    border-radius: 2px;
+    transition: width .2s ease;
+}
+.transfer-item[data-status="done"] .transfer-bar > i { background: #22c55e; }
+.transfer-item[data-status="failed"] .transfer-bar > i { background: #ef4444; }
+.transfer-item-act {
+    flex-shrink: 0;
+    width: 24px; height: 24px;
+    border: 1px solid var(--fm-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fm-text3);
+    font-size: 12px;
+    cursor: pointer;
+}
+/* ===== 手机端（≤768px）：侧边栏收成顶部横滑条 + 工具栏横滑 + 面板限高 =====
+   原 900px 规则把 .fm-sidebar 直接 display:none，导致手机上没有「传输中心 / 回收站」入口，
+   这里把它变成一行可横滑的胶囊按钮，入口全部保留。 */
+@media (max-width: 768px) {
+    .file-manager { flex-direction: column; }
+
+    .fm-sidebar {
+        display: flex !important;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: auto;
+        padding: 8px 10px;
+        overflow-x: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--fm-border);
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .fm-sidebar::-webkit-scrollbar { display: none; }
+    .fm-sidebar-section { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .fm-sidebar-title { display: none; }
+    .fm-sidebar-item {
+        padding: 7px 12px;
+        border-radius: 18px;
+        background: var(--fm-bg3);
+        white-space: nowrap;
+        font-size: 12px;
+        min-height: 34px;
+        margin: 0;
+    }
+    .fm-sidebar-item.active { background: var(--fm-accent); color: #fff; }
+    .fm-sidebar-icon { width: 16px; height: 16px; }
+    .fm-sidebar-icon img { width: 14px; height: 14px; }
+
+    .fm-toolbar {
+        overflow-x: auto;
+        gap: 6px;
+        padding: 8px 10px;
+        scrollbar-width: none;
+    }
+    .fm-toolbar::-webkit-scrollbar { display: none; }
+    .fm-toolbar-btn { flex-shrink: 0; min-height: 34px; padding: 0 10px; }
+
+    .fm-panels { gap: 0; }
+    .fm-panel { max-height: 46vh; }
+    .fm-panel-header { position: sticky; top: 0; z-index: 2; background: var(--fm-bg2); }
+    .fm-list-item { min-height: 44px; }
+
+    .transfer-panel {
+        left: 8px;
+        right: 8px;
+        /* 抬到底部导航之上，否则面板底部的「清除已完成」被导航遮住点不到 */
+        bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+        width: auto;
+        max-height: 64vh;
+        border-radius: 14px;
+    }
+}
+</style>
+
+<div class="file-manager">
+    <aside class="fm-sidebar" aria-label="文件快速访问">
+        <div class="fm-sidebar-section">
+            <div class="fm-sidebar-title">快速访问</div>
+            <button type="button" class="fm-sidebar-item active" onclick="navigateTo('', 'left')">
+                <span class="fm-sidebar-icon"><img src="/icons/fm_home.svg" alt=""></span>
+                <span>根目录</span>
+            </button>
+            <button type="button" class="fm-sidebar-item" onclick="navigateTo('video', 'left')">
+                <span class="fm-sidebar-icon"><img src="/icons/nav_video.svg" alt=""></span>
+                <span>视频</span>
+            </button>
+            <button type="button" class="fm-sidebar-item" onclick="navigateTo('image', 'left')">
+                <span class="fm-sidebar-icon"><img src="/icons/nav_gallery.svg" alt=""></span>
+                <span>图片</span>
+            </button>
+            <button type="button" class="fm-sidebar-item" onclick="navigateTo('music', 'left')">
+                <span class="fm-sidebar-icon"><img src="/icons/nav_music.svg" alt=""></span>
+                <span>音乐</span>
+            </button>
+        </div>
+        <div class="fm-sidebar-section">
+            <div class="fm-sidebar-title">其他</div>
+            <button type="button" class="fm-sidebar-item" onclick="toggleTransferPanel()">
+                <span class="fm-sidebar-icon"><img src="/icons/ic_upload.svg" alt=""></span>
+                <span>传输中心</span>
+            </button>
+            <button type="button" class="fm-sidebar-item" onclick="openTrash()">
+                <span class="fm-sidebar-icon"><img src="/icons/fm_trash.svg" alt=""></span>
+                <span>回收站</span>
+            </button>
+        </div>
+    </aside>
+
+    <div class="fm-content">
+        <div class="fm-mobile-toolbar" aria-label="文件移动端工具栏">
+            <button type="button" id="fm-mobile-back" onclick="navigateTo(panels[activePanel].parentDir, activePanel)" title="返回上级" disabled>
+                <img src="/icons/fm_up.svg" alt="返回上级">
+            </button>
+            <button type="button" class="fm-mobile-path" id="fm-mobile-path" onclick="toggleFmMobileMenu(true)" title="当前目录与快速访问">根目录</button>
+            <button type="button" id="fm-mobile-multiselect" onclick="toggleFmMultiSelect()" title="多选" aria-pressed="false">
+                <img src="/icons/ic_check2.svg" alt="多选">
+            </button>
+            <button type="button" onclick="document.getElementById('fm-file-input').click()" title="上传文件">
+                <img src="/icons/fm_upload.svg" alt="上传文件">
+            </button>
+            <button type="button" id="fm-mobile-menu-btn" onclick="toggleFmMobileMenu()" title="更多文件操作" aria-expanded="false">
+                <img src="/icons/ic_menu.svg" alt="更多">
+            </button>
+        </div>
+        <div class="fm-toolbar">
+            <button class="fm-toolbar-btn" onclick="navigateTo(panels[activePanel].parentDir, activePanel)" id="btn-back" title="返回上级 (Alt+←)">
+                <img src="/icons/fm_up.svg" alt="返回">
+            </button>
+            <div class="fm-toolbar-separator"></div>
+            <button class="fm-toolbar-btn" onclick="openMkdirDialog()" title="新建文件夹">
+                <img src="/icons/fm_new_folder.svg" alt="新建文件夹"><span>新建</span>
+            </button>
+            <button class="fm-toolbar-btn" onclick="document.getElementById('fm-file-input').click()" title="上传文件">
+                <img src="/icons/fm_upload.svg" alt="上传"><span>上传</span>
+            </button>
+            <input type="file" id="fm-file-input" style="display:none;" multiple onchange="handleFileUpload(this.files)"/>
+            <button class="fm-toolbar-btn fm-mobile-only" id="btn-open" onclick="openSelected()" title="打开选中" disabled>
+                <img src="/icons/fm_file.svg" alt="打开"><span>打开</span>
+            </button>
+            <div class="fm-toolbar-separator"></div>
+            <button class="fm-toolbar-btn" id="btn-copy" onclick="copySelected()" title="复制选中" disabled>
+                <img src="/icons/fm_copy.svg" alt="复制"><span>复制</span>
+            </button>
+            <button class="fm-toolbar-btn" id="btn-move" onclick="moveSelected()" title="移动选中" disabled>
+                <img src="/icons/fm_move.svg" alt="移动"><span>移动</span>
+            </button>
+            <button class="fm-toolbar-btn" id="btn-delete" onclick="deleteSelected()" title="删除选中 (Delete)" disabled>
+                <img src="/icons/fm_delete.svg" alt="删除"><span>删除</span>
+            </button>
+            <button class="fm-toolbar-btn fm-mobile-only" id="btn-more" onclick="event.stopPropagation();showSelectedContextMenu(this)" title="更多操作" disabled>
+                <img src="/icons/ic_menu.svg" alt="更多"><span>更多</span>
+            </button>
+            <button class="fm-toolbar-btn" id="btn-rename" onclick="renameSelected()" title="重命名 (F2)" disabled>
+                <img src="/icons/fm_rename.svg" alt="重命名"><span>重命名</span>
+            </button>
+            <div class="fm-toolbar-separator"></div>
+            <button class="fm-toolbar-btn" id="btn-extract" onclick="openExtractDialog()" title="解压选中文件" disabled>
+                <img src="/icons/fm_extract.svg" alt="解压"><span>解压</span>
+            </button>
+            <button class="fm-toolbar-btn" id="btn-compress" onclick="openCompressDialog()" title="压缩选中文件" disabled>
+                <img src="/icons/fm_archive.svg" alt="压缩"><span>压缩</span>
+            </button>
+            <div class="fm-toolbar-separator"></div>
+            <div class="fm-view-switcher">
+                <button class="fm-view-btn active" id="view-grid-btn" onclick="setView('grid')" title="图标视图"><img src="/icons/fm_grid.svg" alt="图标视图"></button>
+                <button class="fm-view-btn" id="view-list-btn" onclick="setView('list')" title="列表视图"><img src="/icons/fm_list.svg" alt="列表视图"></button>
+            </div>
+            <div class="fm-toolbar-separator"></div>
+            <button class="fm-toolbar-btn" id="btn-panel-single" onclick="setPanelMode('single')" title="单面板模式">
+                <img src="/icons/fm_panel_single.svg" alt="单面板">
+            </button>
+            <button class="fm-toolbar-btn" id="btn-panel-double" onclick="setPanelMode('double')" title="双面板模式">
+                <img src="/icons/fm_panel_double.svg" alt="双面板">
+            </button>
+            <div class="fm-toolbar-separator"></div>
+            <button class="fm-toolbar-btn" id="btn-compare" onclick="compareSelected()" title="文件对比" disabled>
+                <img src="/icons/fm_compare.svg" alt="对比"><span>对比</span>
+            </button>
+            <div class="fm-toolbar-separator"></div>
+            <button class="fm-toolbar-btn" onclick="location.href='/quarantine'" title="隔离区">
+                <i class="fas fa-shield-alt" style="font-size:14px;"></i><span>隔离区</span>
+            </button>
+            <button class="fm-toolbar-btn" id="btn-download-manager" onclick="toggleDownloadPanel()" title="下载管理">
+                <img src="/icons/fm_download.svg" alt="下载"><span>下载</span>
+                <span id="download-badge" style="display:none;background:var(--fm-danger);color:white;font-size:10px;padding:1px 5px;border-radius:10px;">0</span>
+            </button>
+        </div>
+        <div class="fm-toolbar fm-toolbar-row2">
+            <div class="fm-addressbar" id="breadcrumbs">
+                <div class="fm-breadcrumb">
+                    <span class="fm-breadcrumb-item" onclick="navigateTo('', activePanel)"><img src="/icons/fm_home.svg" alt="根目录">根目录</span>
+                </div>
+            </div>
+            <div class="fm-search-box">
+                <span class="fm-search-icon"><img src="/icons/fm_search.svg" alt="搜索"></span>
+                <form autocomplete="off" style="display:inline;flex:1;" onsubmit="return false;">
+                    <input type="search" class="fm-search-input" id="fm-search" placeholder="搜索..." autocomplete="search" name="noname" oninput="handleSearch(this.value)">
+                </form>
+                <button class="fm-search-mode-btn" id="search-mode-btn" onclick="toggleSearchMode()" title="切换搜索模式">当前</button>
+            </div>
+            <div class="fm-mobile-view-switcher" aria-label="文件视图">
+                <button type="button" id="mobile-view-grid-btn" onclick="setView('grid')" title="图标视图"><img src="/icons/fm_grid.svg" alt="图标视图"></button>
+                <button type="button" id="mobile-view-list-btn" onclick="setView('list')" title="列表视图"><img src="/icons/fm_list.svg" alt="列表视图"></button>
+            </div>
+        </div>
+
+        <div class="fm-panels" id="fm-panels">
+            <div class="fm-panel" id="fm-panel-left" data-panel="left">
+                <div class="fm-panel-header">
+                    <span class="fm-panel-title">左栏</span>
+                    <span class="fm-panel-close" onclick="closePanel('left')" style="display:none;"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></span>
+                </div>
+                <div class="fm-file-area view-grid" id="file-area-left"
+                    ondragenter="handleDragEnter(event, 'left')"
+                    ondragover="handleDragOver(event, 'left')"
+                    ondragleave="handleDragLeave(event, 'left')"
+                    ondrop="handleDrop(event, 'left')">
+                    <div class="fm-empty" id="empty-state-left" style="display:none;">
+                        <div class="fm-empty-icon"><img src="/icons/ic_folder.svg" alt=""></div>
+                        <div class="fm-empty-text">此文件夹为空</div>
+                    </div>
+                    <div class="fm-grid" id="file-grid-left"></div>
+                    <div style="display:none;" id="file-list-wrap-left">
+                        <div class="fm-list-header">
+                            <div class="fm-list-header-item" onclick="sortBy('name', 'left')">名称</div>
+                            <div class="fm-list-header-item" onclick="sortBy('size', 'left')">大小</div>
+                            <div class="fm-list-header-item" onclick="sortBy('modified', 'left')">修改日期</div>
+                            <div class="fm-list-header-item">类型</div>
+                        </div>
+                        <div id="file-list-left"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fm-panel" id="fm-panel-right" data-panel="right" style="display:none;">
+                <div class="fm-panel-header">
+                    <span class="fm-panel-title">右栏</span>
+                    <span class="fm-panel-close" onclick="closePanel('right')"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></span>
+                </div>
+                <div class="fm-file-area view-grid" id="file-area-right"
+                    ondragenter="handleDragEnter(event, 'right')"
+                    ondragover="handleDragOver(event, 'right')"
+                    ondragleave="handleDragLeave(event, 'right')"
+                    ondrop="handleDrop(event, 'right')">
+                    <div class="fm-empty" id="empty-state-right" style="display:none;">
+                        <div class="fm-empty-icon"><img src="/icons/ic_folder.svg" alt=""></div>
+                        <div class="fm-empty-text">此文件夹为空</div>
+                    </div>
+                    <div class="fm-grid" id="file-grid-right"></div>
+                    <div style="display:none;" id="file-list-wrap-right">
+                        <div class="fm-list-header">
+                            <div class="fm-list-header-item" onclick="sortBy('name', 'right')">名称</div>
+                            <div class="fm-list-header-item" onclick="sortBy('size', 'right')">大小</div>
+                            <div class="fm-list-header-item" onclick="sortBy('modified', 'right')">修改日期</div>
+                            <div class="fm-list-header-item">类型</div>
+                        </div>
+                        <div id="file-list-right"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="fm-statusbar">
+            <span id="status-text">加载中...</span>
+            <span id="status-selected"></span>
+        </div>
+    </div>
+</div>
+
+<div class="fm-mobile-menu-backdrop" id="fm-mobile-menu-backdrop" hidden onclick="closeFmMobileMenu()"></div>
+<div class="fm-mobile-menu" id="fm-mobile-menu" hidden aria-label="文件更多操作">
+    <div class="fm-mobile-menu-title">文件操作</div>
+    <div class="fm-mobile-menu-grid">
+        <button type="button" onclick="closeFmMobileMenu();openMkdirDialog()"><img src="/icons/fm_new_folder.svg" alt="">新建文件夹</button>
+        <button type="button" onclick="closeFmMobileMenu();document.getElementById('fm-file-input').click()"><img src="/icons/fm_upload.svg" alt="">上传文件</button>
+        <button type="button" onclick="closeFmMobileMenu();toggleDownloadPanel(true)"><img src="/icons/fm_download.svg" alt="">下载管理</button>
+        <button type="button" onclick="closeFmMobileMenu();toggleTransferPanel(true)"><img src="/icons/ic_upload.svg" alt="">传输中心</button>
+        <button type="button" onclick="closeFmMobileMenu();openTrash()"><img src="/icons/fm_trash.svg" alt="">回收站</button>
+        <button type="button" onclick="closeFmMobileMenu();navigateTo('', 'left')"><img src="/icons/fm_home.svg" alt="">根目录</button>
+        <button type="button" onclick="closeFmMobileMenu();navigateTo('video', 'left')"><img src="/icons/nav_video.svg" alt="">视频</button>
+        <button type="button" onclick="closeFmMobileMenu();navigateTo('image', 'left')"><img src="/icons/nav_gallery.svg" alt="">图片</button>
+        <button type="button" onclick="closeFmMobileMenu();navigateTo('music', 'left')"><img src="/icons/nav_music.svg" alt="">音乐</button>
+        <button type="button" onclick="closeFmMobileMenu();selectAllMobileFiles()"><img src="/icons/ic_check2.svg" alt="">全选文件</button>
+    </div>
+</div>
+
+<div class="fm-mobile-selection-bar" id="fm-mobile-selection-bar" hidden aria-label="选中文件操作">
+    <span id="fm-mobile-selection-count">已选择</span>
+    <button type="button" id="fm-mobile-open" onclick="openSelected()" title="打开"><img src="/icons/fm_file.svg" alt="打开"></button>
+    <button type="button" id="fm-mobile-copy" onclick="copySelected()" title="复制"><img src="/icons/fm_copy.svg" alt="复制"></button>
+    <button type="button" id="fm-mobile-move" onclick="moveSelected()" title="移动"><img src="/icons/fm_move.svg" alt="移动"></button>
+    <button type="button" id="fm-mobile-delete" onclick="deleteSelected()" title="删除"><img src="/icons/fm_delete.svg" alt="删除"></button>
+    <button type="button" id="fm-mobile-more" onclick="event.stopPropagation();showSelectedContextMenu(this)" title="更多"><img src="/icons/ic_menu.svg" alt="更多"></button>
+</div>
+
+<div class="fm-context-menu" id="context-menu">
+    <div class="fm-ctx-item" onclick="openSelected()"><span class="fm-ctx-icon"><img src="/icons/ic_folder.svg" alt=""></span>打开</div>
+    <div class="fm-ctx-divider"></div>
+    <div class="fm-ctx-item" onclick="copySelected()"><span class="fm-ctx-icon"><img src="/icons/ic_clipboard.svg" alt=""></span>复制</div>
+    <div class="fm-ctx-item" onclick="moveSelected()"><span class="fm-ctx-icon"><img src="/icons/ic_package.svg" alt=""></span>移动</div>
+    <div class="fm-ctx-item" onclick="downloadSelected()"><span class="fm-ctx-icon"><img src="/icons/ic_download.svg" alt=""></span>下载</div>
+    <div class="fm-ctx-divider"></div>
+    <div class="fm-ctx-item" onclick="openExtractDialog()"><span class="fm-ctx-icon"><img src="/icons/ic_upload.svg" alt=""></span>解压</div>
+    <div class="fm-ctx-item" onclick="openCompressDialog()"><span class="fm-ctx-icon"><img src="/icons/ic_package.svg" alt=""></span>压缩</div>
+    <div class="fm-ctx-divider"></div>
+    <div class="fm-ctx-item" onclick="renameSelected()"><span class="fm-ctx-icon"><img src="/icons/ic_edit.svg" alt=""></span>重命名</div>
+    <div class="fm-ctx-divider"></div>
+    <div class="fm-ctx-item danger" onclick="deleteSelected()"><span class="fm-ctx-icon"><img src="/icons/ic_delete.svg" alt=""></span>删除</div>
+    <div class="fm-ctx-divider"></div>
+    <div class="fm-ctx-security" id="ctx-security-info" style="display:none;">
+        <div class="fm-ctx-security-title"><i class="fas fa-shield-alt"></i> 安全信息</div>
+        <div class="fm-ctx-security-detail" id="ctx-security-detail"></div>
+    </div>
+    <div class="fm-ctx-item" id="ctx-rescan-btn" onclick="rescanSelected()" style="display:none;">
+        <span class="fm-ctx-icon"><i class="fas fa-sync-alt"></i></span>重新扫描
+    </div>
+</div>
+
+<div id="upload-progress-modal" class="modal-overlay" onclick="closeUploadModal()">
+    <div class="modal-panel" style="width:576px;max-height:80vh;display:flex;flex-direction:column;" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div class="modal-title"><img src="/icons/ic_upload.svg" alt="" class="icon-md"> 文件上传中</div>
+            <button class="modal-close" onclick="closeUploadModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="modal-body" id="upload-items" style="overflow-y:auto;flex:1;"></div>
+        <div class="modal-footer" id="upload-footer" style="display:none;">
+            <button class="btn" id="upload-abort-btn" style="display:none;margin-right:auto;" onclick="uploadAbort()">中止</button>
+            <button class="btn btn-primary" style="width:100%;" onclick="closeUploadModal()"><img src="/icons/ic_check2.svg" alt="" class="icon-sm"> 完成</button>
+        </div>
+    </div>
+</div>
+
+<div class="download-panel" id="download-panel">
+    <div class="download-panel-header" onclick="toggleDownloadPanel()">
+        <div class="download-panel-title">
+            <span><img src="/icons/ic_download.svg" alt="" class="icon-md"> 下载管理</span>
+            <span class="download-panel-badge" id="download-count">0</span>
+        </div>
+        <div class="download-panel-close" onclick="event.stopPropagation(); toggleDownloadPanel()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></div>
+    </div>
+    <div class="download-panel-body" id="download-list">
+        <div class="download-empty">
+            <div class="download-empty-icon"><img src="/icons/ic_download.svg" alt=""></div>
+            <div class="download-empty-text">暂无下载任务</div>
+        </div>
+    </div>
+    <div style="padding:10px 16px;border-top:1px solid var(--fm-border);display:flex;justify-content:flex-end;">
+        <button class="download-add-btn" onclick="openAddDownloadModal()">
+            <span>+</span><span>添加下载</span>
+        </button>
+    </div>
+</div>
+
+<div class="download-add-modal" id="download-add-modal" onclick="closeAddDownloadModal()">
+    <div class="download-add-panel" onclick="event.stopPropagation()">
+        <div class="download-add-title">
+            <span><img src="/icons/ic_download.svg" alt="" class="icon-md"></span><span>添加离线下载</span>
+        </div>
+        <div class="download-add-form">
+            <label class="download-add-label">
+                下载链接
+                <input type="text" class="download-add-input" id="download-url" placeholder="请输入下载链接">
+            </label>
+            <label class="download-add-label">
+                保存路径
+                <select class="download-add-select" id="download-save-path"></select>
+            </label>
+            <label class="download-add-label">
+                文件名（可选）
+                <input type="text" class="download-add-input" id="download-filename" placeholder="留空自动获取">
+            </label>
+        </div>
+        <div class="download-add-footer">
+            <button class="download-add-cancel" onclick="closeAddDownloadModal()">取消</button>
+            <button class="download-add-submit" onclick="submitAddDownload()">添加</button>
+        </div>
+    </div>
+</div>
+
+<div class="transfer-panel" id="transfer-panel">
+    <div class="transfer-header" onclick="toggleTransferPanel()">
+        <div class="transfer-title">
+            <img src="/icons/ic_upload.svg" alt="">
+            <span>传输中心</span>
+            <span class="transfer-badge" id="transfer-badge" data-zero="1">0</span>
+        </div>
+        <button class="transfer-close" onclick="event.stopPropagation(); toggleTransferPanel()">×</button>
+    </div>
+    <div class="transfer-tabs">
+        <button class="transfer-tab active" data-tab="up" onclick="switchTransferTab('up')">上传 <b id="transfer-up-count">0</b></button>
+        <button class="transfer-tab" data-tab="down" onclick="switchTransferTab('down')">下载 <b id="transfer-down-count">0</b></button>
+    </div>
+    <div class="transfer-body">
+        <div class="transfer-pane" id="transfer-pane-up">
+            <div id="transfer-upload-list" class="transfer-list"></div>
+            <div class="transfer-empty" id="transfer-up-empty">空</div>
+        </div>
+        <div class="transfer-pane" id="transfer-pane-down" style="display:none">
+            <div id="transfer-download-list" class="transfer-list"></div>
+            <div class="transfer-empty" id="transfer-down-empty">空</div>
+        </div>
+    </div>
+    <div class="transfer-footer">
+        <button type="button" onclick="clearTransferDone()">清除已完成</button>
+    </div>
+</div>
+
+<div class="archive-task-panel" id="archive-task-panel" style="display:none;">
+    <div class="archive-task-header" onclick="toggleArchivePanel()">
+        <div class="archive-task-title">
+            <img src="/icons/fm_archive.svg" alt="压缩">
+            <span>压缩/解压任务</span>
+            <span class="archive-task-badge" id="archive-task-count">0</span>
+        </div>
+        <button class="archive-task-close" onclick="event.stopPropagation(); hideArchivePanel()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+    </div>
+    <div class="archive-task-body" id="archive-task-list">
+        <div class="archive-task-empty">暂无任务</div>
+    </div>
+</div>
+
+<div class="archive-modal" id="extract-modal" style="display:none;" onclick="closeExtractDialog(event)">
+    <div class="archive-panel" onclick="event.stopPropagation()">
+        <div class="archive-panel-header">
+            <div class="archive-panel-title">
+                <img src="/icons/fm_extract.svg" alt="解压">
+                <span>解压文件</span>
+            </div>
+            <button class="archive-panel-close" onclick="closeExtractDialog()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="archive-panel-body">
+            <div class="archive-form-group">
+                <label class="archive-form-label">待解压文件</label>
+                <div class="archive-file-list" id="extract-file-list"></div>
+            </div>
+            <div class="archive-form-group">
+                <label class="archive-form-label">解压到</label>
+                <select class="archive-form-select" id="extract-target">
+                    <option value="same">当前目录（同文件夹名）</option>
+                    <option value="here">当前目录（直接解压）</option>
+                    <option value="custom">自定义路径</option>
+                </select>
+            </div>
+            <div class="archive-form-group" id="extract-custom-path-group" style="display:none;">
+                <label class="archive-form-label">自定义路径</label>
+                <input type="text" class="archive-form-input" id="extract-custom-path" placeholder="相对于当前目录的路径，如 subdir">
+            </div>
+            <div class="archive-form-group">
+                <label class="archive-form-label">解压密码（可选）</label>
+                <input type="password" class="archive-form-input" id="extract-password" placeholder="输入密码，无密码可留空">
+            </div>
+            <label class="archive-form-checkbox">
+                <input type="checkbox" id="extract-show-password" onchange="toggleExtractPassword()">
+                <span>显示密码</span>
+            </label>
+        </div>
+        <div class="archive-panel-footer">
+            <button class="archive-btn-cancel" onclick="closeExtractDialog()">取消</button>
+            <button class="archive-btn-submit" id="extract-submit-btn" onclick="submitExtract()">开始解压</button>
+        </div>
+    </div>
+</div>
+
+<div class="archive-modal" id="compress-modal" style="display:none;" onclick="closeCompressDialog(event)">
+    <div class="archive-panel" onclick="event.stopPropagation()">
+        <div class="archive-panel-header">
+            <div class="archive-panel-title">
+                <img src="/icons/fm_archive.svg" alt="压缩">
+                <span>压缩文件</span>
+            </div>
+            <button class="archive-panel-close" onclick="closeCompressDialog()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="archive-panel-body">
+            <div class="archive-form-group">
+                <label class="archive-form-label">待压缩文件</label>
+                <div class="archive-file-list" id="compress-file-list"></div>
+            </div>
+            <div class="archive-form-row">
+                <div class="archive-form-group">
+                    <label class="archive-form-label">压缩格式</label>
+                    <select class="archive-form-select" id="compress-format">
+                        <option value="zip">ZIP</option>
+                        <option value="7z">7Z</option>
+                        <option value="tar">TAR</option>
+                        <option value="gzip">TAR.GZ</option>
+                        <option value="bzip2">TAR.BZ2</option>
+                    </select>
+                </div>
+                <div class="archive-form-group">
+                    <label class="archive-form-label">压缩级别</label>
+                    <div class="archive-form-slider">
+                        <input type="range" id="compress-level" min="0" max="9" value="5" oninput="updateCompressLevel()">
+                        <span class="archive-slider-value" id="compress-level-value">5</span>
+                    </div>
+                </div>
+            </div>
+            <div class="archive-form-group">
+                <label class="archive-form-label">压缩文件名</label>
+                <input type="text" class="archive-form-input" id="compress-filename" placeholder="输出文件名">
+            </div>
+            <div class="archive-form-group">
+                <label class="archive-form-label">压缩密码（可选）</label>
+                <input type="password" class="archive-form-input" id="compress-password" placeholder="设置密码，不加密可留空">
+            </div>
+            <label class="archive-form-checkbox">
+                <input type="checkbox" id="compress-show-password" onchange="toggleCompressPassword()">
+                <span>显示密码</span>
+            </label>
+            <label class="archive-form-checkbox">
+                <input type="checkbox" id="compress-encrypt-filenames">
+                <span>加密文件名（仅7Z格式）</span>
+            </label>
+        </div>
+        <div class="archive-panel-footer">
+            <button class="archive-btn-cancel" onclick="closeCompressDialog()">取消</button>
+            <button class="archive-btn-submit" id="compress-submit-btn" onclick="submitCompress()">开始压缩</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/file_selector.js') }}"></script>
+<script src="{{ asset('/js/file_inline.js') }}"></script>
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script>
+/* 状态栏选中计数由 Vue 渲染；文件菜单使用原生定位，确保移动端边界校正生效。
+ * 列表/视图/拖拽/弹窗等重交互保持原生。delimiters ${} 避开 Jinja。
+ */
+(function () {
+    /* 状态栏选中计数：文本由 Vue 渲染（显式 template，避免原生先写 textContent 覆盖模板） */
+    var statusApp = Vue.createApp({
+        delimiters: ['${', '}'],
+        template: '<span>${selText}</span>',
+        data: function () { return { selText: '' }; }
+    });
+    var statusVm = statusApp.mount('#status-selected');
+
+    window.FileVueApi = {
+        showMenu: function (x, y) {
+            var el = document.getElementById('context-menu');
+            el.classList.add('show');
+            el.style.left = '0px';
+            el.style.top = '0px';
+            var rect = el.getBoundingClientRect();
+            var maxX = Math.max(10, window.innerWidth - rect.width - 10);
+            var maxY = Math.max(10, window.innerHeight - rect.height - 10);
+            el.style.left = Math.min(Math.max(10, x), maxX) + 'px';
+            el.style.top = Math.min(Math.max(10, y), maxY) + 'px';
+        },
+        hideMenu: function () {
+            var el = document.getElementById('context-menu');
+            if (el) el.classList.remove('show');
+        },
+        sel: function (t) { statusVm.selText = t; }
+    };
+})();
+</script>
+{% endblock %}

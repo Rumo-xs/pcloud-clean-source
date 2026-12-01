@@ -1,0 +1,418 @@
+/* 外部影视源（video_source.js）界面样式
+ * PC 影视库 video_pc.html 与移动影视库 video_mobile.html 共用同一份面板。
+ *
+ * 三条纪律：
+ *  ① 未探测到任何外部源时入口整组隐藏（.source-ready 默认不加），页面外观与改动前完全一致；
+ *  ② 切到外部源时用 .source-mode 隐藏本地区块，不删除 DOM、不改现有脚本行为；
+ *  ③ 只用两模板共有的 CSS 变量（--bg/--bg2/--bg-card/--border/--accent/--text/--text2/--text3），
+ *     明暗主题自动跟随，不新增主题分支。
+ */
+
+/* ===== 入口 tab：默认隐藏，探测到源后由脚本给根容器加 .source-ready ===== */
+.video-mode-tabs,
+.m-mode-tabs {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.video-library.source-ready .video-mode-tabs,
+.m-app.source-ready .m-mode-tabs {
+    display: flex;
+}
+/* 移动端顶栏是 fixed，.m-grid-wrap 的 padding-top 是硬编码的 90px；
+   多出一行模式 tab 后必须同步抬高，否则首屏内容被顶栏压住。 */
+.m-app.source-ready .m-grid-wrap {
+    padding-top: 126px;
+}
+.m-mode-tabs {
+    margin-bottom: 6px;
+}
+
+.video-mode-tab,
+.m-mode-tab {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text2);
+    font-size: 13px;
+    cursor: pointer;
+    transition: color .2s, background .2s, border-color .2s;
+}
+.video-mode-tab:hover,
+.m-mode-tab:hover {
+    color: var(--text);
+    background: var(--bg2);
+}
+.video-mode-tab.active,
+.m-mode-tab.active {
+    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+/* ===== 切到外部源：隐藏本地影视区块（保留 DOM） ===== */
+.video-library.source-mode #channel-tabs,
+.video-library.source-mode .video-search-bar,
+.video-library.source-mode #video-carousel-section,
+.video-library.source-mode #video-filter-bar,
+.video-library.source-mode #video-grid,
+.video-library.source-mode #video-pagination {
+    display: none !important;
+}
+.video-library #source-view { display: none; }
+.video-library.source-mode #source-view { display: block; }
+
+.m-app.source-mode #channel-tabs,
+.m-app.source-mode .m-search,
+.m-app.source-mode #m-carousel-section,
+.m-app.source-mode #m-batch-bar,
+.m-app.source-mode #m-batch-btn,
+.m-app.source-mode .m-grid,
+.m-app.source-mode #m-pagination,
+.m-app.source-mode #load-end {
+    display: none !important;
+}
+.m-app #m-source-view { display: none; }
+.m-app.source-mode #m-source-view { display: block; padding: 12px; }
+
+/* ===== 面板 ===== */
+.vs-root {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.vs-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.vs-sources {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.vs-source {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+}
+.vs-source.active {
+    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+}
+.vs-search {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    min-width: 220px;
+}
+.vs-search input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg2);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+}
+.vs-search input:focus { border-color: var(--accent); }
+.vs-btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+}
+.vs-btn.ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text2);
+}
+.vs-filters {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+/* 一组筛选（label + 若干 chip）—— 组数由后端 source.filters 下发，不写死 */
+.vs-fgroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.vs-flabel {
+    font-size: 12px;
+    color: var(--text2);
+    margin-right: 2px;
+}
+.vs-chip {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+}
+.vs-chip.active {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+.vs-state {
+    font-size: 13px;
+    color: var(--text2);
+    min-height: 20px;
+}
+.vs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px;
+}
+.vs-card {
+    cursor: pointer;
+}
+.vs-thumb {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+}
+.vs-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.vs-badge {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    font-size: 11px;
+}
+.vs-title {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.vs-meta {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text3, var(--text2));
+}
+.vs-skel {
+    aspect-ratio: 2 / 3;
+    border-radius: 10px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+}
+.vs-empty {
+    padding: 48px 12px;
+    text-align: center;
+    color: var(--text2);
+    font-size: 13px;
+    line-height: 1.8;
+}
+.vs-empty .vs-btn {
+    margin-top: 14px;
+}
+.vs-more {
+    display: flex;
+    justify-content: center;
+}
+
+/* ===== 详情视图（P2：卡片点进去）===== */
+.vs-detail-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.vs-hero {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+.vs-hero-img {
+    width: 116px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg2);
+}
+.vs-hero-body { min-width: 0; }
+.vs-hero-title {
+    font-size: 17px;
+    color: var(--text);
+    font-weight: 500;
+    line-height: 1.4;
+}
+.vs-hero-sub {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text2);
+}
+.vs-hero-meta {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.7;
+}
+.vs-tags {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.vs-tag {
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 12px;
+}
+.vs-synopsis {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text2);
+    white-space: pre-wrap;
+}
+/* ===== 播放与剧集 ===== */
+.vs-player:not(:empty) { margin-top: 14px; }
+.vs-player-head {
+    font-size: 12px;
+    color: var(--text2);
+    margin-bottom: 8px;
+}
+.vs-video {
+    width: 100%;
+    max-height: 56vh;
+    min-height: 0;
+    background: #000;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    object-fit: contain;
+}
+.vs-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text2);
+}
+.vs-url {
+    display: block;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    word-break: break-all;
+}
+.vs-season {
+    margin: 16px 0 8px;
+    font-size: 13px;
+    color: var(--text2);
+}
+.vs-eps {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+}
+.vs-ep {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+}
+.vs-ep:hover { background: var(--bg2); }
+.vs-ep-idx {
+    flex-shrink: 0;
+    min-width: 20px;
+    color: var(--text2);
+    font-size: 12px;
+}
+.vs-ep-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.vs-ep-dur {
+    flex-shrink: 0;
+    color: var(--text2);
+    font-size: 11px;
+}
+
+/* ===== 移动端专属适配（.m-app 即移动模板根，PC 完全不受影响）=====
+ * 解决：① 搜索框/浏览区留白 ② 搜索框偏高 ③ 筛选按钮占空间→折叠
+ *       ④ 卡片过大 → 每行两个、缩到约 150px 高
+ */
+/* 状态行无内容时不预留空白（PC 同样受益） */
+.vs-state:empty { display: none; }
+
+/* 折叠开关：PC 隐藏，移动端显示 */
+.video-library .vs-filter-toggle { display: none; }
+.m-app .vs-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+/* 移动端默认折叠（根带 vs-filters-collapsed 即收起）；展开后显示 */
+.m-app .vs-filters-collapsed #vs-filters { display: none !important; }
+
+/* 压缩搜索框高度 + 收紧间距、去掉多余留白 */
+.m-app #m-source-view { padding: 10px; }
+.m-app .vs-root { gap: 10px; }
+.m-app .vs-bar { gap: 8px; }
+.m-app .vs-search { min-width: 0; flex: 1 1 auto; }
+.m-app .vs-search input { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+.m-app .vs-btn { padding: 6px 12px; font-size: 12px; border-radius: 7px; }
+.m-app .vs-sources { gap: 6px; }
+.m-app .vs-source { padding: 4px 10px; font-size: 11px; }
+
+/* 卡片：每行两个、缩到约 150px 高 */
+.m-app .vs-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.m-app .vs-thumb { height: 150px; aspect-ratio: auto; }
+.m-app .vs-title { font-size: 12px; margin-top: 4px; }
+.m-app .vs-meta { font-size: 11px; }

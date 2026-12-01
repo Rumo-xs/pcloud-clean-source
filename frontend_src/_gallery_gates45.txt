@@ -1,0 +1,9 @@
+[Gate4] asset_version('js/gallery.js') = f44d8fde
+[Gate4] asset_url('js/gallery.js')     = /js/gallery.js?v=f44d8fde
+[Gate4] sha256(file)[:8] (independent)  = f44d8fde
+[Gate4] is BUNDLE? False
+[Gate4] VERDICT = PASS
+[Gate5] GET /js/gallery.js -> status=200
+[Gate5] response bytes=1845 artifact bytes=1845
+[Gate5] byte-equal = True
+[Gate5] VERDICT = PASS

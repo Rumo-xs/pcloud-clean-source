@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html class="theme-light" lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>pcloud theme 落地测试</title>
+  <link href="/css/theme/index.css" rel="stylesheet">
+  <style>
+    body { margin: 0; padding: 40px; background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+    .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
+    .panel { padding: 24px; border-radius: var(--r-card); background: var(--surface-card); border: 1px solid var(--border); }
+    .h1 { font-size: var(--fs-hero); font-weight: 700; margin: 0 0 12px; }
+    .t1 { font-size: var(--fs-title); font-weight: 600; margin: 12px 0 6px; }
+    .t2 { font-size: var(--fs-body); margin: 4px 0; color: var(--ink-soft); }
+    .palette { display: flex; gap: 8px; margin: 12px 0; }
+    .swatch { width: 56px; height: 56px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <h1 class="h1">pcloud 主题落地 · Smoke Test</h1>
+  <p class="t2">默认 Light · 点按钮切到 Dark / System / Light → 验证令牌是否全量切换</p>
+
+  <div class="row" style="margin-top: 24px;">
+    <div class="pc-theme-toggle" id="theme-seg">
+      <button data-pref="light" class="is-active">☀️ Light</button>
+      <button data-pref="dark">🌙 Dark</button>
+      <button data-pref="system">⚙ System</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 32px; max-width: 640px;">
+    <h2 class="t1">设计令牌预览</h2>
+    <div class="palette">
+      <div class="swatch" style="background: var(--bg); border: 1px solid var(--border);"></div>
+      <div class="swatch" style="background: var(--bg-soft);"></div>
+      <div class="swatch" style="background: var(--accent);"></div>
+      <div class="swatch" style="background: var(--ink);"></div>
+      <div class="swatch" style="background: var(--critical);"></div>
+    </div>
+    <p class="t2">字号：Hero <span style="font-size: var(--fs-hero); vertical-align: middle;">Aa</span>
+       · Body <span style="font-size: var(--fs-body);">正文</span>
+       · Caption <span style="font-size: var(--fs-caption);">标签</span></p>
+
+    <div style="display: flex; gap: 12px; margin-top: 24px;">
+      <button class="pc-btn">主按钮</button>
+      <button class="pc-btn pc-btn--secondary">次按钮</button>
+      <button class="pc-btn pc-btn--ghost">Ghost</button>
+    </div>
+
+    <div style="margin-top: 24px;">
+      <span class="pc-chip">#默认主题</span>
+      <span class="pc-chip pc-chip--neutral">#Neutral</span>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 24px;">
+    <p style="font-family: var(--font-mono); font-size: 13px;">
+      JS API: <code>window.pcloudTheme.set('dark')</code> / <code>window.pcloudTheme.pref()</code>
+    </p>
+    <p id="state" style="font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft);">
+      current: ?
+    </p>
+  </div>
+
+  <script type="module">
+    import '/js/theme/index.js';
+
+    // 让 segmented 真的工作
+    document.getElementById('theme-seg').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      document.querySelectorAll('#theme-seg button').forEach(b => b.classList.toggle('is-active', b === btn));
+      window.pcloudTheme.set(btn.dataset.pref);
+    });
+
+    function refresh () {
+      const pref = window.pcloudTheme.pref();
+      const resolved = document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light';
+      document.getElementById('state').textContent =
+        `pref=${pref} · resolved=${resolved} · html.class=${document.documentElement.className}`;
+    }
+    refresh();
+    window.addEventListener('pcloud:theme', refresh);
+  </script>
+</body>
+</html>

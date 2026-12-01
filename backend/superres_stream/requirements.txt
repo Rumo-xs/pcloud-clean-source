@@ -1,0 +1,7 @@
+av
+torch
+onnxruntime
+aiortc
+aiohttp
+opencv-python-headless
+numpy

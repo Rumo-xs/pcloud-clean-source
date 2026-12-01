@@ -1,0 +1,647 @@
+{% extends "layout.html" %}
+{% block head_extra %}
+<link href="{{ asset('/lib/xgplayer.min.css') }}" rel="stylesheet">
+<script src="{{ asset('/lib/xgplayer.min.js') }}"></script>
+<!-- HLS 已停用：xgplayer-hls / hls.js 不再加载
+<script src="{{ asset('/lib/xgplayer-hls.min.js') }}"></script>
+<script src="{{ asset('/lib/hls.min.js') }}"></script>
+-->
+<script src="{{ asset('/js/webrtc_player.js') }}"></script>
+<script src="{{ asset('/js/client_caps.js') }}"></script>
+<script src="{{ asset('/js/xgplayer_helper.js') }}"></script>
+{% endblock %}
+{% block content %}
+
+<style>
+/* ===== 页面布局：左侧主播放区 + 右侧侧边栏 ===== */
+.xg-player-page {
+    display: flex;
+    min-height: calc(100vh - var(--nav-h));
+    padding-top: var(--nav-h);
+}
+
+.xg-player-main {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.xg-player-sidebar {
+    width: 340px;
+    flex-shrink: 0;
+    padding: var(--space-lg) var(--space-md);
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+/* ===== 播放器区域 ===== */
+.xg-player-section {
+    position: relative;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+}
+
+.xg-player-container {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    position: relative;
+}
+
+.xg-player-container #xg-player {
+    width: 100%;
+    height: 100%;
+}
+
+/* 播放器顶部悬浮操作栏 */
+.xg-top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: var(--space-md) var(--space-lg);
+    background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    z-index: 20;
+    pointer-events: none;
+}
+
+.xg-top-bar > * { pointer-events: auto; }
+
+.xg-back-btn {
+    padding: 7px 14px;
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+    border: none;
+    border-radius: var(--radius-pill);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.xg-back-btn:hover {
+    background: rgba(255,255,255,0.22);
+}
+
+.xg-top-title {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.xg-top-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.xg-top-btn {
+    padding: 7px 14px;
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+    border: none;
+    border-radius: var(--radius-pill);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+}
+
+.xg-top-btn:hover {
+    background: rgba(255,255,255,0.22);
+}
+
+.xg-top-btn.active {
+    background: var(--accent-soft-strong);
+    color: var(--accent);
+}
+
+/* 书签标记点：覆盖在进度条上方 */
+.xg-bookmark-markers {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 42px;
+    height: 10px;
+    pointer-events: none;
+    z-index: 15;
+}
+
+.xg-bookmark-marker {
+    position: absolute;
+    bottom: 0;
+    width: 4px;
+    height: 10px;
+    background: var(--accent);
+    border-radius: 2px;
+    transform: translateX(-50%);
+    box-shadow: 0 0 6px var(--accent-glow);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: height var(--dur-fast) var(--ease);
+}
+
+.xg-bookmark-marker:hover {
+    height: 14px;
+    background: var(--accent2);
+}
+
+/* ===== 视频信息卡片 ===== */
+.xg-info-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-lg);
+}
+
+.xg-info-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.5;
+    margin-bottom: var(--space-md);
+    word-break: break-word;
+}
+
+.xg-info-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-lg);
+    font-size: 13px;
+    color: var(--text2);
+}
+
+.xg-info-stats .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.xg-info-stats .stat-value {
+    color: var(--text);
+    font-weight: 600;
+    font-family: var(--font-mono);
+}
+
+.xg-info-actions {
+    display: flex;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--border);
+}
+
+/* ===== 按钮：青蓝渐变主色 ===== */
+.xg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text2);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+    font-family: inherit;
+}
+
+.xg-btn:hover {
+    background: var(--glass-hover);
+    border-color: var(--border-strong);
+    color: var(--text);
+    transform: translateY(-1px);
+}
+
+.xg-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.xg-btn-primary {
+    background: var(--gradient);
+    border: none;
+    color: #fff;
+    font-weight: 500;
+}
+
+.xg-btn-primary:hover {
+    box-shadow: 0 0 20px var(--accent-glow);
+    transform: translateY(-1px);
+}
+
+.xg-btn-danger {
+    background: rgba(248,81,73,0.10);
+    border-color: rgba(248,81,73,0.30);
+    color: var(--danger);
+}
+
+.xg-btn-danger:hover {
+    background: rgba(248,81,73,0.18);
+    border-color: rgba(248,81,73,0.50);
+}
+
+.xg-btn-icon {
+    font-size: 16px;
+    line-height: 1;
+}
+
+/* ===== 侧边栏卡片通用 ===== */
+.xg-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-md);
+}
+
+.xg-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-md);
+}
+
+.xg-panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.xg-panel-count {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: var(--font-mono);
+}
+
+/* ===== 书签列表 ===== */
+.xg-bookmark-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.xg-bookmark-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 10px 12px;
+    background: var(--glass);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--dur-fast) var(--ease);
+}
+
+.xg-bookmark-item:hover {
+    background: var(--glass-hover);
+    border-color: var(--border);
+}
+
+.xg-bookmark-time {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    flex-shrink: 0;
+    font-weight: 600;
+}
+
+.xg-bookmark-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.xg-bookmark-delete {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text3);
+    font-size: 14px;
+    cursor: pointer;
+    opacity: 0;
+    transition: all var(--dur-fast) var(--ease);
+    flex-shrink: 0;
+}
+
+.xg-bookmark-item:hover .xg-bookmark-delete {
+    opacity: 1;
+}
+
+.xg-bookmark-delete:hover {
+    background: rgba(248,81,73,0.15);
+    color: var(--danger);
+}
+
+.xg-empty-hint {
+    padding: var(--space-lg) var(--space-md);
+    text-align: center;
+    font-size: 13px;
+    color: var(--text3);
+}
+
+/* ===== 字幕状态 ===== */
+.xg-subtitle-status {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.xg-subtitle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--glass);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+}
+
+.xg-subtitle-label {
+    color: var(--text2);
+}
+
+.xg-subtitle-value {
+    color: var(--text);
+    font-weight: 500;
+}
+
+.xg-subtitle-value.ready { color: var(--success); }
+.xg-subtitle-value.pending { color: var(--warning); }
+
+.xg-subtitle-progress {
+    margin-top: var(--space-sm);
+}
+
+.xg-progress-bar {
+    height: 6px;
+    background: var(--bg3);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.xg-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--gradient);
+    border-radius: 3px;
+    transition: width 0.3s var(--ease);
+}
+
+.xg-progress-text {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text3);
+}
+
+/* ===== 字幕菜单弹窗 ===== */
+.xg-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.xg-modal-overlay.show { display: flex; }
+
+.xg-modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    width: 90%;
+    max-width: 420px;
+    max-height: 80vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.xg-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-md) var(--space-lg);
+    border-bottom: 1px solid var(--border);
+}
+
+.xg-modal-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.xg-modal-close {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 16px;
+    cursor: pointer;
+    transition: all var(--dur-fast) var(--ease);
+}
+
+.xg-modal-close:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.xg-modal-body {
+    padding: var(--space-md) var(--space-lg);
+    overflow-y: auto;
+}
+
+.xg-sub-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--dur-fast) var(--ease);
+    font-size: 13px;
+    color: var(--text2);
+}
+
+.xg-sub-option:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.xg-sub-option.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.xg-sub-divider {
+    height: 1px;
+    background: var(--border);
+    margin: var(--space-sm) 0;
+}
+
+/* ===== 响应式 ===== */
+@media (max-width: 1024px) {
+    .xg-player-page { flex-direction: column; }
+    .xg-player-sidebar {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+}
+
+@media (max-width: 576px) {
+    .xg-player-main { padding: var(--space-sm); }
+    .xg-player-sidebar { padding: var(--space-md); }
+    .xg-info-title { font-size: 16px; }
+    .xg-info-stats { gap: var(--space-md); }
+    .xg-info-actions { flex-wrap: wrap; }
+    .xg-btn { flex: 1; justify-content: center; min-width: 80px; }
+}
+</style>
+
+<div class="xg-player-page">
+    <!-- 左侧主播放区 -->
+    <main class="xg-player-main">
+        <div class="xg-player-section">
+            <!-- 顶部悬浮操作栏 -->
+            <div class="xg-top-bar">
+                <button class="xg-back-btn" onclick="goBack()">← 返回</button>
+                <span class="xg-top-title" id="player-title">加载中...</span>
+                <div class="xg-top-actions">
+                    <button class="xg-top-btn" id="btn-favorite" onclick="onToggleFavorite()" title="收藏">
+                        <span id="favorite-icon"><img src="/icons/ic_star.svg" alt="" class="icon-sm"></span> 收藏
+                    </button>
+                    <button class="xg-top-btn" onclick="openSubtitleMenu()" title="字幕">字幕</button>
+                </div>
+            </div>
+            <!-- 播放器容器 -->
+            <div class="xg-player-container">
+                <div id="xg-player"></div>
+                <!-- 书签标记点覆盖层 -->
+                <div class="xg-bookmark-markers" id="bookmark-markers"></div>
+            </div>
+        </div>
+
+        <!-- 视频信息卡片 -->
+        <div class="xg-info-card">
+            <h1 class="xg-info-title" id="video-title">加载中...</h1>
+            <div class="xg-info-stats">
+                <span class="stat-item"><img src="/icons/ic_clock.svg" alt="" class="icon-sm"> 时长 <span class="stat-value" id="video-duration">--:--</span></span>
+                <span class="stat-item"><img src="/icons/ic_package.svg" alt="" class="icon-sm"> 大小 <span class="stat-value" id="video-size">--</span></span>
+                <span class="stat-item"><img src="/icons/ic_play.svg" alt="" class="icon-sm"> 画质 <span class="stat-value" id="video-quality">--</span></span>
+            </div>
+            <div class="xg-info-actions">
+                <button class="xg-btn xg-btn-primary" onclick="onAddBookmark()">
+                    <span class="xg-btn-icon"><img src="/icons/ic_bookmark.svg" alt="" class="icon-sm"></span> 添加书签
+                </button>
+                <button class="xg-btn" onclick="onShareVideo()">
+                    <span class="xg-btn-icon"><img src="/icons/ic_link.svg" alt="" class="icon-sm"></span> 分享
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 右侧侧边栏 -->
+    <aside class="xg-player-sidebar">
+        <!-- 书签面板 -->
+        <div class="xg-panel">
+            <div class="xg-panel-header">
+                <span class="xg-panel-title"><img src="/icons/ic_bookmark.svg" alt="" class="icon-sm"> 书签</span>
+                <span class="xg-panel-count" id="bookmark-count">0</span>
+            </div>
+            <div class="xg-bookmark-list" id="bookmark-list">
+                <div class="xg-empty-hint">暂无书签</div>
+            </div>
+        </div>
+
+        <!-- 字幕面板 -->
+        <div class="xg-panel">
+            <div class="xg-panel-header">
+                <span class="xg-panel-title"><img src="/icons/ic_edit.svg" alt="" class="icon-sm"> 字幕</span>
+            </div>
+            <div class="xg-subtitle-status" id="subtitle-status-panel">
+                <div class="xg-subtitle-row">
+                    <span class="xg-subtitle-label">可用字幕</span>
+                    <span class="xg-subtitle-value" id="subtitle-available">检查中...</span>
+                </div>
+                <div class="xg-subtitle-progress" id="subtitle-progress-wrap" style="display:none;">
+                    <div class="xg-progress-bar">
+                        <div class="xg-progress-fill" id="subtitle-progress-fill"></div>
+                    </div>
+                    <div class="xg-progress-text">
+                        <span id="subtitle-progress-status">准备中...</span>
+                        <span id="subtitle-progress-pct">0%</span>
+                    </div>
+                </div>
+                <button class="xg-btn xg-btn-primary" id="btn-ai-subtitle" onclick="onRequestSubtitle()" style="margin-top:8px;width:100%;justify-content:center;">
+                    <span class="xg-btn-icon"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"></span> AI 生成字幕
+                </button>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<!-- 字幕菜单弹窗 -->
+<div class="xg-modal-overlay" id="subtitle-modal" onclick="closeSubtitleMenu(event)">
+    <div class="xg-modal" onclick="event.stopPropagation()">
+        <div class="xg-modal-header">
+            <span class="xg-modal-title">字幕</span>
+            <button class="xg-modal-close" onclick="closeSubtitleMenu()">✕</button>
+        </div>
+        <div class="xg-modal-body" id="subtitle-modal-body">
+            <div class="xg-sub-option" onclick="onDisableSubtitles()">关闭字幕</div>
+            <div id="subtitle-dynamic-list"></div>
+            <div class="xg-sub-divider"></div>
+            <div class="xg-sub-option" onclick="onRequestSubtitle()"><img src="/icons/ic_zap.svg" alt="" class="icon-sm"> AI 生成字幕</div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/player_xg_inline.js') }}"></script>
+{% endblock %}

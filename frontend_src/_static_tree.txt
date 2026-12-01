@@ -1,0 +1,14 @@
+﻿
+FullName                                                         Length
+--------                                                         ------
+<APP_ROOT>\frontend\web\static\default_book.jpg          1615
+<APP_ROOT>\frontend\web\static\default_video.jpg         1587
+<APP_ROOT>\frontend\web\static\default_video.jpg.jpg   583427
+<APP_ROOT>\frontend\web\static\manifest.json              404
+<APP_ROOT>\frontend\web\static\service-worker.js         2455
+<APP_ROOT>\frontend\web\static\icons\generate_icons.py   1677
+<APP_ROOT>\frontend\web\static\icons\icon-192.png        1155
+<APP_ROOT>\frontend\web\static\icons\icon-512.png        4137
+<APP_ROOT>\frontend\web\static\js\main.js                3954
+
+

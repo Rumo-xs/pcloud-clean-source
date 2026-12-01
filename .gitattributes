@@ -1,0 +1,12 @@
+# AOCI baselines exact raw bytes, so a checkout must be byte-identical on
+# every platform: text always checks out LF, overriding any autocrlf rewrite
+# (the Windows default) that would otherwise mark the whole tree stale.
+# Binaries are auto-detected and left untouched.
+* text=auto eol=lf
+
+# Windows batch files MUST stay CRLF. cmd.exe tolerates LF in many cases but
+# NOT reliably inside `for /f` loops or `if (` blocks — silent breakage risk.
+# This project has already been bitten by .bat BOM/encoding/EOL issues, so we
+# pin the EOL explicitly. NOTE: gitattributes is LAST-MATCH-WINS, so this rule
+# MUST come after the `*` rule above (otherwise `* ... eol=lf` would win).
+*.bat text eol=crlf

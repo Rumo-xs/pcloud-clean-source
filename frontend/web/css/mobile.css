@@ -1,0 +1,316 @@
+/* ============================================================
+   mobile.css — PyCloud 移动端适配（非视频界面）
+   ------------------------------------------------------------
+   单一职责：仅承载 max-width:768px 的移动端布局/弹窗/导航规则。
+   - 全部复用 style.css 的 Aurora Tech 设计令牌（--accent/--card/...）
+   - 所有规则均包裹在 @media 内，桌面端零影响
+   - 不修改任何桌面样式，仅做移动端覆盖
+   ============================================================ */
+
+@media (max-width: 768px) {
+
+  /* ---------- 0. 防整页横向溢出（只裁剪逃逸内容，组件内部滚动不受影响） ---------- */
+  .main-area { overflow-x: hidden; }
+  .page-content { overflow-x: hidden; }
+
+  /* ---------- 0.5 通用排版美学基线：统一字号阶梯 / 间距 / 层级（仅非视频界面） ---------- */
+  /* 统一页面容器内边距，消除「桌面 28/32 + 各 content 12」叠加造成的留白混乱 */
+  .settings-content, .dashboard-layout, .fm-content,
+  .mtxt-page, .books-content, .comics-content, .music-main,
+  .series-content, .gallery-main, .search-page, .cili-page,
+  .quarantine-page, .favorites-content, .recent-content, .reader-content {
+    padding: 14px 16px !important;
+  }
+  /* 页面主标题：从 22px 收敛到 19px，更克制不抢戏 */
+  .page-title { font-size: 19px; gap: 8px; }
+  .page-title-icon { font-size: 20px; }
+  .page-header { margin-bottom: 16px; gap: 10px; }
+  /* 区块 / 面板标题：统一 15px / 600，收敛分隔留白，建立清晰层级（限定非视频作用域 + 非视频专属变体） */
+  .settings-content .section-title, .dashboard-layout .section-title,
+  .fm-content .section-title, .mtxt-page .section-title,
+  .books-content .section-title, .comics-content .section-title,
+  .music-main .section-title, .series-content .section-title,
+  .gallery-main .section-title, .search-page .section-title,
+  .cili-page .section-title, .quarantine-page .section-title,
+  .favorites-content .section-title, .recent-content .section-title,
+  .reader-content .section-title,
+  .mp-section-title, .mtxt-proof-section-title, .continue-section-title,
+  .fm-panel-title, .archive-panel-title, .download-panel-title,
+  .xg-panel-title, .xg-side-card-title, .m-jump-panel-title,
+  .m-filter-header-title, .settings-card-title, .panel-title {
+    font-size: 15px; font-weight: 600; color: var(--text);
+    margin-bottom: 12px; padding-bottom: 8px; letter-spacing: 0.2px;
+  }
+  /* 卡片标题：统一 14px / 600，行高收紧，避免两行参差 */
+  .card-title, .mtxt-card-title, .search-card-title {
+    font-size: 14px; font-weight: 600; color: var(--text);
+    line-height: 1.35; margin-bottom: 3px;
+  }
+  /* 正文基础：舒适字号与行高，提升长文可读性 */
+  .settings-content, .fm-content, .mtxt-page,
+  .books-content, .comics-content, .music-main, .series-content,
+  .search-page, .cili-page, .quarantine-page, .favorites-content,
+  .recent-content, .reader-content, .dashboard-layout {
+    font-size: 15px; line-height: 1.55;
+  }
+  /* 卡片信息区内边距收敛，更紧凑 */
+  .card-info { padding: 10px 12px 12px; }
+  /* 表格单元格：收紧内边距 + 触控高度，密集但不拥挤 */
+  .data-table th, .data-table td,
+  .music-table th, .music-table td { padding: 10px 12px; }
+  .data-table td, .music-table td { min-height: 44px; }
+  /* 建立文字层次：次要信息统一弱化色，避免满屏一个灰阶 */
+  .card-meta, .text-muted, .hint, .desc, .sub-text { color: var(--text3); font-size: 12px; }
+
+  /* ---------- 1. 表单控件：全宽 + 触控尺寸（防 iOS 聚焦缩放） ---------- */
+  .settings-content input, .settings-content select, .settings-content textarea,
+  .dashboard-layout input, .dashboard-layout select, .dashboard-layout textarea,
+  .fm-content input, .fm-content select,
+  .mtxt-page input, .mtxt-page select, .mtxt-page textarea,
+  .books-content input, .books-content select,
+  .comics-content input, .comics-content select,
+  .music-main input, .music-main select,
+  .series-content input, .series-content select,
+  .favorites-content input, .recent-content input,
+  .search-page input, .cili-page input, .quarantine-page input,
+  .gallery-main input, .reader-content input, .mtxt-reader-app input,
+  .custom-dialog-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+
+  /* ---------- 2. 按钮 / 触控目标 ≥ 40px ---------- */
+  .settings-content button, .settings-content .btn,
+  .dashboard-layout button, .fm-content button,
+  .mtxt-page button, .books-content button, .comics-content button,
+  .music-main button, .series-content button,
+  .favorites-content button, .recent-content button,
+  .search-page button, .cili-page button, .quarantine-page button,
+  .gallery-main button, .reader-content button,
+  .toolbar-btn, .mtxt-toolbar-btn, .fm-toolbar-btn,
+  .modal-footer button, .custom-dialog-buttons button,
+  .comics-modal-footer button, .xg-modal-footer button {
+    min-height: 40px;
+    min-width: 40px;
+    font-size: 14px;
+  }
+
+  /* ---------- 3. 数据表格：父容器横向滚动，避免撑破页面 ---------- */
+  .dashboard-layout .main-panel,
+  .music-table-container,
+  .settings-content .gx-spreadsheet-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table.data-table, table.music-table { width: 100%; }
+  .data-table th, .data-table td,
+  .music-table th, .music-table td { white-space: nowrap; }
+
+  /* ---------- 4. 通用栅格：保证至少 2 列、可换行 ---------- */
+  .stat-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px; }
+  .books-content .book-grid,
+  .comics-content .comics-grid,
+  .favorites-content .fav-grid,
+  .recent-content .recent-grid,
+  .gallery-main .gallery-grid,
+  .search-page .results-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
+    gap: 10px;
+  }
+
+  /* ============================================================
+     5. 设置页（settings）— 内联固定宽最多，需强覆盖
+     ============================================================ */
+  .settings-content .setting-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px;
+  }
+  /* 关闭行内 label/select/input 的固定宽，改弹性全宽（排除 gx-spreadsheet 表格） */
+  .settings-content .setting-row label,
+  .settings-content .setting-row select,
+  .settings-content .setting-row input,
+  .settings-content .setting-row textarea,
+  .settings-content .setting-row [style*="width"],
+  .settings-content .setting-row [style*="min-width"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .settings-content .form-row { flex-direction: column !important; align-items: stretch !important; gap: 8px; }
+  /* 开关按钮：保持原始 44x24 尺寸，避免被行布局拉伸成超宽大按钮（.switch 本身是 label，会被上方 label 规则误伤） */
+  .settings-content .setting-row .switch,
+  .settings-content .form-row .switch {
+    width: 44px !important;
+    height: 24px !important;
+    flex: 0 0 auto !important;
+    align-self: flex-start;
+  }
+  .settings-content .setting-row .switch input,
+  .settings-content .form-row .switch input {
+    width: 0 !important;
+    height: 0 !important;
+  }
+  /* 刮削预设等横向滚动行 */
+  .settings-content [style*="display:flex"][style*="overflow"] { flex-wrap: wrap; }
+
+  /* ============================================================
+     6. 管理页（admin_dashboard）
+     ============================================================ */
+  .dashboard-layout { flex-direction: column !important; }
+  .dashboard-layout .main-panel { width: 100% !important; }
+  .dashboard-layout .side-panel { width: 100% !important; }
+  .admin-toolbar, .dash-toolbar { flex-wrap: wrap; gap: 8px; }
+
+  /* ============================================================
+     7. 文件管理器（file）— 列表行栅格降为单列堆叠
+     ============================================================ */
+  .file-manager .fm-list-header { display: none; }
+  .file-manager .fm-list-item {
+    grid-template-columns: 1fr !important;
+    gap: 2px;
+    padding: 10px 12px;
+    align-items: start;
+  }
+  .file-manager .fm-list-size,
+  .file-manager .fm-list-time,
+  .file-manager .fm-list-type {
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .file-manager .fm-toolbar { flex-wrap: wrap; gap: 8px; }
+  .file-manager .fm-toolbar-row2 { flex-wrap: wrap; }
+  .file-manager .fm-addressbar,
+  .file-manager .fm-search-box { width: 100% !important; min-width: 0 !important; }
+
+  /* ============================================================
+     8. 有声 mtxt（workshop + reader）
+     ============================================================ */
+  /* workshop：覆盖内联 1fr 1fr 栅格与热词网格 */
+  .mtxt-page [style*="grid-template-columns:1fr 1fr"],
+  .mtxt-page [style*="repeat(auto-fill, minmax(280px"] {
+    grid-template-columns: 1fr !important;
+  }
+  .mtxt-page .mtxt-toolbar,
+  .mtxt-workshop-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .mtxt-file-modal-box { width: 92% !important; max-width: 92% !important; }
+  /* reader：侧栏全宽，工具栏可横滑，正文留边 */
+  .mtxt-reader-app { height: calc(100vh - var(--nav-h)); }
+  .mtxt-sidebar { width: 100% !important; max-width: 100% !important; }
+  .mtxt-reader-body, .mtxt-reader-content { padding: 12px; }
+  .mtxt-toolbar { flex-wrap: wrap; gap: 6px; overflow-x: auto; padding: 8px; }
+  .mtxt-player-body { padding: 8px; }
+
+  /* ============================================================
+     9. 书城 / 漫画 / 音乐
+     ============================================================ */
+  .books-content, .comics-content { padding: 12px; }
+  /* 音乐：内联多列按钮组降为 2 列；EQ 保留但允许滑动 */
+  .music-main [style*="grid-template-columns:repeat(4"],
+  .music-main [style*="grid-template-columns:repeat(5"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .music-main [style*="grid-template-columns:repeat(10"] {
+    grid-template-columns: repeat(5, 1fr) !important;
+    overflow-x: auto;
+  }
+  .music-layout { flex-direction: column !important; }
+  .music-table-container { overflow-x: auto; }
+
+  /* ============================================================
+     10. 系列 / 图库 / 搜索 / 磁力 / 隔离区 / 收藏 / 最近 / 阅读器
+     ============================================================ */
+  .series-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  .series-content, .search-page, .cili-page,
+  .quarantine-page, .favorites-content, .recent-content,
+  .gallery-main, .reader-content {
+    padding: 12px;
+  }
+  .series-toolbar, .search-bar, .cili-toolbar { flex-wrap: wrap; gap: 8px; }
+  .series-toolbar input, .search-box, .cili-toolbar input { width: 100% !important; }
+
+  /* ============================================================
+     11. 弹窗 / Modal 统一移动化（多套家族）
+     ============================================================ */
+  .modal-overlay, .custom-dialog-overlay,
+  .xg-modal-overlay, .comics-modal-overlay,
+  .filter-panel-overlay {
+    padding: 12px;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-panel, .custom-dialog-box,
+  .comics-modal-box, .xg-modal-box,
+  .sub-menu-panel, .mtxt-file-modal-box {
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    max-height: 90vh;
+    border-radius: var(--radius-lg);
+    margin: 0;
+  }
+  /* 关闭按钮放大（触控友好） */
+  .modal-close, .xg-modal-close, .comics-modal-close,
+  .custom-dialog-close, .more-presets-close {
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 20px;
+  }
+  /* 弹窗底部按钮竖排、全宽 */
+  .modal-footer, .custom-dialog-buttons,
+  .comics-modal-footer, .xg-modal-footer {
+    flex-direction: column !important;
+    gap: 8px;
+  }
+  .modal-footer button, .custom-dialog-buttons button,
+  .comics-modal-footer button, .xg-modal-footer button,
+  .custom-dialog-buttons .btn {
+    width: 100% !important;
+    min-height: 44px;
+  }
+  .custom-dialog-body { max-height: 70vh; overflow-y: auto; }
+
+  /* ============================================================
+     12. 移动端底部导航：项过多时横向滑动
+     ============================================================ */
+  .mobile-bottom-nav-items {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .mobile-bottom-nav-items::-webkit-scrollbar { display: none; }
+  .mobile-bottom-nav-item { flex: 0 0 auto; min-width: 56px; }
+}
+
+/* ---------- 超小屏微调（≤480px） ---------- */
+@media (max-width: 480px) {
+  .series-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .stat-grid { grid-template-columns: 1fr !important; }
+  .books-content .book-grid,
+  .comics-content .comics-grid,
+  .favorites-content .fav-grid,
+  .recent-content .recent-grid,
+  .gallery-main .gallery-grid,
+  .search-page .results-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important;
+  }
+  .music-main [style*="grid-template-columns:repeat(5"] {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .file-manager .fm-list-item { padding: 8px 10px; }
+}
+
+/* ===== 顶栏高度变量对齐（2026-10-25） =====
+   redesign_v2.css 在 ≤768px 把 .topnav 强制成 56px !important，
+   但 --nav-h 仍是 46px；所有靠 var(--nav-h) 定位的东西（.main-area 的 padding-top、
+   设置页 sticky 子导航的 top）都少算 10px —— 表现为标题被顶栏压住、子导航钻到顶栏底下。
+   这里把变量同步到真实高度，一处修好全站对齐。 */
+@media (max-width: 768px) {
+  :root { --nav-h: 56px; }
+}

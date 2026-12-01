@@ -1,0 +1,745 @@
+{% extends "layout.html" %}
+{% block title %}漫画书架 - Smedia{% endblock %}
+{% block content %}
+
+<style>
+/* ===== 漫画书架 — Mac 风格 ===== */
+/* 继承全局 CSS 变量，无需独立定义色值 */
+
+.comics-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px 24px 32px;
+    /* 渐变背景让 backdrop-filter 有内容可模糊 */
+    position: relative;
+}
+.comics-page::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 80% 60% at 15% 20%, rgba(0,122,255,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 85% 80%, rgba(0,122,255,0.04) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(255,255,255,0.02) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: -1;
+}
+html.theme-light .comics-page::before {
+    background:
+        radial-gradient(ellipse 80% 60% at 15% 20%, rgba(0,122,255,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 85% 80%, rgba(0,122,255,0.05) 0%, transparent 60%);
+}
+
+/* ----- 顶部标题栏（紧凑） ----- */
+.comics-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.comics-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.comics-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.comics-header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
+}
+.comics-search-wrap {
+    position: relative;
+    flex: 0 1 280px;
+}
+.comics-search-input {
+    width: 100%;
+    padding: 8px 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text);
+    font-size: 14px;
+    transition: all var(--dur) var(--ease);
+}
+.comics-search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    background: var(--glass-hover);
+}
+.comics-search-input::placeholder { color: var(--text3); }
+.comics-search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    opacity: 0.4;
+    pointer-events: none;
+}
+.comics-action-btn {
+    padding: 8px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+.comics-action-btn:hover { background: var(--accent2); }
+
+/* ----- 分类 + 筛选（合并一行） ----- */
+.comics-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 0;
+}
+.comics-category-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1;
+    min-width: 0;
+}
+.comics-category-tabs::-webkit-scrollbar { display: none; }
+.comics-category-tab {
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    color: var(--text2);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--dur) var(--ease);
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.comics-category-tab:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+.comics-category-tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+.comics-category-tab .tab-count {
+    font-size: 11px;
+    opacity: 0.7;
+}
+.comics-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.comics-filter-select {
+    padding: 5px 10px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+}
+.comics-filter-select:hover { border-color: var(--accent); }
+
+/* ----- 最近浏览 ----- */
+.recent-section {
+    margin-bottom: 20px;
+    display: none;
+}
+.recent-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.recent-list {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+}
+.recent-card {
+    flex-shrink: 0;
+    width: 110px;
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+}
+.recent-card:hover { transform: translateY(-3px); }
+.recent-cover {
+    width: 110px;
+    height: 146px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: 6px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+}
+.recent-cover img { width: 100%; height: 100%; object-fit: cover; }
+.recent-name {
+    font-size: 12px;
+    color: var(--text2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ----- 漫画网格（液态玻璃卡片）----- */
+.comics-content { min-height: 40vh; }
+.comics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 18px;
+}
+.comics-card {
+    cursor: pointer;
+    transition: all var(--dur) var(--ease);
+    border-radius: var(--radius);
+    position: relative;
+    padding: 10px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.10);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.08),
+        inset 0 -1px 0 rgba(255,255,255,0.02),
+        0 4px 16px rgba(0,0,0,0.20);
+}
+.comics-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 35%, transparent 65%, rgba(255,255,255,0.06) 100%);
+    pointer-events: none;
+    z-index: 0;
+}
+.comics-card > * { position: relative; z-index: 1; }
+.comics-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(0,122,255,0.35);
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.10),
+        inset 0 -1px 0 rgba(255,255,255,0.02),
+        0 8px 28px rgba(0,0,0,0.30),
+        0 0 0 1px rgba(0,122,255,0.10);
+}
+html.theme-light .comics-card {
+    background: rgba(255,255,255,0.50);
+    border-color: rgba(0,0,0,0.08);
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.70),
+        inset 0 -1px 0 rgba(255,255,255,0.30),
+        0 4px 16px rgba(0,0,0,0.06);
+}
+html.theme-light .comics-card::after {
+    background: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, transparent 35%, transparent 65%, rgba(255,255,255,0.15) 100%);
+}
+html.theme-light .comics-card:hover {
+    border-color: rgba(0,122,255,0.25);
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.70),
+        inset 0 -1px 0 rgba(255,255,255,0.30),
+        0 8px 28px rgba(0,0,0,0.10),
+        0 0 0 1px rgba(0,122,255,0.08);
+}
+
+.comics-cover {
+    position: relative;
+    aspect-ratio: 3/4;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+}
+.comics-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s var(--ease); }
+.comics-card:hover .comics-cover img { transform: scale(1.06); }
+.comics-cover .cover-placeholder {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px; color: var(--text3);
+    background: linear-gradient(135deg, var(--bg2), var(--bg3));
+}
+
+.comics-status-badge {
+    position: absolute; top: 5px; left: 5px;
+    padding: 2px 7px; border-radius: var(--radius-sm);
+    font-size: 10px; font-weight: 600;
+    backdrop-filter: blur(6px);
+}
+.comics-status-read { background: var(--success); color: #04130b; }
+.comics-status-reading { background: var(--accent); color: #fff; }
+.comics-status-unread { background: var(--text3); color: #fff; }
+
+.comics-card-menu, .comics-favorite-btn {
+    position: absolute; top: 14px; width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
+    border-radius: var(--radius-sm); color: #fff; cursor: pointer;
+    opacity: 0; transition: all var(--dur) var(--ease);
+    font-size: 14px; z-index: 10; border: none;
+}
+.comics-card:hover .comics-card-menu,
+.comics-card:hover .comics-favorite-btn { opacity: 1; }
+.comics-card-menu { right: 14px; }
+.comics-card-menu:hover { background: var(--accent); }
+.comics-favorite-btn { right: 48px; }
+.comics-favorite-btn:hover { background: var(--danger); }
+.comics-favorite-btn.active { background: var(--danger); opacity: 1; }
+
+.comics-title-text {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    line-height: 1.4; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; margin-bottom: 4px;
+}
+.comics-card-meta {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+}
+.comics-status-text {
+    font-size: 10px; padding: 1px 5px; border-radius: 3px;
+    background: var(--glass); color: var(--text3);
+}
+.comics-page-count { font-size: 10px; color: var(--text3); }
+
+/* ----- 空状态 ----- */
+.comics-empty-state { text-align: center; padding: 80px 0; }
+.comics-empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+.comics-empty-text { font-size: 14px; color: var(--text3); }
+
+/* ----- 底部统计栏 ----- */
+.comics-stats-bar {
+    margin-top: 28px;
+    padding: 14px 20px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: var(--radius-lg);
+    display: flex; gap: 24px; flex-wrap: wrap;
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 16px rgba(0,0,0,0.20);
+    position: relative; isolation: isolate;
+}
+.comics-stats-bar::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    background: linear-gradient(135deg, rgba(255,255,255,0.10) 0%, transparent 35%, transparent 65%, rgba(255,255,255,0.05) 100%);
+    pointer-events: none; z-index: 0;
+}
+.comics-stats-bar > * { position: relative; z-index: 1; }
+html.theme-light .comics-stats-bar {
+    background: rgba(255,255,255,0.50);
+    border-color: rgba(0,0,0,0.08);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.70), 0 4px 16px rgba(0,0,0,0.06);
+}
+.comics-stat-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--text2);
+}
+.comics-stat-value { font-weight: 600; color: var(--text); }
+
+/* ----- 弹窗（Mac 磨砂玻璃）----- */
+.comics-modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(4px);
+    z-index: 1000; display: flex;
+    align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden;
+    transition: all var(--dur) var(--ease);
+}
+.comics-modal-overlay.active { opacity: 1; visibility: visible; }
+.comics-modal {
+    background: rgba(44,44,46,0.88);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    width: 90%; max-width: 500px;
+    max-height: 85vh; overflow: hidden;
+    transform: scale(0.95) translateY(16px);
+    transition: all var(--dur) var(--ease-out);
+    box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+}
+html.theme-light .comics-modal { background: rgba(255,255,255,0.82); }
+.comics-modal-overlay.active .comics-modal { transform: scale(1) translateY(0); }
+.comics-modal-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+}
+.comics-modal-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.comics-modal-close {
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    background: var(--glass); border: none; border-radius: var(--radius-sm);
+    color: var(--text2); cursor: pointer; font-size: 16px;
+    transition: all var(--dur) var(--ease);
+}
+.comics-modal-close:hover { background: var(--danger); color: #fff; }
+.comics-modal-body { padding: 18px; overflow-y: auto; max-height: calc(85vh - 110px); }
+.comics-modal-footer {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+}
+.comics-modal-btn {
+    padding: 8px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all var(--dur) var(--ease); border: none;
+}
+.comics-modal-btn-cancel { background: var(--glass); color: var(--text2); }
+.comics-modal-btn-cancel:hover { background: var(--glass-hover); }
+.comics-modal-btn-save { background: var(--accent); color: #fff; }
+.comics-modal-btn-save:hover { background: var(--accent2); }
+
+/* 表单 */
+.comics-form-group { margin-bottom: 14px; }
+.comics-form-label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+.comics-form-input, .comics-form-select {
+    width: 100%; padding: 8px 12px;
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text); font-size: 13px;
+    transition: all var(--dur) var(--ease); box-sizing: border-box;
+}
+.comics-form-input:focus, .comics-form-select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.comics-form-error { color: var(--danger); font-size: 12px; margin-top: 4px; }
+
+.comics-status-options { display: flex; gap: 6px; flex-wrap: wrap; }
+.comics-status-option {
+    padding: 6px 14px; border-radius: var(--radius-sm); font-size: 12px;
+    cursor: pointer; transition: all var(--dur) var(--ease);
+    background: var(--glass); border: 1px solid var(--border); color: var(--text2);
+}
+.comics-status-option:hover { border-color: var(--accent); color: var(--text); }
+.comics-status-option.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.add-comic-modal { max-width: 600px; }
+.add-comic-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.add-comic-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    background: var(--glass); border-radius: var(--radius-sm);
+    transition: all var(--dur) var(--ease); cursor: pointer;
+}
+.add-comic-item:hover { background: var(--glass-hover); }
+.add-comic-item.selected { background: var(--accent-soft); border: 1px solid var(--accent); }
+.add-comic-checkbox { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+.add-comic-cover {
+    width: 50px; height: 66px; border-radius: var(--radius-sm);
+    overflow: hidden; flex-shrink: 0; background: var(--bg3);
+}
+.add-comic-cover img { width: 100%; height: 100%; object-fit: cover; }
+.add-comic-cover .cover-placeholder {
+    width: 100%; height: 100%; display: flex; align-items: center;
+    justify-content: center; font-size: 20px; color: var(--text3);
+}
+.add-comic-info { flex: 1; min-width: 0; }
+.add-comic-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-comic-path { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-comic-search { margin-bottom: 14px; }
+
+/* 右键菜单 */
+.comics-context-menu {
+    position: fixed;
+    background: rgba(44,44,46,0.88);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    padding: 4px; min-width: 170px;
+    z-index: 1001; display: none;
+}
+html.theme-light .comics-context-menu { background: rgba(255,255,255,0.80); }
+.comics-context-menu.active { display: block; }
+.comics-context-menu-item {
+    padding: 8px 12px; font-size: 13px; color: var(--text);
+    cursor: pointer; transition: all var(--dur) var(--ease);
+    border-radius: 4px; display: flex; align-items: center; gap: 6px;
+}
+.comics-context-menu-item:hover { background: var(--glass-hover); }
+.comics-context-menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* ----- 响应式 ----- */
+@media (max-width: 768px) {
+    .comics-page { padding: 12px 14px 24px; }
+    .comics-header { flex-wrap: wrap; gap: 10px; }
+    .comics-header-right { flex: 1; min-width: 0; }
+    .comics-search-wrap { flex: 1; min-width: 120px; }
+    .comics-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .comics-toolbar { flex-wrap: wrap; gap: 8px; }
+    .comics-stats-bar { gap: 14px; padding: 12px 16px; }
+    .comics-card-menu, .comics-favorite-btn { opacity: 1; }
+}
+</style>
+
+<div class="comics-page">
+    <header class="comics-header">
+        <div class="comics-header-left">
+            <span class="comics-title"><img src="/icons/ic_book.svg" alt="" class="icon-sm" style="width:20px;height:20px;opacity:0.7"> 漫画书架</span>
+        </div>
+        <div class="comics-header-right">
+            <div class="comics-search-wrap">
+                <input type="text" class="comics-search-input" id="comics-search" placeholder="搜索漫画...">
+            </div>
+            <button class="comics-action-btn" onclick="openComicDirSettings()">目录设置</button>
+            <button class="comics-action-btn" onclick="showCreateCategoryModal()">+ 分类</button>
+            <button class="comics-action-btn" onclick="showAddComicModal()">+ 添加</button>
+        </div>
+    </header>
+
+    <div class="comics-toolbar">
+        <div class="comics-category-tabs" id="category-tabs">
+            <button class="comics-category-tab active" data-category-id="all">
+                全部 <span class="tab-count" id="count-all">0</span>
+            </button>
+        </div>
+        <div class="comics-filter-group">
+            <select class="comics-filter-select" id="status-filter">
+                <option value="">状态</option>
+                <option value="未读">未读</option>
+                <option value="在读">在读</option>
+                <option value="已读">已读</option>
+            </select>
+            <select class="comics-filter-select" id="sort-by">
+                <option value="title">标题</option>
+                <option value="status">状态</option>
+                <option value="added">时间</option>
+            </select>
+            <select class="comics-filter-select" id="sort-order">
+                <option value="asc">升序</option>
+                <option value="desc">降序</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="recent-section" id="recent-section" style="display:none;">
+        <div class="recent-title"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 最近浏览</div>
+        <div class="recent-list" id="recent-list"></div>
+    </div>
+
+    <div class="comics-content">
+        <div class="comics-grid" id="comics-grid"></div>
+    </div>
+
+    <div class="comics-stats-bar" id="stats-bar">
+        <div class="comics-stat-item">
+            <img src="/icons/ic_book.svg" alt="" class="icon-sm">
+            <span>共 <span class="comics-stat-value" id="stat-total">0</span> 本</span>
+        </div>
+        <div class="comics-stat-item">
+            <img src="/icons/ic_check.svg" alt="" class="icon-sm">
+            <span>已读 <span class="comics-stat-value" id="stat-read">0</span></span>
+        </div>
+        <div class="comics-stat-item">
+            <img src="/icons/ic_book.svg" alt="" class="icon-sm">
+            <span>在读 <span class="comics-stat-value" id="stat-reading">0</span></span>
+        </div>
+        <div class="comics-stat-item">
+            <img src="/icons/ic_clock.svg" alt="" class="icon-sm">
+            <span>未读 <span class="comics-stat-value" id="stat-unread">0</span></span>
+        </div>
+    </div>
+</div>
+
+<div class="comics-modal-overlay" id="create-category-modal">
+    <div class="comics-modal">
+        <div class="comics-modal-header">
+            <span class="comics-modal-title">创建漫画分类</span>
+            <button class="comics-modal-close" onclick="closeCreateCategoryModal()">×</button>
+        </div>
+        <div class="comics-modal-body">
+            <div class="comics-form-group">
+                <label class="comics-form-label">分类名称 *</label>
+                <input type="text" class="comics-form-input" id="category-name-input" placeholder="请输入分类名称" maxlength="50">
+            </div>
+            <div class="comics-form-error" id="category-error" style="display:none;"></div>
+        </div>
+        <div class="comics-modal-footer">
+            <button class="comics-modal-btn comics-modal-btn-cancel" onclick="closeCreateCategoryModal()">取消</button>
+            <button class="comics-modal-btn comics-modal-btn-save" onclick="createCategory()">创建</button>
+        </div>
+    </div>
+</div>
+
+<div class="comics-modal-overlay" id="comic-dir-modal">
+    <div class="comics-modal">
+        <div class="comics-modal-header">
+            <span class="comics-modal-title">漫画目录设置</span>
+            <button class="comics-modal-close" onclick="closeComicDirSettings()">×</button>
+        </div>
+        <div class="comics-modal-body">
+            <p style="font-size:12px;color:var(--text3);margin:0 0 12px 0;">勾选需要作为漫画库的目录（支持勾选任意子目录）。只有勾选目录内的压缩文件才显示在漫画书架，避免误判。不勾选任何目录则维持现状（所有允许目录）。</p>
+            <div style="max-height:50vh;overflow-y:auto;border:1px solid rgba(128,128,128,0.2);border-radius:8px;padding:8px;" id="comic-dir-list">
+                <div style="padding:12px;text-align:center;color:var(--text3);font-size:13px;">加载目录中…</div>
+            </div>
+        </div>
+        <div class="comics-modal-footer">
+            <button class="comics-modal-btn comics-modal-btn-cancel" onclick="closeComicDirSettings()">取消</button>
+            <button class="comics-modal-btn comics-modal-btn-save" onclick="saveComicDirSettings()">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="comics-modal-overlay" id="add-comic-modal">
+    <div class="comics-modal add-comic-modal">
+        <div class="comics-modal-header">
+            <span class="comics-modal-title">添加漫画到书架</span>
+            <button class="comics-modal-close" onclick="closeAddComicModal()">×</button>
+        </div>
+        <div class="comics-modal-body">
+            <div class="add-comic-search">
+                <input type="text" class="comics-form-input" id="add-comic-search" placeholder="搜索漫画...">
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">目标分类 *</label>
+                <select class="comics-form-select" id="add-comic-category">
+                    <option value="">请选择分类</option>
+                </select>
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">阅读状态</label>
+                <div class="comics-status-options">
+                    <div class="comics-status-option" data-status="未读" onclick="selectAddComicStatus('未读')"><img src="/icons/ic_clock.svg" alt="" class="icon-sm"> 未读</div>
+                    <div class="comics-status-option" data-status="在读" onclick="selectAddComicStatus('在读')"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 在读</div>
+                    <div class="comics-status-option" data-status="已读" onclick="selectAddComicStatus('已读')"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 已读</div>
+                </div>
+                <input type="hidden" id="add-comic-status">
+            </div>
+            <div class="add-comic-list" id="add-comic-list"></div>
+            <div class="comics-form-error" id="add-comic-error" style="display:none;"></div>
+        </div>
+        <div class="comics-modal-footer">
+            <button class="comics-modal-btn comics-modal-btn-cancel" onclick="closeAddComicModal()">取消</button>
+            <button class="comics-modal-btn comics-modal-btn-save" onclick="confirmAddComics()">添加选中</button>
+        </div>
+    </div>
+</div>
+
+<div class="comics-context-menu" id="comics-context-menu">
+    <div class="comics-context-menu-item" onclick="openComicFromMenu()"><img src="/icons/ic_play.svg" alt="" class="icon-sm"> 打开阅读</div>
+    <div class="comics-context-menu-item" onclick="editComicMetadataFromMenu()"><img src="/icons/ic_edit.svg" alt="" class="icon-sm"> 编辑元数据</div>
+    <div class="comics-context-menu-item" onclick="editComicStatusFromMenu()"><img src="/icons/ic_edit.svg" alt="" class="icon-sm"> 编辑状态</div>
+    <div class="comics-context-menu-divider"></div>
+    <div class="comics-context-menu-item" onclick="removeComicFromShelfMenu()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 从书架移除</div>
+</div>
+
+<div class="comics-modal-overlay" id="edit-metadata-modal">
+    <div class="comics-modal">
+        <div class="comics-modal-header">
+            <span class="comics-modal-title">编辑漫画元数据</span>
+            <button class="comics-modal-close" onclick="closeEditMetadataModal()">×</button>
+        </div>
+        <div class="comics-modal-body">
+            <input type="hidden" id="metadata-path">
+            <div class="comics-form-group">
+                <label class="comics-form-label">标题</label>
+                <input type="text" class="comics-form-input" id="metadata-title" placeholder="请输入漫画标题">
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">作者</label>
+                <input type="text" class="comics-form-input" id="metadata-author" placeholder="请输入作者">
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">出版社</label>
+                <input type="text" class="comics-form-input" id="metadata-publisher" placeholder="请输入出版社">
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">年份</label>
+                <input type="number" class="comics-form-input" id="metadata-year" placeholder="请输入年份" min="1900" max="2100">
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">标签</label>
+                <input type="text" class="comics-form-input" id="metadata-tags" placeholder="多个标签用逗号分隔">
+            </div>
+            <div class="comics-form-group">
+                <label class="comics-form-label">描述</label>
+                <textarea class="comics-form-input" id="metadata-description" rows="4" placeholder="请输入漫画描述"></textarea>
+            </div>
+            <div class="comics-form-error" id="metadata-error" style="display:none;"></div>
+        </div>
+        <div class="comics-modal-footer">
+            <button class="comics-modal-btn comics-modal-btn-cancel" onclick="closeEditMetadataModal()">取消</button>
+            <button class="comics-modal-btn comics-modal-btn-save" onclick="saveComicMetadata()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/comics_inline.js') }}"></script>
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script>
+/* comics 页 Vue 挂载（置于 comics_inline.js 之后）。
+ * 分类 tab（书架筛选态）渲染交给 Vue：原生 renderCategoryTabs / setActiveCategory /
+ * updateStats 通过 window.ShelfVueSync 驱动（显式 template，避免原生先行写 innerHTML
+ * 被 Vue 误当模板）；点击 tab 仍走原生 setActiveCategory 加载内容。
+ * delimiters ${} 避开 Jinja；仅接管分类 tab，书架网格/弹窗/右键菜单保持原生。
+ */
+(function () {
+    var shelfApp = Vue.createApp({
+        delimiters: ['${', '}'],
+        template: '<button v-for="t in tabs" :key="t.id" class="comics-category-tab" :class="{ active: activeId === t.id }" :data-category-id="t.id" v-on:click="onTab(t.id)">${t.label} <span class="tab-count">${t.count}</span></button>',
+        data: function () { return { tabs: [], activeId: 'all' }; },
+        methods: {
+            onTab: function (id) {
+                this.activeId = id;
+                if (typeof window.setActiveCategory === 'function') window.setActiveCategory(id);
+            },
+            setTabs: function (tabs, activeId) { this.tabs = tabs.slice(); this.activeId = activeId; },
+            setActive: function (id) { this.activeId = id; },
+            updateCount: function (id, n) {
+                for (var i = 0; i < this.tabs.length; i++) {
+                    if (this.tabs[i].id === id) { this.tabs[i].count = n; return; }
+                }
+                if (this.tabs.length === 0) this.tabs.push({ id: id, label: '全部', count: n });
+            }
+        },
+        mounted: function () {
+            var self = this;
+            window.ShelfVueSync = {
+                setTabs: function (tabs, activeId) { self.setTabs(tabs, activeId); },
+                setActive: function (id) { self.setActive(id); },
+                updateCount: function (id, n) { self.updateCount(id, n); }
+            };
+            if (typeof window.renderCategoryTabs === 'function') window.renderCategoryTabs();
+        }
+    });
+    shelfApp.mount('#category-tabs');
+})();
+</script>
+{% endblock %}

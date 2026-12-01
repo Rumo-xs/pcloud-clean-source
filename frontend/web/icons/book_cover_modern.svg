@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Modern book cover">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbfcfe"/>
+      <stop offset="100%" stop-color="#eef1f5"/>
+    </linearGradient>
+    <linearGradient id="sp" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#44567e"/>
+      <stop offset="100%" stop-color="#364363"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="300" height="400" fill="url(#bg)"/>
+
+  <rect x="0" y="0" width="28" height="400" fill="url(#sp)"/>
+  <line x1="23" y1="0" x2="23" y2="400" stroke="#ffffff" stroke-opacity="0.18" stroke-width="0.75"/>
+  <line x1="25" y1="0" x2="25" y2="400" stroke="#ffffff" stroke-opacity="0.12" stroke-width="0.75"/>
+  <text x="14" y="200" text-anchor="middle" transform="rotate(-90 14 200)" font-family="Georgia, 'Times New Roman', serif" font-size="10" letter-spacing="1.5" fill="#ffffff" fill-opacity="0.9">MODERN</text>
+
+  <rect x="46" y="28" width="228" height="344" rx="3" fill="none" stroke="#0f172a" stroke-opacity="0.05" stroke-width="1"/>
+
+  <text x="164" y="86" text-anchor="middle" font-family="Arial, 'PingFang SC', sans-serif" font-size="11" letter-spacing="3" fill="#44567e">CONTEMP</text>
+
+  <text x="164" y="180" text-anchor="middle" font-family="Georgia, 'Times New Roman', 'Songti SC', serif" font-size="32" font-weight="600" letter-spacing="1" fill="#1f2937">MODERN</text>
+
+  <line x1="120" y1="208" x2="210" y2="208" stroke="#44567e" stroke-opacity="0.4" stroke-width="1"/>
+
+  <text x="164" y="236" text-anchor="middle" font-family="'Songti SC','SimSun',serif" font-size="15" letter-spacing="3" fill="#475569">现代 · 都市</text>
+
+  <circle cx="164" cy="322" r="11" fill="none" stroke="#44567e" stroke-width="1.5"/>
+  <text x="164" y="327" text-anchor="middle" font-family="Georgia, serif" font-size="12" font-weight="700" fill="#44567e">M</text>
+  <text x="164" y="350" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" letter-spacing="2" fill="#94a3b8">PCLOUD PRESS</text>
+</svg>

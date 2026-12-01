@@ -1,0 +1,1436 @@
+{% extends "layout.html" %}
+{% block title %}书城 - Smedia{% endblock %}
+{% block content %}
+
+<style>
+/* ===== 书城 · 统一 Aurora Tech 设计语言（继承全局设计令牌） ===== */
+:root {
+    --dur: 0.22s;
+    --books-status-read: rgba(62, 199, 123, 0.92);
+    --books-scrim: rgba(8, 12, 20, 0.72);
+    --books-blob: rgba(124, 111, 247, 0.22);
+}
+
+.books-page {
+    min-height: 100vh;
+    background: var(--bg);
+}
+
+/* 脱离全局容器约束，使用全宽布局，但保留顶部导航让位 */
+.books-page .main-area {
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+    padding: var(--nav-h) 0 0;
+}
+.books-page .page-content {
+    padding: 0;
+    max-width: none;
+    margin: 0;
+    width: 100%;
+    min-height: 100%;
+}
+
+/* 顶部工具栏：吸顶 + 玻璃拟态，与全局 .subnav 视觉一致 */
+.books-toolbar {
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 50;
+    background: rgba(15, 20, 29, 0.82);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-bottom: 1px solid var(--border);
+}
+html.theme-light .books-toolbar { background: rgba(255, 255, 255, 0.82); }
+
+.books-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 14px 28px;
+}
+
+.books-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.books-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.books-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.books-search-input {
+    padding: 9px 18px;
+    width: 260px;
+    max-width: 38vw;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text);
+    font-size: 14px;
+    transition: border-color var(--dur), box-shadow var(--dur), width var(--dur);
+}
+.books-search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    width: 320px;
+}
+.books-search-input::placeholder {
+    color: var(--text3);
+}
+
+.books-action-btn {
+    padding: 9px 18px;
+    background: var(--gradient);
+    color: #04121a;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform var(--dur), box-shadow var(--dur), filter var(--dur);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.books-action-btn:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 6px 20px var(--accent-glow);
+    transform: translateY(-1px);
+}
+.books-action-btn:active {
+    transform: translateY(0);
+}
+
+.books-action-btn-secondary {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text2);
+}
+.books-action-btn-secondary:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+    box-shadow: none;
+}
+
+.books-category-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 2px 28px 10px;
+}
+
+.books-category-tab {
+    padding: 7px 16px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    color: var(--text2);
+    background: var(--glass);
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--dur);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.books-category-tab:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.books-category-tab.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.books-category-tab .tab-count {
+    font-size: 11px;
+    color: var(--text3);
+}
+.books-category-tab.active .tab-count {
+    color: var(--accent);
+}
+
+.books-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 6px 28px 14px;
+}
+
+.books-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.books-filter-label {
+    font-size: 13px;
+    color: var(--text3);
+    white-space: nowrap;
+}
+
+.books-filter-select {
+    padding: 7px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color var(--dur), box-shadow var(--dur);
+}
+
+.books-filter-select:hover {
+    border-color: var(--accent);
+}
+
+.books-filter-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.books-content {
+    padding: 24px 28px 28px;
+    background: transparent;
+}
+
+.books-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 22px;
+}
+
+/* 翻页栏 */
+.books-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 26px 0 8px;
+}
+.books-page-btn {
+    padding: 7px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background var(--dur), border-color var(--dur);
+}
+.books-page-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.books-page-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.books-page-info {
+    font-size: 13px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+.books-page-jump {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.books-page-jump input {
+    width: 56px;
+    padding: 7px 6px;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 13px;
+}
+
+/* 建立索引遮罩 */
+.books-scanning {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,.45);
+    backdrop-filter: blur(3px);
+}
+.books-scanning-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 34px 40px;
+    text-align: center;
+    max-width: 360px;
+}
+.books-scanning-icon { margin-bottom: 14px; }
+.books-scanning-text {
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 18px;
+    line-height: 1.6;
+}
+.books-scan-progress {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--glass);
+    overflow: hidden;
+}
+.books-scan-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width .4s ease;
+}
+
+.books-card {
+    cursor: pointer;
+    transition: transform var(--dur), box-shadow var(--dur), border-color var(--dur);
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 10px;
+}
+
+.books-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow);
+}
+
+.books-cover {
+    position: relative;
+    aspect-ratio: 3/4;
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    transition: box-shadow var(--dur), border-color var(--dur);
+}
+
+.books-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s;
+}
+
+.books-card:hover .books-cover img {
+    transform: scale(1.06);
+}
+
+.books-card:hover .books-cover {
+    border-color: var(--accent);
+    box-shadow: 0 12px 30px var(--accent-glow), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.books-cover .cover-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--bg2) 0%, var(--bg3) 55%, var(--bg2) 100%);
+    position: relative;
+    overflow: hidden;
+}
+
+.books-cover .cover-placeholder::before {
+    content: '';
+    position: absolute;
+    top: 18%;
+    left: 12%;
+    width: 60%;
+    height: 40%;
+    background: radial-gradient(ellipse, rgba(var(--accent-rgb), 0.22) 0%, transparent 70%);
+}
+
+.books-cover .cover-placeholder::after {
+    content: '';
+    position: absolute;
+    bottom: 16%;
+    right: 12%;
+    width: 50%;
+    height: 35%;
+    background: radial-gradient(ellipse, var(--books-blob) 0%, transparent 70%);
+}
+
+.books-cover .cover-placeholder svg {
+    width: 46%;
+    height: 46%;
+    position: relative;
+    z-index: 1;
+}
+
+.books-progress-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    z-index: 2;
+}
+
+.books-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+    transition: width 0.3s;
+}
+
+.books-status-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+    z-index: 3;
+}
+
+.books-status-read {
+    background: var(--books-status-read);
+    color: #04140a;
+}
+
+.books-status-reading {
+    background: var(--accent);
+    color: #04121a;
+}
+
+.books-status-want {
+    background: var(--warning);
+    color: #1a1003;
+}
+
+.books-title-text {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.books-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.books-rating {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    font-size: 12px;
+}
+
+.books-status-text {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: var(--glass);
+    color: var(--text3);
+}
+
+.books-empty-state {
+    text-align: center;
+    padding: 80px 0;
+}
+
+.books-empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.6;
+}
+
+.books-empty-text {
+    font-size: 15px;
+    color: var(--text3);
+}
+
+.books-stats-bar {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    padding: 16px 28px;
+    margin: 0 28px 28px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(12px);
+}
+
+.books-stat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text2);
+}
+
+.books-stat-value {
+    font-weight: 700;
+    color: var(--text);
+}
+
+.books-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(4, 8, 14, 0.7);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: all var(--dur);
+}
+
+.books-modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.books-modal {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 90%;
+    max-width: 500px;
+    max-height: 85vh;
+    overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    transform: scale(0.96) translateY(12px);
+    transition: all var(--dur);
+}
+
+.books-modal-overlay.active .books-modal {
+    transform: scale(1) translateY(0);
+}
+
+.books-modal-header {
+    padding: 16px 20px;
+    background: var(--glass);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.books-modal-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.books-modal-close {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    cursor: pointer;
+    font-size: 16px;
+    transition: all var(--dur);
+}
+
+.books-modal-close:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+}
+
+.books-modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    max-height: calc(85vh - 120px);
+}
+
+.books-form-group {
+    margin-bottom: 16px;
+}
+
+.books-form-label {
+    display: block;
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 6px;
+}
+
+.books-form-input,
+.books-form-select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    transition: border-color var(--dur), box-shadow var(--dur);
+    box-sizing: border-box;
+}
+
+.books-form-input:focus,
+.books-form-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.books-form-input::placeholder {
+    color: var(--text3);
+}
+
+.books-form-select option {
+    background: var(--bg3);
+    color: var(--text);
+}
+
+.books-rating-stars {
+    display: flex;
+    gap: 6px;
+}
+
+.books-rating-star {
+    font-size: 24px;
+    cursor: pointer;
+    transition: transform var(--dur);
+}
+
+.books-rating-star:hover {
+    transform: scale(1.12);
+}
+
+.books-rating-star.active {
+    color: var(--warning);
+}
+
+.books-rating-star.inactive {
+    color: var(--text3);
+}
+
+.books-status-options {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.books-status-option {
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--dur);
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text2);
+}
+
+.books-status-option:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.books-status-option.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.books-modal-footer {
+    padding: 14px 20px;
+    background: var(--glass);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.books-modal-btn {
+    padding: 9px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--dur);
+    border: none;
+}
+
+.books-modal-btn-cancel {
+    background: var(--glass);
+    color: var(--text2);
+    border: 1px solid var(--border);
+}
+
+.books-modal-btn-cancel:hover {
+    background: var(--glass-hover);
+    color: var(--text);
+}
+
+.books-modal-btn-save {
+    background: var(--gradient);
+    color: #04121a;
+}
+
+.books-modal-btn-save:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 6px 20px var(--accent-glow);
+}
+
+.books-form-error {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.add-book-modal {
+    max-width: 600px;
+}
+
+.add-book-list {
+    max-height: 300px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.add-book-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--glass);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    transition: all var(--dur);
+    cursor: pointer;
+}
+
+.add-book-item:hover {
+    background: var(--glass-hover);
+    border-color: var(--border);
+}
+
+.add-book-item.selected {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+.add-book-checkbox {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--accent);
+}
+
+.add-book-cover {
+    width: 48px;
+    height: 64px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+}
+
+.add-book-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.add-book-cover .cover-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--bg2) 0%, var(--bg3) 55%, var(--bg2) 100%);
+    position: relative;
+    overflow: hidden;
+}
+
+.add-book-cover .cover-placeholder::before {
+    content: '';
+    position: absolute;
+    top: 15%;
+    left: 10%;
+    width: 50%;
+    height: 35%;
+    background: radial-gradient(ellipse, rgba(var(--accent-rgb), 0.22) 0%, transparent 70%);
+}
+
+.add-book-cover .cover-placeholder::after {
+    content: '';
+    position: absolute;
+    bottom: 15%;
+    right: 10%;
+    width: 45%;
+    height: 30%;
+    background: radial-gradient(ellipse, var(--books-blob) 0%, transparent 70%);
+}
+
+.add-book-cover .cover-placeholder svg {
+    width: 50%;
+    height: 50%;
+    position: relative;
+    z-index: 1;
+}
+
+.add-book-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.add-book-name {
+    font-size: 13px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.add-book-path {
+    font-size: 11px;
+    color: var(--text3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.add-book-search {
+    margin-bottom: 16px;
+}
+
+.books-context-menu {
+    position: fixed;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    padding: 6px 0;
+    min-width: 180px;
+    z-index: 1001;
+    display: none;
+}
+
+.books-context-menu.active {
+    display: block;
+}
+
+.books-context-menu-item {
+    padding: 10px 16px;
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background var(--dur);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.books-context-menu-item:hover {
+    background: var(--glass-hover);
+}
+
+.books-context-menu-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 6px 0;
+}
+
+@media (max-width: 1100px) {
+    .books-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 16px;
+    }
+}
+
+@media (max-width: 768px) {
+    .books-toolbar { position: static; }
+    .books-header {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+    }
+    .books-title { font-size: 17px; }
+    .books-header-right {
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+    .books-search-input {
+        flex: 1;
+        min-width: 120px;
+        width: auto;
+        max-width: none;
+    }
+    .books-search-input:focus { width: auto; }
+    .books-action-btn { padding: 8px 14px; font-size: 13px; }
+    .books-category-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 2px 14px 8px;
+        scrollbar-width: none;
+    }
+    .books-category-tabs::-webkit-scrollbar { display: none; }
+    .books-category-tab { flex-shrink: 0; }
+    .books-filter-bar {
+        flex-wrap: wrap;
+        padding: 2px 14px 10px;
+        gap: 10px;
+    }
+    .books-content {
+        padding: 14px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+    }
+    .books-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+    }
+    .books-card {
+        border-radius: var(--radius-sm);
+        padding: 8px;
+    }
+    .books-cover {
+        border-radius: var(--radius-sm);
+        margin-bottom: 7px;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+        border: none;
+    }
+    .books-title-text {
+        font-size: 12px;
+        line-height: 1.4;
+        margin-bottom: 3px;
+        -webkit-line-clamp: 1;
+    }
+    .books-card-meta { gap: 4px; }
+    .books-rating { font-size: 10px; }
+    .books-status-text { font-size: 9px; padding: 1px 5px; }
+    .books-stats-bar {
+        margin: 0 14px 14px;
+        padding: 12px 14px;
+        gap: 14px;
+    }
+    /* 移动端底部导航让位 */
+    .books-page .main-area { padding-bottom: 72px; }
+    .books-table { font-size: 10.5px; }
+    .books-table thead th { padding: 2px 2px; }
+    .books-table tbody td { padding: 2px 2px; }
+    /* 移动端书库表格：4 列铺满整屏，长文本滚动字幕 */
+    #library-view { width: 100%; max-width: 100%; overflow: hidden; }
+    .books-table { table-layout: fixed; width: 100%; }
+    .books-table th, .books-table td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        box-sizing: border-box;
+    }
+    .books-table tbody td {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+    .books-table .col-type   { width: 9%;  text-align: left; }
+    .books-table .col-title  { width: 76%; text-align: left; }
+    .books-table .col-author { width: 10%; text-align: left; }
+    .books-table .col-format { width: 5%;  text-align: left; }
+    .books-table .col-action { display: none; }   /* 移动端隐藏操作列，保留 4 列 */
+    /* 类型标签在极窄列下去掉 pill 底色，纯文本滚动 */
+    .books-table .cell-type { background: none; border: none; padding: 0; color: var(--text2); }
+    /* 单元格内容包裹层：默认截断省略号；溢出时由 JS 加 .mq 触发滚动 */
+    .books-table td .mq-inner {
+        display: inline-block;
+        white-space: nowrap;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+        will-change: transform;
+    }
+    .books-table td.mq .mq-inner {
+        max-width: none;
+        overflow: visible;
+        text-overflow: clip;
+        padding-left: 100%;
+        animation: bc-marquee 9s linear infinite;
+    }
+    @keyframes bc-marquee {
+        0%   { transform: translateX(0); }
+        100% { transform: translateX(-100%); }
+    }
+}
+
+/* ===== 书架 / 书库 主 Tab ===== */
+.books-mode-tabs {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 14px;
+    padding: 3px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+.books-mode-tab {
+    padding: 5px 16px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--dur);
+}
+.books-mode-tab:hover { color: var(--text); }
+.books-mode-tab.active {
+    background: var(--accent);
+    color: #fff;
+}
+
+/* 书库模式：隐藏书架专属元素，显示书库子栏与表格 */
+#library-subbar { display: none; }
+#library-view { display: none; }
+.books-page.library-mode .books-shelf-only { display: none; }
+.books-page.library-mode #shelf-subbar { display: none; }
+.books-page.library-mode #library-subbar { display: flex; }
+.books-page.library-mode #books-grid { display: none; }
+.books-page.library-mode #library-view { display: block; }
+
+/* ===== 书库表格 ===== */
+.books-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    font-size: 12px;
+}
+.books-table thead th {
+    text-align: left;
+    padding: 3px 10px;
+    background: var(--glass);
+    color: var(--text2);
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+.books-table tbody td {
+    padding: 3px 10px;
+    line-height: 1.2;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+}
+.books-table tbody tr:last-child td { border-bottom: none; }
+.books-table tbody tr {
+    cursor: pointer;
+    transition: background var(--dur);
+}
+.books-table tbody tr:hover { background: var(--glass); }
+/* 桌面端列宽（仅 ≥769px 生效）；移动端由 @media(max-width:768px) 的百分比接管，
+   避免后者被此处同特异性、更靠后的规则覆盖导致表格溢出、作者/格式列被裁切 */
+@media (min-width: 769px) {
+    .books-table .col-type { width: 130px; }
+    .books-table .col-author { width: 160px; }
+    .books-table .col-format { width: 90px; }
+    .books-table .col-action { width: 110px; text-align: right; }
+}
+.books-table .cell-type {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 12px;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.books-table .cell-title {
+    font-weight: 600;
+    color: var(--text);
+}
+.books-table .cell-format {
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text2);
+}
+.books-table .books-add-btn {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all var(--dur);
+}
+.books-table .books-add-btn:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+/* ===== 加入书架弹窗表单 ===== */
+.books-form-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.books-form-label {
+    width: 72px;
+    flex-shrink: 0;
+    color: var(--text2);
+    font-size: 13px;
+}
+.books-form-row .books-filter-select { flex: 1; }
+.books-error {
+    color: #e5535b;
+    font-size: 12px;
+    margin-top: 4px;
+}
+</style>
+
+<!-- 液态玻璃视觉增强层（books_glass.css，加载于内联样式之后以保证覆盖顺序） -->
+<link href="{{ asset('/css/books_glass.css') }}" rel="stylesheet">
+{# 外部书源面板样式：由插件 head.json 声明（role=books_source_panel），插件缺失时为空 #}
+{% for u in plugin_assets('books_source_panel', 'style') %}<link href="{{ u }}" rel="stylesheet">{% endfor %}
+<link href="{{ asset('/css/books_pc_layout.css') }}" rel="stylesheet">
+
+<div class="books-page">
+    <div class="books-toolbar">
+        <header class="books-header">
+            <div class="books-header-left">
+                <span class="books-title"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 书城</span>
+                <div class="books-mode-tabs" id="mode-tabs">
+                    <button class="books-mode-tab active" data-mode="shelf">书架</button>
+                    <button class="books-mode-tab" data-mode="library">书库</button>
+                    <button class="books-mode-tab plugin-off" data-mode="plugin-books-source" data-plugin-entry="books_source" hidden></button>
+                </div>
+            </div>
+            <div class="books-header-right">
+                <input type="text" class="books-search-input" id="books-search" placeholder="搜索书籍...">
+                <button class="books-action-btn books-action-btn-secondary books-shelf-only" onclick="showCreateCategoryModal()">
+                    + 创建分类
+                </button>
+                <button class="books-action-btn books-shelf-only" onclick="showAddBookModal()">
+                    + 添加书籍
+                </button>
+            </div>
+        </header>
+
+        <!-- 书架子栏：分类标签 + 排序/状态筛选 -->
+        <div id="shelf-subbar">
+            <div class="books-category-tabs" id="category-tabs">
+                <button class="books-category-tab active" data-category-id="all">
+                    全部 <span class="tab-count" id="count-all">0</span>
+                </button>
+            </div>
+
+            <div class="books-filter-bar">
+                <div class="books-filter-group">
+                    <span class="books-filter-label">排序：</span>
+                    <select class="books-filter-select" id="sort-by">
+                        <option value="title">按标题</option>
+                        <option value="rating">按评分</option>
+                        <option value="status">按阅读状态</option>
+                        <option value="modified">按修改时间</option>
+                    </select>
+                    <select class="books-filter-select" id="sort-order">
+                        <option value="asc">升序</option>
+                        <option value="desc">降序</option>
+                    </select>
+                </div>
+                <div class="books-filter-group">
+                    <span class="books-filter-label">状态：</span>
+                    <select class="books-filter-select" id="status-filter">
+                        <option value="">全部状态</option>
+                        <option value="已读">已读</option>
+                        <option value="在读">在读</option>
+                        <option value="想读">想读</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 书库子栏：类型下拉筛选 + 排序 -->
+        <div id="library-subbar">
+            <div class="books-filter-bar">
+                <div class="books-filter-group">
+                    <span class="books-filter-label">类型：</span>
+                    <select class="books-filter-select" id="genre-filter">
+                        <option value="">全部类型</option>
+                    </select>
+                </div>
+                <div class="books-filter-group">
+                    <span class="books-filter-label">排序：</span>
+                    <select class="books-filter-select" id="lib-sort-by">
+                        <option value="title">按书名</option>
+                        <option value="author">按作者</option>
+                        <option value="modified">按修改时间</option>
+                    </select>
+                    <select class="books-filter-select" id="lib-sort-order">
+                        <option value="asc">升序</option>
+                        <option value="desc">降序</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="books-content">
+        <div class="books-grid" id="books-grid"></div>
+        <div id="library-view">
+            <table class="books-table" id="books-table">
+                <thead>
+                    <tr>
+                        <th class="col-type">类型</th>
+                        <th class="col-title">书名</th>
+                        <th class="col-author">作者</th>
+                        <th class="col-format">格式</th>
+                        <th class="col-action">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="books-table-body"></tbody>
+            </table>
+        </div>
+        <div class="books-pagination" id="books-pagination"></div>
+        <!-- 外部书源面板挂载点：插件缺失时入口隐藏，不影响其它模式 -->
+        <div id="plugin-books-source-view"></div>
+    </div>
+
+    <!-- 加入书架弹窗 -->
+    <div class="books-modal-overlay" id="add-to-shelf-modal">
+        <div class="books-modal">
+            <div class="books-modal-header">
+                <span class="books-modal-title">加入书架</span>
+                <button class="books-modal-close" onclick="closeAddToShelfModal()">×</button>
+            </div>
+            <div class="books-modal-body">
+                <div class="books-form-row">
+                    <label class="books-form-label">选择分类</label>
+                    <select class="books-filter-select" id="add-shelf-category"></select>
+                </div>
+                <div class="books-form-row">
+                    <label class="books-form-label">阅读状态</label>
+                    <div class="books-status-options">
+                        <button type="button" class="books-status-option" data-status="在读" onclick="selectShelfStatus('在读')">在读</button>
+                        <button type="button" class="books-status-option" data-status="想读" onclick="selectShelfStatus('想读')">想读</button>
+                        <button type="button" class="books-status-option" data-status="已读" onclick="selectShelfStatus('已读')">已读</button>
+                    </div>
+                </div>
+                <div id="add-shelf-error" class="books-error" style="display:none;"></div>
+            </div>
+            <div class="books-modal-footer">
+                <button class="books-modal-btn books-modal-btn-cancel" onclick="closeAddToShelfModal()">取消</button>
+                <button class="books-modal-btn books-modal-btn-save" onclick="confirmAddToShelf()">加入</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="books-scanning" id="books-scanning" style="display:none;">
+        <div class="books-scanning-box">
+            <div class="books-scanning-icon"><img src="/icons/ic_book.svg" alt="" class="icon-xl"></div>
+            <div class="books-scanning-text">正在建立书籍索引，首次使用需扫描书库，请稍候…</div>
+            <div class="books-scan-progress"><div class="books-scan-progress-bar" id="books-scan-progress-bar"></div></div>
+        </div>
+    </div>
+
+    <div class="books-stats-bar" id="stats-bar">
+        <div class="books-stat-item">
+            <span><img src="/icons/ic_book.svg" alt="" class="icon-sm"></span>
+            <span>共 <span class="books-stat-value" id="stat-total">0</span> 本书</span>
+        </div>
+        <div class="books-stat-item">
+            <span><img src="/icons/ic_check.svg" alt="" class="icon-sm"></span>
+            <span>已读 <span class="books-stat-value" id="stat-read">0</span> 本</span>
+        </div>
+        <div class="books-stat-item">
+            <span><img src="/icons/ic_book.svg" alt="" class="icon-sm"></span>
+            <span>在读 <span class="books-stat-value" id="stat-reading">0</span> 本</span>
+        </div>
+        <div class="books-stat-item">
+            <span><img src="/icons/ic_edit.svg" alt="" class="icon-sm"></span>
+            <span>想读 <span class="books-stat-value" id="stat-want">0</span> 本</span>
+        </div>
+    </div>
+</div>
+
+<div class="books-modal-overlay" id="create-category-modal">
+    <div class="books-modal">
+        <div class="books-modal-header">
+            <span class="books-modal-title">创建书籍分类</span>
+            <button class="books-modal-close" onclick="closeCreateCategoryModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="books-modal-body">
+            <div class="books-form-group">
+                <label class="books-form-label">分类名称 *</label>
+                <input type="text" class="books-form-input" id="category-name-input" placeholder="请输入分类名称" maxlength="50">
+            </div>
+            <div class="books-form-group">
+                <label class="books-form-label">分类图标</label>
+                <input type="text" class="books-form-input" id="category-icon-input" placeholder="请输入图标名称" maxlength="50">
+            </div>
+            <div class="books-form-error" id="category-error" style="display:none;"></div>
+        </div>
+        <div class="books-modal-footer">
+            <button class="books-modal-btn books-modal-btn-cancel" onclick="closeCreateCategoryModal()">取消</button>
+            <button class="books-modal-btn books-modal-btn-save" onclick="createCategory()">创建</button>
+        </div>
+    </div>
+</div>
+
+<div class="books-modal-overlay" id="add-book-modal">
+    <div class="books-modal add-book-modal">
+        <div class="books-modal-header">
+            <span class="books-modal-title">添加书籍到书架</span>
+            <button class="books-modal-close" onclick="closeAddBookModal()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="books-modal-body">
+            <div class="add-book-search">
+                <input type="text" class="books-form-input" id="add-book-search" placeholder="搜索书籍...">
+            </div>
+            <div class="books-form-group">
+                <label class="books-form-label">目标分类 *</label>
+                <select class="books-form-select" id="add-book-category">
+                    <option value="">请选择分类</option>
+                </select>
+            </div>
+            <div class="books-form-group">
+                <label class="books-form-label">阅读状态</label>
+                <div class="books-status-options">
+                    <div class="books-status-option" data-status="已读" onclick="selectAddBookStatus('已读')"><img src="/icons/ic_check.svg" alt="" class="icon-sm"> 已读</div>
+                    <div class="books-status-option" data-status="在读" onclick="selectAddBookStatus('在读')"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 在读</div>
+                    <div class="books-status-option" data-status="想读" onclick="selectAddBookStatus('想读')"><img src="/icons/ic_edit.svg" alt="" class="icon-sm"> 想读</div>
+                </div>
+                <input type="hidden" id="add-book-status">
+            </div>
+            <div class="books-form-group">
+                <label class="books-form-label">评分</label>
+                <div class="books-rating-stars" id="add-book-rating">
+                    <span class="books-rating-star inactive" data-rating="1"><img src="/icons/ic_star.svg" alt="" class="icon-md"></span>
+                    <span class="books-rating-star inactive" data-rating="2"><img src="/icons/ic_star.svg" alt="" class="icon-md"></span>
+                    <span class="books-rating-star inactive" data-rating="3"><img src="/icons/ic_star.svg" alt="" class="icon-md"></span>
+                    <span class="books-rating-star inactive" data-rating="4"><img src="/icons/ic_star.svg" alt="" class="icon-md"></span>
+                    <span class="books-rating-star inactive" data-rating="5"><img src="/icons/ic_star.svg" alt="" class="icon-md"></span>
+                </div>
+            </div>
+            <div class="add-book-list" id="add-book-list"></div>
+            <div class="books-form-error" id="add-book-error" style="display:none;"></div>
+        </div>
+        <div class="books-modal-footer">
+            <button class="books-modal-btn books-modal-btn-cancel" onclick="closeAddBookModal()">取消</button>
+            <button class="books-modal-btn books-modal-btn-save" onclick="confirmAddBooks()">添加选中</button>
+        </div>
+    </div>
+</div>
+
+<div class="books-context-menu" id="books-context-menu">
+    <div class="books-context-menu-item" onclick="openBookFromMenu()"><img src="/icons/ic_book.svg" alt="" class="icon-sm"> 打开阅读</div>
+    <div class="books-context-menu-item" onclick="editBookStatusFromMenu()"><img src="/icons/ic_edit.svg" alt="" class="icon-sm"> 编辑状态</div>
+    <div class="books-context-menu-divider"></div>
+    <div class="books-context-menu-item" onclick="removeBookFromShelfMenu()"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"> 从书架移除</div>
+</div>
+
+{# 外部书源面板脚本（须早于 books_inline.js） #}
+{% for u in plugin_assets('books_source_panel', 'script') %}<script src="{{ u }}"></script>{% endfor %}
+<script src="{{ asset('/js/books_inline.js') }}"></script>
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script>
+/* books 页 Vue 挂载（置于 books_inline.js 之后）。
+ * 分类 tab（书架筛选态）渲染交给 Vue：原生 renderCategoryTabs / setActiveCategory /
+ * updateStats 通过 window.ShelfVueSync 驱动（显式 template，避免原生先行写 innerHTML
+ * 被 Vue 误当模板）；点击 tab 仍走原生 setActiveCategory 加载内容。
+ * delimiters ${} 避开 Jinja；仅接管分类 tab，表格/弹窗/右键菜单保持原生。
+ */
+(function () {
+    var shelfApp = Vue.createApp({
+        delimiters: ['${', '}'],
+        template: '<button v-for="t in tabs" :key="t.id" class="books-category-tab" :class="{ active: activeId === t.id }" :data-category-id="t.id" v-on:click="onTab(t.id)"><span v-html="t.iconHtml"></span>${t.label} <span class="tab-count">${t.count}</span></button>',
+        data: function () { return { tabs: [], activeId: 'all' }; },
+        methods: {
+            onTab: function (id) {
+                this.activeId = id;
+                if (typeof window.setActiveCategory === 'function') window.setActiveCategory(id);
+            },
+            setTabs: function (tabs, activeId) { this.tabs = tabs.slice(); this.activeId = activeId; },
+            setActive: function (id) { this.activeId = id; },
+            updateCount: function (id, n) {
+                for (var i = 0; i < this.tabs.length; i++) {
+                    if (this.tabs[i].id === id) { this.tabs[i].count = n; return; }
+                }
+                if (this.tabs.length === 0) this.tabs.push({ id: id, label: '全部', count: n, iconHtml: '' });
+            }
+        },
+        mounted: function () {
+            var self = this;
+            window.ShelfVueSync = {
+                setTabs: function (tabs, activeId) { self.setTabs(tabs, activeId); },
+                setActive: function (id) { self.setActive(id); },
+                updateCount: function (id, n) { self.updateCount(id, n); }
+            };
+            if (typeof window.renderCategoryTabs === 'function') window.renderCategoryTabs();
+        }
+    });
+    shelfApp.mount('#category-tabs');
+})();
+</script>
+{% endblock %}

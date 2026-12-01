@@ -1,0 +1,61 @@
+/* pcloud theme — DARK
+   html.theme-dark 时生效 —— 直接消费 :root(--token) 的 raw 值
+   字号 / 圆角稍大；阴影调成 amber glow
+================================================================ */
+
+html.theme-dark {
+  --bg:            #0F1019;
+  --bg-soft:       #1A1A2E;
+  --bg-card:       #262942;
+  --surface-card:  #1A1A2E;
+  --surface-modal: #1A1A2E;
+
+  --ink:           #FFFFFF;
+  --ink-soft:      #C7C9D6;
+  --ink-mute:      #8A8FB5;
+  --ink-disabled:  #4A4D6E;
+
+  --border:        #2A2D40;
+  --border-soft:   #1F2235;
+
+  --accent:        var(--c-amber);
+  --accent-deep:   var(--c-amber-deep);
+  --accent-rgb:    255, 179, 71;
+  --accent-soft:   #3A2C16;
+  /* 压在 --accent 上的前景色。深色主题 accent 是浅琥珀 ⇒ 必须用**深墨**字；
+     用白字只有约 1.6:1（实测），完全看不清。 */
+  --on-accent:     var(--c-ink);
+
+  --critical:      #FF5252;
+  --critical-rgb:  255, 82, 82;
+  --critical-soft: #3A1820;
+
+  --success:       #24E400;
+  --success-soft:  #143B1E;
+
+  /* 字号略放大（影院 / 长时观看） */
+  --fs-hero:       64px;
+  --fs-display:    44px;
+  --fs-title:      32px;
+  --fs-h2:         24px;
+  --fs-body:       17px;
+  --fs-caption:    14px;
+  --fs-mini:       12px;
+
+  --lh-hero:       1.15;
+  --lh-title:      1.25;
+  --lh-body:       1.55;
+
+  /* 圆角加大 */
+  --r-button:      var(--r-pill);
+  --r-card:        28px;
+  --r-modal:       28px;
+  --r-chip:        20px;
+  --r-input:       12px;
+
+  /* 阴影增强含 amber glow */
+  --shadow-1:      0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-2:      0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-3:      0 12px 36px rgba(255, 179, 71, 0.25);
+  --shadow-accent: 0 0 0 4px rgba(var(--accent-rgb), 0.18);
+}

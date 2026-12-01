@@ -1,0 +1,125 @@
+{% extends "layout.html" %}
+{% block title %}分享管理 - Smedia{% endblock %}
+{% block content %}
+<div class="share-manager">
+    <div class="page-header">
+        <h1><img src="/icons/ic_link.svg" alt="" class="icon-md"> 分享管理</h1>
+        <p>管理和查看你创建的所有文件分享链接</p>
+    </div>
+    <table class="table share-list-table">
+        <thead>
+            <tr>
+                <th>分享文件</th>
+                <th>创建时间</th>
+                <th>过期时间</th>
+                <th>访问次数</th>
+                <th>链接</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="share-list-body">
+            <tr>
+                <td colspan="6" class="empty-cell">加载中...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<style>
+.share-manager {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 16px;
+}
+.share-manager .page-header {
+    margin-bottom: 24px;
+}
+.share-manager .page-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 4px 0;
+}
+.share-manager .page-header p {
+    color: var(--text2);
+    font-size: 14px;
+    margin: 0;
+}
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+.table thead {
+    background: var(--bg2);
+}
+.table th {
+    padding: 14px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text3);
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+.table td {
+    padding: 14px 20px;
+    font-size: 14px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+}
+.table tbody tr:last-child td {
+    border-bottom: none;
+}
+.table tbody tr:hover {
+    background: var(--bg2);
+}
+.table .empty-cell {
+    text-align: center;
+    color: var(--text3);
+    padding: 48px 20px;
+}
+.table .cell-muted {
+    color: var(--text2);
+    font-size: 13px;
+}
+.share-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+.share-action-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-family: inherit;
+}
+.share-action-btn.copy {
+    background: rgba(99,102,241,0.12);
+    color: #818cf8;
+}
+.share-action-btn.copy:hover {
+    background: rgba(99,102,241,0.25);
+}
+.share-action-btn.delete {
+    background: rgba(239,68,68,0.12);
+    color: #f87171;
+}
+.share-action-btn.delete:hover {
+    background: rgba(239,68,68,0.25);
+}
+</style>
+
+<script src="{{ asset('/js/share_list_inline.js') }}"></script>
+{% endblock %}

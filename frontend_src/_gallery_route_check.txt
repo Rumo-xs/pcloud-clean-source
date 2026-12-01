@@ -1,0 +1,18 @@
+=== ALL /api/gallery* rules in the live url_map ===
+  /api/gallery/album/create
+  /api/gallery/album/delete
+  /api/gallery/album_images
+  /api/gallery/albums
+  /api/gallery/archive/by_date
+  /api/gallery/image
+  /api/gallery/image/delete
+  /api/gallery/image/info
+  /api/gallery/image/move
+  /api/gallery/image/upload
+  /api/gallery/list
+  /api/gallery/thumbnail
+  /gallery
+
+grep for substring 'gallery/list' in url_map: ['/api/gallery/list']
+
+VERDICT: /api/gallery/list exists in url_map = True

@@ -1,0 +1,296 @@
+{% extends "layout.html" %}
+{% block title %}阅读器 - Smedia{% endblock %}
+{% block content %}
+<style>
+    /* 100dvh = 动态视口高度（不含浏览器地址栏/工具栏）；旧式 100vh 在移动端等于
+       "大视口"，底部控制栏会被地址栏盖住。两条都写：不支持 dvh 的旧浏览器用前者兜底。 */
+    html,body{margin:0!important;padding:0!important;overflow-y:auto!important;overflow-x:hidden!important;background:#000!important;height:100vh!important;height:100dvh!important;width:100vw!important}
+    body::-webkit-scrollbar{display:none!important}
+    body{scrollbar-width:none!important;-ms-overflow-style:none!important}
+    .topnav,nav,header,.navbar,.app-pc-sidebar,.app-pc-topbar{display:none!important}
+    /* 阅读器必须隐藏所有遮罩和导航,否则黑色遮罩挡住下栏阅读控制 */
+    .mobile-bottom-nav, .mobile-bottom-nav-items, [class*="mobile-bottom-nav"],
+    .overlay, .modal, .dialog, .mask, .backdrop, [class*="overlay"], [class*="mask"],
+    .black-mask, .modal-overlay, .mask-layer, .van-overlay, .el-overlay,
+    .ant-modal-mask, .fade, .modal-backdrop, .layui-layer, .mui-overlay,
+    .am-modal-mask, .v-modal-overlay, .n-modal-overlay,
+    [style*="background-color: rgb(0, 0, 0)"], [style*="background: rgb(0, 0, 0)"],
+    [style*="background-color:#000"], [style*="background:#000000"] {
+        display:none!important;visibility:hidden!important;pointer-events:none!important;opacity:0!important;z-index:-9999!important
+    }
+    .main-area{padding-top:0!important;padding-bottom:0!important;margin:0!important;height:100%!important;width:100%!important}
+    .page-content{padding:0!important;max-width:none!important;margin:0!important;height:100%!important;width:100%!important;overflow:hidden!important}
+    /* height 用 100dvh（同 html,body 的理由）；top/bottom 已是 0，固定定位下高度本应自适应
+       可视区，但显式 height:100vh 会反向撑高 → 必须改 dvh。 */
+    .reader-app{display:flex!important;flex-direction:column!important;position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;height:100vh!important;height:100dvh!important;width:100vw!important;z-index:1!important}
+    
+    :root {
+        --reader-bg: #ffffff;
+        --reader-text: #333333;
+        --reader-font: "Microsoft YaHei", "PingFang SC", sans-serif;
+        --reader-font-size: 18px;
+        --reader-line-height: 1.8;
+        --reader-margin-h: 32px;
+    }
+    
+    .reader-content.theme-eyecare { --reader-bg: #cce8cf; --reader-text: #2d5a30; }
+    .reader-content.theme-dark { --reader-bg: #1a1a1a; --reader-text: #e0e0e0; }
+    .reader-content.theme-parchment { --reader-bg: #f4ecd8; --reader-text: #5c4033; }
+    .reader-content.theme-white { --reader-bg: #ffffff; --reader-text: #333333; }
+
+    /* 悬浮窗适配：悬浮窗作为浮层覆盖，阅读器保持原样，用户可拖动悬浮窗到不遮挡的位置 */
+
+    /* ---- 可拖拽进度条 ---- */
+    .reader-progress-row { align-items: center !important; gap: 6px !important; }
+    .reader-progress-wrap { flex: 1; display: flex; align-items: center; }
+    .reader-progress-bar {
+        position: relative; flex: 1; height: 6px;
+        background: rgba(128,128,128,.3); border-radius: 999px;
+        cursor: pointer; touch-action: none;
+    }
+    .reader-progress-fill {
+        position: absolute; left: 0; top: 0; bottom: 0;
+        background: #3b82f6; border-radius: 999px; width: 0;
+        transition: width .1s linear;
+    }
+    .reader-progress-thumb {
+        position: absolute; top: 50%; left: 0;
+        width: 14px; height: 14px; border-radius: 50%;
+        background: #fff; border: 2px solid #3b82f6;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 1px 4px rgba(0,0,0,.4); pointer-events: none;
+    }
+    .theme-dark .reader-progress-fill,
+    .theme-dark .reader-progress-thumb { border-color: #60a5fa; }
+    .theme-dark .reader-progress-bar { background: rgba(128,128,128,.5); }
+
+    .reader-progress-pct { min-width: 36px; text-align: right; font-size: 12px; color: inherit; flex-shrink: 0; }
+
+</style>
+
+<!-- 占位元素：让 body 有可滚动空间，触发移动端浏览器(Via/Edge)下滑隐藏地址栏 -->
+<div style="position:absolute;top:0;left:0;width:1px;height:calc(100vh + 80px);pointer-events:none;z-index:-1;"></div>
+
+<div class="reader-app">
+    <div class="reader-toolbar" id="reader-toolbar">
+        <button class="reader-tool-btn" id="back-btn" title="返回">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="reader-title" id="reader-title"></span>
+        <button class="reader-tool-btn" id="theme-btn" title="主题">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button class="reader-tool-btn" id="toc-btn" title="目录">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        </button>
+        <button class="reader-tool-btn" id="reader-add-shelf-btn" title="加入书架">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        </button>
+    </div>
+
+    <div class="reader-content" id="reader-content"></div>
+
+    <div class="reader-controls" id="reader-controls">
+        <!-- 第一行：章节导航 + 可拖拽进度条 -->
+        <div class="reader-controls-row reader-progress-row">
+            <button class="reader-ctrl-btn" id="prev-chapter"><img src="/icons/ic_chevron_left.svg" alt="" class="icon-sm"> 上一章</button>
+            <div class="reader-progress-wrap" id="reader-progress-wrap">
+                <div class="reader-progress-bar" id="reader-progress-bar">
+                    <div class="reader-progress-fill" id="reader-progress-fill"></div>
+                    <div class="reader-progress-thumb" id="reader-progress-thumb"></div>
+                </div>
+            </div>
+            <span class="reader-progress-pct" id="progress-indicator">0%</span>
+            <button class="reader-ctrl-btn" id="next-chapter">下一章 <img src="/icons/ic_chevron_right.svg" alt="" class="icon-sm"></button>
+        </div>
+
+        <!-- 第二行：阅读背景主题 + 更多设置按钮 -->
+        <div class="reader-controls-row reader-row-theme">
+            <div class="theme-options" id="theme-options">
+                <button class="theme-btn" data-theme="white" style="background:#ffffff;border:1px solid #ddd;" title="极简白">
+                    <span class="theme-dot"></span>极简白
+                </button>
+                <button class="theme-btn" data-theme="eyecare" style="background:#cce8cf;border:1px solid #9bc49e;" title="护眼绿">
+                    <span class="theme-dot"></span>护眼绿
+                </button>
+                <button class="theme-btn" data-theme="parchment" style="background:#f4ecd8;border:1px solid #d4c4a8;" title="羊皮纸">
+                    <span class="theme-dot"></span>羊皮纸
+                </button>
+                <button class="theme-btn" data-theme="dark" style="background:#1a1a1a;border:1px solid #333;color:#ccc;" title="夜间黑">
+                    <span class="theme-dot"></span>夜间黑
+                </button>
+            </div>
+            <button class="reader-more-btn" id="reader-fullscreen-btn" title="全屏阅读">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                <span id="reader-fullscreen-label">全屏</span>
+            </button>
+            <button class="reader-more-btn" id="more-settings-btn" title="更多设置">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>更多</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 二级菜单：更多设置（默认隐藏，点击「更多」按钮展开） -->
+    <div class="reader-more-panel" id="reader-more-panel">
+        <div class="reader-more-header">
+            <span>更多设置</span>
+            <button class="reader-more-close" id="close-more-panel"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="reader-more-body">
+            <div class="reader-more-option">
+                <div class="reader-more-label">自定义颜色</div>
+                <div class="color-options" id="color-options">
+                    <div class="color-picker-row">
+                        <label>背景</label>
+                        <input type="color" id="custom-bg-color" value="#ffffff">
+                    </div>
+                    <div class="color-picker-row">
+                        <label>文字</label>
+                        <input type="color" id="custom-text-color" value="#333333">
+                    </div>
+                </div>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">字体</div>
+                <select class="reader-select" id="font-family-select">
+                    <option value="Microsoft YaHei,PingFang SC,sans-serif">微软雅黑</option>
+                    <option value="SimSun,STSong,serif">宋体</option>
+                    <option value="SimHei,STHeiti,sans-serif">黑体</option>
+                    <option value="KaiTi,STKaiti,serif">楷体</option>
+                    <option value="FangSong,STFangsong,serif">仿宋</option>
+                    <option value="Arial,Helvetica,sans-serif">Arial</option>
+                    <option value="Times New Roman,serif">Times New Roman</option>
+                </select>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">字号</div>
+                <div class="reader-slider-row">
+                    <input type="range" id="font-size-slider" min="14" max="32" value="18" step="1">
+                    <span class="reader-slider-val" id="font-size-value">18px</span>
+                </div>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">行高</div>
+                <div class="reader-slider-row">
+                    <input type="range" id="line-height-slider" min="1.4" max="2.8" value="1.8" step="0.1">
+                    <span class="reader-slider-val" id="line-height-value">1.8</span>
+                </div>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">段落间距</div>
+                <div class="reader-slider-row">
+                    <input type="range" id="para-spacing-slider" min="0" max="60" value="24" step="1">
+                    <span class="reader-slider-val" id="para-spacing-value">24px</span>
+                </div>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">水平边距</div>
+                <div class="reader-slider-row">
+                    <input type="range" id="padding-h-slider" min="8" max="80" value="32" step="1">
+                    <span class="reader-slider-val" id="padding-h-value">32px</span>
+                </div>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">翻页模式</div>
+                <div class="reader-switch-group">
+                    <button class="reader-switch-btn active" data-mode="scrolled">滚动</button>
+                    <button class="reader-switch-btn" data-mode="paginated">翻页</button>
+                </div>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">首行缩进</div>
+                <button class="reader-toggle active" id="para-indent-toggle">
+                    <span class="reader-toggle-knob"></span>
+                </button>
+            </div>
+            <div class="reader-more-option">
+                <div class="reader-more-label">文本编码</div>
+                <select class="reader-select" id="encoding-select">
+                    <option value="auto">自动检测</option>
+                    <option value="utf-8">UTF-8</option>
+                    <option value="gbk">GBK（简体）</option>
+                    <option value="big5">Big5（繁体）</option>
+                    <option value="gb18030">GB18030（含生僻字）</option>
+                </select>
+            </div>
+            <div class="reader-more-option" id="tts-role-option" style="display:none">
+                <div class="reader-more-label">听书分角色</div>
+                <div class="reader-more-row" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                    <button class="reader-toggle" id="tts-role-enabled"><span class="reader-toggle-knob"></span></button>
+                    <span>开启分角色朗读</span>
+                    <button class="btn btn-sm btn-primary" id="tts-role-analyze" style="margin-left:auto">分析本章</button>
+                </div>
+                <div id="tts-role-list" class="tts-role-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="reader-toc" id="reader-toc">
+        <div class="reader-toc-header">
+            <h3>目录</h3>
+            <button class="reader-toc-close" id="close-toc"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="reader-toc-list" id="toc-list"></div>
+    </div>
+</div>
+
+<!-- 加入书架弹窗（类名刻意避开 overlay/mask/modal，避免被阅读器顶层 CSS 隐藏） -->
+<div class="reader-shelf-pop" id="reader-shelf-pop">
+    <style>
+        .reader-shelf-pop{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(4,8,14,.7);backdrop-filter:blur(6px)}
+        .reader-shelf-pop.active{display:flex}
+        .reader-shelf-box{width:90%;max-width:420px;background:#fff;color:#222;border-radius:14px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+        .reader-shelf-pop.dark .reader-shelf-box{background:#1f1f1f;color:#eee}
+        .reader-shelf-header{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e3e3e3;font-weight:700}
+        .reader-shelf-pop.dark .reader-shelf-header{border-color:#333}
+        .reader-shelf-close{width:30px;height:30px;border:none;background:transparent;font-size:18px;cursor:pointer;color:inherit}
+        .reader-shelf-body{padding:16px 18px}
+        .reader-shelf-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+        .reader-shelf-row label{width:48px;flex-shrink:0;color:#666;font-size:13px}
+        .reader-shelf-pop.dark .reader-shelf-row label{color:#aaa}
+        .reader-shelf-row select{flex:1;padding:8px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;font-size:13px}
+        .reader-shelf-pop.dark .reader-shelf-row select{background:#2a2a2a;color:#eee;border-color:#444}
+        #reader-shelf-status{display:flex;gap:8px}
+        .rs-status-opt{padding:6px 14px;border:1px solid #ccc;border-radius:999px;background:transparent;color:#555;font-size:13px;cursor:pointer}
+        .rs-status-opt.active{background:#3b82f6;border-color:#3b82f6;color:#fff}
+        .reader-shelf-pop.dark .rs-status-opt{color:#bbb;border-color:#444}
+        .reader-shelf-error{color:#e5535b;font-size:12px;margin-bottom:6px}
+        .reader-shelf-footer{padding:12px 18px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #e3e3e3}
+        .reader-shelf-pop.dark .reader-shelf-footer{border-color:#333}
+        .reader-shelf-footer button{padding:8px 18px;border-radius:8px;border:1px solid #ccc;background:transparent;color:inherit;cursor:pointer;font-size:13px}
+        .reader-shelf-footer .rs-confirm{background:#3b82f6;border-color:#3b82f6;color:#fff}
+    </style>
+    <div class="reader-shelf-box">
+        <div class="reader-shelf-header">
+            <span>加入书架</span>
+            <button class="reader-shelf-close" id="reader-shelf-close">×</button>
+        </div>
+        <div class="reader-shelf-body">
+            <div class="reader-shelf-row">
+                <label>分类</label>
+                <select id="reader-shelf-category"><option value="">请选择分类</option></select>
+            </div>
+            <div class="reader-shelf-row">
+                <label>状态</label>
+                <div id="reader-shelf-status">
+                    <button type="button" class="rs-status-opt" data-status="在读">在读</button>
+                    <button type="button" class="rs-status-opt" data-status="想读">想读</button>
+                    <button type="button" class="rs-status-opt" data-status="已读">已读</button>
+                </div>
+            </div>
+            <div class="reader-shelf-error" id="reader-shelf-error" style="display:none;"></div>
+        </div>
+        <div class="reader-shelf-footer">
+            <button id="reader-shelf-cancel">取消</button>
+            <button class="rs-confirm" id="reader-shelf-confirm">加入</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('/js/reader.js') }}"></script>
+<script src="{{ asset('/js/reader_video_split.js') }}"></script>
+<link href="{{ asset('/css/reader_tts.css') }}" rel="stylesheet">
+<script src="{{ asset('/js/audio_fx.js') }}"></script>
+<script src="{{ asset('/js/reader_tts.js') }}"></script>
+{% endblock %}

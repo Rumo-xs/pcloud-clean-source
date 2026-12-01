@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+{% block title %}设置 - 超分推流 - Smedia{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('/css/settings_shared.css') }}">
+<div class="settings-page">
+{% from "settings_sidebar.html" import settings_sidebar %}
+{{ settings_sidebar(active, asset) }}
+    <div class="settings-content">
+        <!-- 超分推流 -->
+        <div class="settings-tab" id="tab-superres">
+            <div class="settings-section">
+                <h2 class="section-title">超分参数</h2>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">默认模型</div><div class="setting-desc">开始超分时若未单独选择，使用此模型</div></div>
+                    <div class="setting-control"><select id="sr-model" style="padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"></select></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">放大倍数</div><div class="setting-desc">需与模型训练时一致 (2/3/4)</div></div>
+                    <div class="setting-control"><select id="sr-scale" style="padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"><option value="2">x2</option><option value="3">x3</option><option value="4">x4</option></select></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">设备</div><div class="setting-desc">cuda=独显，cpu=仅调试</div></div>
+                    <div class="setting-control"><select id="sr-device" style="padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"><option value="cuda">cuda</option><option value="cpu">cpu</option></select></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">后端</div><div class="setting-desc">auto 按扩展名自动</div></div>
+                    <div class="setting-control"><select id="sr-backend" style="padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"><option value="auto">auto</option><option value="torch">torch</option><option value="onnx">onnx</option></select></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">输出帧率</div></div>
+                    <div class="setting-control"><input id="sr-fps" type="number" min="1" max="60" style="width:90px;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">最大输出宽度</div><div class="setting-desc">0=不限制，防手机过载</div></div>
+                    <div class="setting-control"><input id="sr-maxwidth" type="number" min="0" step="100" style="width:110px;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">默认视频源</div><div class="setting-desc">留空则从播放器取当前视频</div></div>
+                    <div class="setting-control"><input id="sr-source" placeholder="rtsp:// / http:// / 本地路径" style="width:280px;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">推流端口</div><div class="setting-desc">手机接收页端口</div></div>
+                    <div class="setting-control"><input id="sr-port" type="number" min="1" max="65535" style="width:100px;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"></div>
+                </div>
+                <button class="btn btn-primary" onclick="saveSuperResSettings()" style="margin-top:8px;">保存设置</button>
+            </div>
+            <div class="settings-section">
+                <h2 class="section-title">模型管理</h2>
+                <div id="sr-model-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+                <div class="setting-row" style="margin-top:14px;">
+                    <div class="setting-info"><div class="setting-name">自定义仓库 (HuggingFace repo_id)</div><div class="setting-desc">走程序内国内加速源下载</div></div>
+                    <div class="setting-control" style="display:flex;gap:6px;"><input id="sr-custom-repo" placeholder="如 user/espcn-x2" style="flex:1;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"><button class="btn btn-secondary btn-sm" onclick="downloadCustomRepo()">下载</button></div>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info"><div class="setting-name">自定义直链 (URL)</div></div>
+                    <div class="setting-control" style="display:flex;gap:6px;"><input id="sr-custom-url" placeholder="https://.../model.onnx" style="flex:1;padding:6px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);"><button class="btn btn-secondary btn-sm" onclick="downloadCustomUrl()">下载</button></div>
+                </div>
+                <div id="sr-model-msg" style="font-size:12px;color:var(--accent);min-height:16px;margin-top:8px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 脚本 -->
+<script src="{{ asset('/js/settings_inline.js') }}"></script>
+<script src="{{ asset('/js/superres_settings.js') }}"></script>
+{% endblock %}

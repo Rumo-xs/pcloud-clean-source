@@ -1,0 +1,563 @@
+/* ============================================================
+ * redesign_v3.css — 组件层：按钮 / 弹窗 / 输入（最后加载，覆盖式）
+ *
+ * 目的：把散落在各模板里的按钮尺寸、圆角、弹窗样式收敛成一套。
+ *   · 按钮：36 高 / 11 圆角 / 13 字 / 统一 hover-active-disabled
+ *   · 弹窗：20 圆角 / 毛玻璃遮罩 / 进入动画 / header-footer 细分隔
+ *   · 表单：38 高 / 10 圆角 / 聚焦描边
+ * 只改视觉，不动任何交互逻辑与尺寸约束（宽度、滚动仍由各处自己决定）。
+ * ============================================================ */
+
+/* ---------------- 1. 按钮：统一基础 ---------------- */
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-sm,
+.fm-toolbar-btn,
+.video-modal-btn,
+.download-add-btn,
+.download-add-submit,
+.download-add-cancel,
+.modal-btn,
+.transfer-footer button,
+.transfer-item-act,
+.vhero-play,
+.vhero-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 11px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color .16s ease, border-color .16s ease,
+                color .16s ease, box-shadow .16s ease, transform .1s ease;
+}
+.btn svg, .btn-primary svg, .btn-secondary svg, .video-modal-btn svg,
+.download-add-btn svg, .transfer-footer button svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+}
+
+/* 主按钮：实心渐变 + 光晕 */
+.btn-primary,
+.download-add-submit {
+    background: linear-gradient(135deg, var(--accent), var(--accent2)) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    box-shadow: 0 6px 18px var(--accent-glow);
+}
+.btn-primary:hover,
+.download-add-submit:hover { filter: brightness(1.07); box-shadow: 0 10px 24px var(--accent-glow); }
+
+/* 次按钮：透明 + 描边 */
+.btn-secondary,
+.video-modal-btn-cancel,
+.download-add-cancel,
+.transfer-footer button,
+.download-add-btn {
+    background: var(--bg-elevated) !important;
+    border-color: var(--border) !important;
+    color: var(--text) !important;
+}
+.btn-secondary:hover,
+.video-modal-btn-cancel:hover,
+.download-add-cancel:hover,
+.transfer-footer button:hover,
+.download-add-btn:hover {
+    border-color: var(--border-strong) !important;
+    background: var(--bg-surface) !important;
+}
+
+/* 危险按钮 */
+.btn-danger { background: rgba(239, 68, 68, .12) !important; border-color: rgba(239, 68, 68, .38) !important; color: #ef4444 !important; }
+.btn-danger:hover { background: rgba(239, 68, 68, .2) !important; }
+
+/* 小号 */
+.btn-sm { height: 30px; padding: 0 12px; border-radius: 9px; font-size: 12.5px; }
+
+/* 图标按钮（方形） */
+.fm-toolbar-btn,
+.nav-btn,
+.transfer-item-act,
+.modal-close,
+.video-modal-close,
+.download-panel-close,
+.archive-task-close,
+.transfer-close {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 10px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.fm-toolbar-btn:hover,
+.nav-btn:hover,
+.transfer-item-act:hover,
+.modal-close:hover,
+.video-modal-close:hover,
+.download-panel-close:hover,
+.archive-task-close:hover,
+.transfer-close:hover {
+    background: var(--bg-elevated);
+    border-color: var(--border);
+    color: var(--text);
+}
+.fm-toolbar-btn svg, .nav-btn svg, .transfer-item-act svg, .modal-close svg,
+.video-modal-close svg, .download-panel-close svg, .archive-task-close svg, .transfer-close svg {
+    width: 17px;
+    height: 17px;
+}
+
+/* 按压 / 禁用 */
+.btn:active, .btn-primary:active, .btn-secondary:active, .btn-danger:active,
+.fm-toolbar-btn:active, .video-modal-btn:active, .download-add-btn:active {
+    transform: scale(.975);
+}
+.btn:disabled, .btn-primary:disabled, .btn-secondary:disabled,
+button[disabled] {
+    opacity: .45;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* ---------------- 2. 弹窗：统一观感 ---------------- */
+.modal-overlay,
+.video-modal-overlay,
+.custom-dialog-overlay,
+.download-add-modal,
+.download-panel,
+.archive-task-panel {
+    background: rgba(4, 6, 11, .62) !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+.modal-overlay,
+.video-modal-overlay,
+.custom-dialog-overlay,
+.download-add-modal {
+    animation: pc-overlay-in .18s ease both;
+}
+@keyframes pc-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes pc-modal-in {
+    from { opacity: 0; transform: translateY(14px) scale(.975); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-panel,
+.video-modal,
+.custom-dialog,
+.download-add-panel {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 36px 96px rgba(0, 0, 0, .62), 0 2px 8px rgba(0, 0, 0, .3) !important;
+    overflow: hidden;
+    animation: pc-modal-in .26s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+/* 弹窗结构：标题 / 内容 / 底部三段 */
+.modal-header,
+.video-modal-header,
+.download-add-title {
+    padding: 17px 22px !important;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.modal-title,
+.video-modal-title,
+.download-add-title > span:last-child {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.2px;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.modal-title svg, .video-modal-title svg { width: 17px; height: 17px; color: var(--accent); }
+
+.modal-body,
+.video-modal-body,
+.download-add-form {
+    padding: 20px 22px !important;
+}
+.modal-footer,
+.video-modal-footer,
+.download-add-footer {
+    padding: 14px 22px !important;
+    border-top: 1px solid var(--border);
+    background: var(--bg-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* 弹窗里的输入控件 */
+.video-form-input,
+.video-form-textarea,
+.download-add-input,
+.download-add-select,
+.modal-body input,
+.modal-body select,
+.modal-body textarea {
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    color: var(--text) !important;
+    font-size: 13px !important;
+    padding: 9px 12px !important;
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+.video-form-input:focus,
+.video-form-textarea:focus,
+.download-add-input:focus,
+.download-add-select:focus,
+.modal-body input:focus,
+.modal-body select:focus,
+.modal-body textarea:focus {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px var(--accent-soft) !important;
+    outline: none;
+}
+.video-form-label,
+.download-add-label {
+    font-size: 12px !important;
+    color: var(--text3) !important;
+    margin-bottom: 6px !important;
+    display: block;
+}
+
+/* ---------------- 3. 悬浮面板（下载/传输/压缩） ---------------- */
+.download-panel,
+.archive-task-panel {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 18px 18px 0 0 !important;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .45) !important;
+    backdrop-filter: none;
+}
+.download-panel-header,
+.archive-task-header {
+    padding: 12px 16px !important;
+    background: var(--bg-elevated) !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 18px 18px 0 0;
+}
+.download-panel-title,
+.archive-task-title {
+    font-size: 13.5px !important;
+    font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.download-panel-badge,
+.archive-task-badge,
+.transfer-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* ---------------- 4. 空态：只留一行状态，不写说明书 ---------------- */
+.transfer-empty,
+.download-empty,
+.archive-task-empty,
+.empty-state {
+    padding: 26px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text3);
+    letter-spacing: .5px;
+}
+.transfer-empty br, .transfer-empty span, .download-empty-text + div { display: none; }
+
+/* ---------------- 5. 移动端：按钮加大触摸区 ---------------- */
+@media (max-width: 768px) {
+    .btn, .btn-primary, .btn-secondary, .btn-danger, .video-modal-btn, .modal-btn {
+        height: 40px;
+        border-radius: 12px;
+        font-size: 13.5px;
+    }
+    .btn-sm { height: 34px; font-size: 12.5px; }
+    .fm-toolbar-btn, .nav-btn { width: 38px; height: 38px; }
+    .modal-panel, .video-modal, .custom-dialog, .download-add-panel {
+        border-radius: 18px !important;
+        width: calc(100vw - 24px) !important;
+        max-width: 520px !important;
+    }
+    .modal-body, .video-modal-body { padding: 16px 16px !important; }
+    .modal-header, .video-modal-header { padding: 14px 16px !important; }
+    .modal-footer, .video-modal-footer { padding: 12px 16px !important; }
+}
+
+
+/* ---------------- 6. 顶栏：固定常显 + 滚动收缩 ----------------
+   原行为是下滑 translateY(-100%) 隐藏，用户反馈"滚动后找不到导航"。
+   现在固定常显，滚动超过 80px 只做高度收缩 + 阴影，视觉上仍在最上层。 */
+.topnav {
+    transition: height .22s ease, background-color .22s ease,
+                box-shadow .22s ease, border-color .22s ease;
+}
+.topnav.nav-scrolled {
+    height: 54px !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .34);
+    border-bottom-color: var(--border);
+}
+.topnav.scrolled-down,
+.topnav.nav-hidden {
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+}
+/* 顶栏高度与内容留位必须一致：.main-area 的 padding-top 用 --nav-h，
+   而 v2 把顶栏做到了 66px —— 若 --nav-h 仍是旧的 52px，顶栏会压住内容顶部 14px。
+   这里把 --nav-h 对齐到实际高度（不要再给 body 加 padding-top，会双倍留白）。 */
+:root { --nav-h: 66px; }
+@media (max-width: 768px) {
+    :root { --nav-h: 56px; }
+    .topnav.nav-scrolled { height: 50px !important; }
+}
+
+/* ---------------- 7. 小屏弹窗：统一容器契约 ----------------
+ * mobile.css 只覆盖了 .custom-dialog，但各页面实际使用的是
+ * .custom-dialog-box / .modal-box / .archive-panel 等容器，导致固定宽度
+ * 和内联 flex 布局漏网。这里在最终组件层统一约束，桌面端不受影响。 */
+@media (max-width: 768px) {
+    /* 顶栏搜索必须可收缩，不能被 240px 最小宽度顶出视口。 */
+    .topnav .nav-search {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        margin-inline: 6px !important;
+    }
+    .topnav .nav-search-box,
+    .topnav .nav-search-box input {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+    .topnav .nav-right { flex-shrink: 0; }
+
+    .modal-overlay,
+    .video-modal-overlay,
+    .custom-dialog-overlay,
+    .xg-modal-overlay,
+    .comics-modal-overlay,
+    .filter-panel-overlay,
+    .download-add-modal,
+    .archive-modal,
+    .file-selector-overlay {
+        padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .modal-panel,
+    .video-modal,
+    .custom-dialog-box,
+    .modal-box,
+    .xg-modal-box,
+    .comics-modal-box,
+    .sub-menu-panel,
+    .mtxt-file-modal-box,
+    .download-add-panel,
+    .archive-panel,
+    .file-selector-box,
+    .sr-modal-panel {
+        width: calc(100vw - 24px) !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        max-height: calc(100dvh - 24px) !important;
+        margin: 0 !important;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .modal-panel,
+    .video-modal,
+    .custom-dialog-box,
+    .modal-box,
+    .xg-modal-box,
+    .comics-modal-box,
+    .download-add-panel,
+    .archive-panel,
+    .file-selector-box,
+    .sr-modal-panel {
+        border-radius: 16px !important;
+    }
+
+    .modal-header,
+    .video-modal-header,
+    .custom-dialog-title,
+    .archive-panel-header,
+    .download-add-title,
+    .file-selector-header {
+        padding: 14px 16px !important;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .modal-body,
+    .video-modal-body,
+    .custom-dialog-body,
+    .archive-panel-body,
+    .download-add-form {
+        min-width: 0 !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+
+    .modal-footer,
+    .video-modal-footer,
+    .custom-dialog-footer,
+    .custom-dialog-actions,
+    .custom-dialog-buttons,
+    .archive-panel-footer,
+    .download-add-footer,
+    .file-selector-footer {
+        display: flex !important;
+        flex-wrap: wrap;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .modal-footer button,
+    .video-modal-footer button,
+    .custom-dialog-footer button,
+    .custom-dialog-actions button,
+    .custom-dialog-buttons button,
+    .archive-panel-footer button,
+    .download-add-footer button,
+    .file-selector-footer button {
+        flex: 1 1 120px;
+        width: auto !important;
+        min-width: 0 !important;
+        min-height: 44px !important;
+        height: auto !important;
+        font-size: 16px !important;
+    }
+
+    .modal-close,
+    .video-modal-close,
+    .custom-dialog-close,
+    .xg-modal-close,
+    .comics-modal-close,
+    .archive-panel-close,
+    .file-selector-close {
+        flex: 0 0 40px !important;
+        width: 40px !important;
+        height: 40px !important;
+        min-width: 40px !important;
+        min-height: 40px !important;
+    }
+
+    .modal-body input,
+    .modal-body select,
+    .modal-body textarea,
+    .custom-dialog-body input,
+    .custom-dialog-body select,
+    .custom-dialog-body textarea,
+    .archive-panel-body input,
+    .archive-panel-body select,
+    .archive-panel-body textarea,
+    .download-add-form input,
+    .download-add-form select,
+    .file-selector-box input,
+    .file-selector-box select {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box;
+        font-size: 16px !important;
+    }
+
+    /* 书籍编辑：封面与表单纵向排列，不再为封面保留 200px 固定列。 */
+    #books-editor-modal .custom-dialog-box {
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+    #books-editor-modal .custom-dialog-title {
+        padding: 14px 16px !important;
+        margin: 0 !important;
+        border-bottom: 1px solid var(--border);
+    }
+    #books-editor-modal .custom-dialog-body {
+        flex-direction: column !important;
+        gap: 14px !important;
+        padding: 16px !important;
+    }
+    #books-editor-modal .custom-dialog-body > div:first-child {
+        width: min(200px, 62vw) !important;
+        align-self: center;
+    }
+    #books-editor-modal #books-editor-cover {
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 5 / 7;
+    }
+    #books-editor-modal .custom-dialog-body > div:nth-child(2) {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+    #books-editor-modal .custom-dialog-footer {
+        padding: 12px 16px !important;
+    }
+
+    /* 同类“封面 + 信息”编辑区也采用同一响应式契约。 */
+    .guaxiao-editor {
+        flex-direction: column !important;
+        gap: 16px !important;
+    }
+    .guaxiao-poster-col {
+        width: min(200px, 62vw) !important;
+        align-self: center;
+    }
+    .guaxiao-poster-box {
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 5 / 7;
+    }
+    .guaxiao-info-col { width: 100% !important; min-width: 0 !important; }
+}
+
+@media (max-width: 480px) {
+    .topnav .nav-logo-text { display: none !important; }
+    .topnav .nav-logo { margin-right: 0 !important; }
+    .topnav .nav-btn {
+        width: 40px !important;
+        height: 40px !important;
+    }
+}

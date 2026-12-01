@@ -1,0 +1,651 @@
+{% extends "layout.html" %}
+{% block title %}音乐 - Smedia{% endblock %}
+{% block content %}
+<div class="music-layout">
+    <div class="music-sidebar">
+        <div class="music-sidebar-header">
+            <span><img src="/icons/ic_folder.svg" alt="" class="icon-sm"> 目录</span>
+            <button class="btn btn-ghost btn-sm" onclick="refreshMusicDirs()" title="刷新"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div class="music-dir-list" id="music-dir-list">
+            <div style="padding:12px;text-align:center;color:var(--text3);font-size:13px;">加载中...</div>
+        </div>
+        <div class="music-stat" id="music-stat">共 0 首</div>
+    </div>
+
+    <div class="music-main">
+        <div class="music-toolbar">
+            <div class="music-breadcrumb" id="music-breadcrumb" style="font-size:13px;color:var(--text2);"><img src="/icons/ic_music.svg" alt="" class="icon-sm"> 全部音乐</div>
+            <div class="music-search">
+                <input type="text" id="music-search" placeholder="搜索...">
+            </div>
+        </div>
+        <div class="music-table-container">
+            <table class="data-table music-table" id="music-table">
+                <thead>
+                    <tr>
+                        <th style="width:40px;">#</th>
+                        <th>标题</th>
+                        <th style="width:60px;">时长</th>
+                        <th style="width:40px;"><img src="/icons/ic_star.svg" alt="" class="icon-sm"></th>
+                        <th style="width:40px;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></th>
+                    </tr>
+                </thead>
+                <tbody id="music-tbody">
+                    <tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text3);">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="music-lyrics-panel" id="music-lyrics-panel">
+    <div class="music-lyrics-header">
+        <span id="lyrics-title"><img src="/icons/ic_music.svg" alt="" class="icon-sm"> 歌词</span>
+        <button class="music-lyrics-close" onclick="toggleLyricsPanel()"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+    </div>
+    <div class="music-lyrics-content" id="music-lyrics-content">
+        <div class="music-lyrics-empty">暂无歌词</div>
+    </div>
+</div>
+
+<div class="music-visualizer-panel" id="music-visualizer-panel">
+    <canvas id="music-visualizer" width="800" height="120"></canvas>
+    <div class="music-visualizer-controls">
+        <button class="vis-mode-btn active" data-mode="bars" title="频谱柱"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+        <button class="vis-mode-btn" data-mode="waveform" title="波形图"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 7.5 0"/></svg></button>
+        <button class="vis-mode-btn" data-mode="particles" title="粒子效果"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></button>
+        <button class="vis-toggle-btn" id="btn-vis-toggle" title="显示/隐藏可视化"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"/></svg></button>
+    </div>
+</div>
+
+<div class="music-player-bar" id="music-player-bar">
+    <div class="music-player-info">
+        <div class="music-player-cover" id="music-player-cover"><img src="/icons/ic_music.svg" alt="" class="icon-lg"></div>
+        <div class="music-player-meta">
+            <div class="music-player-title" id="music-player-title">未播放</div>
+            <div class="music-player-artist" id="music-player-artist">—</div>
+        </div>
+    </div>
+    <div class="music-player-controls">
+        <button class="music-player-btn" id="btn-prev" title="上一首"><img src="/icons/ic_chevron_left.svg" alt="" class="icon-sm"></button>
+        <button class="music-player-btn play-btn" id="btn-play" title="播放/暂停"><img src="/icons/ic_play.svg" alt="" class="icon-md"></button>
+        <button class="music-player-btn" id="btn-next" title="下一首"><img src="/icons/ic_chevron_right.svg" alt="" class="icon-sm"></button>
+        <button class="music-player-btn" id="btn-mode" title="播放模式"><img src="/icons/ic_refresh.svg" alt="" class="icon-sm"></button>
+        <button class="music-player-btn" id="btn-queue" title="播放队列" onclick="toggleQueuePanel()"><img src="/icons/ic_clipboard.svg" alt="" class="icon-sm"></button>
+        <button class="music-player-btn" id="btn-audio-fx" title="音效设置" onclick="toggleAudioEffectsMenu()"><img src="/icons/ic_settings.svg" alt="" class="icon-sm"></button>
+        <button class="music-player-btn" id="btn-visualizer" title="可视化" onclick="toggleVisualizerPanel()"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></button>
+        <button class="music-player-btn" id="btn-lyrics" title="歌词" onclick="toggleLyricsPanel()"><img src="/icons/ic_doc.svg" alt="" class="icon-sm"></button>
+    </div>
+    <div class="music-player-progress">
+        <span class="mp-time" id="mp-current">00:00</span>
+        <div class="mp-bar" id="mp-bar" onclick="seekProgress(event)">
+            <div class="mp-fill" id="mp-fill" style="width:0%;"></div>
+            <div class="mp-thumb" style="left:0%;"></div>
+        </div>
+        <span class="mp-time" id="mp-duration">00:00</span>
+    </div>
+    <div class="music-player-volume">
+        <span class="mp-vol-icon" id="mp-vol-icon" onclick="toggleMute()"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5H4z"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18 6.2a8 8 0 0 1 0 11.6"/></svg></span>
+        <div class="mp-vol-bar" id="mp-vol-bar" onclick="seekVolume(event)">
+            <div class="mp-vol-fill" id="mp-vol-fill" style="width:70%;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 播放队列面板 -->
+<div class="music-queue-panel" id="music-queue-panel">
+    <div class="music-queue-header">
+        <span><img src="/icons/ic_clipboard.svg" alt="" class="icon-sm"> 播放队列</span>
+        <span class="music-queue-count" id="music-queue-count">0 首</span>
+        <div class="music-queue-actions">
+            <button class="music-queue-btn" onclick="clearQueue()" title="清空队列"><img src="/icons/ic_delete.svg" alt="" class="icon-sm"></button>
+            <button class="music-queue-btn" onclick="toggleQueuePanel()" title="收起队列"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+    </div>
+    <div class="music-queue-content" id="music-queue-content">
+        <div class="music-queue-empty">暂无歌曲</div>
+    </div>
+</div>
+
+<!-- 音效设置弹窗 -->
+<div id="music-audio-fx-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target.id==='music-audio-fx-modal'){this.style.display='none';}">
+    <div style="background:var(--bg2);border:1px solid var(--border-solid);border-radius: var(--radius-lg);width:90%;max-width:460px;max-height:88vh;overflow-y:auto;color:var(--text);" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border-solid);position:sticky;top:0;background:var(--bg2);z-index:2;">
+            <span style="font-size:15px;font-weight:600;"><img src="/icons/ic_settings.svg" alt="" class="icon-sm"> 音效设置</span>
+            <button onclick="document.getElementById('music-audio-fx-modal').style.display='none';" style="background:none;border:none;color:var(--text);font-size:18px;cursor:pointer;"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+        </div>
+        <div style="padding:16px 18px;">
+            <!-- A/B 切换 + 频谱可视化 -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                <button id="mfx-bypass-btn" class="mfx-preset-btn" onclick="mfxToggleBypass()" style="min-width:90px;">A/B 对比</button>
+                <span style="font-size:11px;color:var(--text3);">点击对比原声与处理后的音效</span>
+            </div>
+            <div style="margin-bottom:14px;">
+                <canvas id="mfx-visualizer" width="320" height="60" style="width:100%;height:60px;border-radius: var(--radius-sm);background:var(--bg);border:1px solid var(--border-solid);"></canvas>
+            </div>
+
+            <!-- 预设 -->
+            <div style="margin-bottom:14px;">
+                <div style="font-size:13px;color:var(--text2);margin-bottom:8px;">音效预设</div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('none')">原始</button>
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('vocal')">人声</button>
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('bass')">低音</button>
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('clear')">清澈</button>
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('movie')">影院</button>
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('night')">夜间</button>
+                    <button class="mfx-preset-btn" onclick="mfxApplyPreset('hall')">音乐厅</button>
+                    <button class="mfx-preset-btn" onclick="mfxReset()">重置</button>
+                </div>
+            </div>
+
+            <!-- 主滑块 -->
+            <div style="margin-bottom:12px;">
+                <div style="font-size:13px;color:var(--text2);display:flex;justify-content:space-between;"><span>低音增强 <span style="font-size:10px;color:var(--text3);">80Hz+200Hz</span></span><span id="mfx-bass-val">0%</span></div>
+                <input type="range" id="mfx-bass" min="0" max="100" value="0" style="width:100%;" oninput="mfxSetEffect('bass', this.value)">
+            </div>
+            <div style="margin-bottom:12px;">
+                <div style="font-size:13px;color:var(--text2);display:flex;justify-content:space-between;"><span>人声增强 <span style="font-size:10px;color:var(--text3);">500Hz+1.5kHz</span></span><span id="mfx-vocal-val">0%</span></div>
+                <input type="range" id="mfx-vocal" min="0" max="100" value="0" style="width:100%;" oninput="mfxSetEffect('vocal', this.value)">
+            </div>
+            <div style="margin-bottom:12px;">
+                <div style="font-size:13px;color:var(--text2);display:flex;justify-content:space-between;"><span>高音增强 <span style="font-size:10px;color:var(--text3);">4kHz+10kHz</span></span><span id="mfx-treble-val">0%</span></div>
+                <input type="range" id="mfx-treble" min="0" max="100" value="0" style="width:100%;" oninput="mfxSetEffect('treble', this.value)">
+            </div>
+            <div style="margin-bottom:14px;">
+                <div style="font-size:13px;color:var(--text2);display:flex;justify-content:space-between;"><span>声道平衡</span><span id="mfx-balance-val">0</span></div>
+                <input type="range" id="mfx-balance" min="-100" max="100" value="0" style="width:100%;" oninput="mfxSetEffect('balance', this.value)">
+            </div>
+
+            <!-- 十段 GEQ -->
+            <div style="font-size:13px;color:var(--text2);margin-bottom:6px;">十段均衡器（±12dB）</div>
+            <div id="mfx-geq-container" style="display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-bottom:14px;"></div>
+
+            <!-- 卷积混响 -->
+            <div style="font-size:13px;color:var(--text2);margin-bottom:6px;">卷积混响</div>
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px;">
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('none', 0)">关闭</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('room', 0.2)">房间</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('cinema', 0.2)">影院</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('hall', 0.3)">大厅</button>
+                <button class="mfx-preset-btn" onclick="mfxSetReverb('plate', 0.25)">板式</button>
+            </div>
+            <div style="margin-bottom:10px;">
+                <div style="font-size:13px;color:var(--text2);display:flex;justify-content:space-between;"><span>混响湿度</span><span id="mfx-wet-val">0%</span></div>
+                <input type="range" id="mfx-wet" min="0" max="100" value="0" style="width:100%;" oninput="mfxSetWet(this.value)">
+            </div>
+
+            <div style="font-size:11px;color:var(--text3);padding:6px 0;border-top:1px solid var(--border-solid);">五段EQ+十段GEQ+压缩器+限幅器+卷积混响+Loudness补偿，设置自动保存</div>
+        </div>
+    </div>
+</div>
+<style>
+.music-lyrics-panel {
+    position: fixed;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 500px;
+    background: var(--bg2);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    z-index: 1000;
+    display: none;
+    max-height: 50vh;
+    flex-direction: column;
+}
+.music-lyrics-panel.show {
+    display: flex;
+}
+.music-lyrics-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-solid);
+    background: var(--bg);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.music-lyrics-header span {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+.music-lyrics-close {
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.music-lyrics-close:hover {
+    color: var(--text);
+}
+.music-lyrics-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    text-align: center;
+}
+.music-lyrics-empty {
+    color: var(--text3);
+    font-size: 14px;
+    padding: 40px 0;
+}
+.music-lyrics-item {
+    padding: 10px 12px;
+    font-size: 15px;
+    color: var(--text2);
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    margin: 4px 0;
+    transition: all 0.3s;
+    line-height: 1.6;
+}
+.music-lyrics-item:hover {
+    color: var(--text);
+    background: var(--glass);
+}
+.music-lyrics-item.active {
+    color: var(--accent);
+    font-size: 17px;
+    font-weight: 600;
+    background: var(--glass-strong);
+    transform: scale(1.02);
+}
+.mfx-preset-btn {
+    padding: 7px 10px;
+    background: var(--glass);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.mfx-preset-btn:hover {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+#music-audio-fx-modal input[type="range"] {
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--glass-strong);
+    border-radius: var(--radius-sm);
+    outline: none;
+    margin-top: 6px;
+}
+#music-audio-fx-modal input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+}
+#music-audio-fx-modal input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+/* 十段 GEQ 竖向滑块 */
+#music-audio-fx-modal input[type="range"].mfx-geq-slider {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 100%;
+    height: 60px;
+    background: var(--glass-strong);
+}
+
+/* 播放队列面板 */
+.music-queue-panel {
+    position: fixed;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 600px;
+    background: var(--bg2);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    z-index: 998;
+    display: none;
+    flex-direction: column;
+    max-height: 40vh;
+}
+.music-queue-panel.show {
+    display: flex;
+}
+.music-queue-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-solid);
+    background: var(--bg);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.music-queue-header span {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+.music-queue-count {
+    font-weight: 400 !important;
+    color: var(--text3) !important;
+    font-size: 12px !important;
+}
+.music-queue-actions {
+    display: flex;
+    gap: 6px;
+}
+.music-queue-btn {
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+}
+.music-queue-btn:hover {
+    color: var(--text);
+    background: var(--glass-strong);
+}
+.music-queue-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    max-height: 35vh;
+}
+.music-queue-empty {
+    color: var(--text3);
+    font-size: 14px;
+    padding: 30px 0;
+    text-align: center;
+}
+.music-queue-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    margin: 4px 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+    gap: 10px;
+}
+.music-queue-item:hover {
+    background: var(--glass);
+}
+.music-queue-item.active {
+    background: var(--glass-strong);
+    border-left: 3px solid var(--accent);
+}
+.music-queue-item.active .music-queue-icon {
+    color: var(--accent);
+}
+.music-queue-icon {
+    font-size: 14px;
+    width: 20px;
+    text-align: center;
+    color: var(--text3);
+}
+.music-queue-info {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+.music-queue-title {
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.music-queue-duration {
+    font-size: 11px;
+    color: var(--text3);
+}
+.music-queue-delete {
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    opacity: 0;
+    transition: all 0.2s;
+}
+.music-queue-item:hover .music-queue-delete {
+    opacity: 1;
+}
+.music-queue-delete:hover {
+    color: var(--danger);
+    background: var(--glass-strong);
+}
+.music-queue-item.dragging {
+    opacity: 0.5;
+}
+.music-queue-item.drag-over {
+    border-top: 2px solid var(--accent);
+}
+
+/* 可视化面板样式 */
+.music-visualizer-panel {
+    position: fixed;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 900px;
+    background: var(--bg2);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.3);
+    z-index: 995;
+    padding: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.music-visualizer-panel.show {
+    display: flex;
+}
+
+#music-visualizer {
+    width: 100%;
+    height: 120px;
+    border-radius: var(--radius);
+    background: var(--bg);
+    display: block;
+}
+
+.music-visualizer-controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.vis-mode-btn {
+    padding: 6px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-sm);
+    color: var(--text3);
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+}
+
+.vis-mode-btn:hover {
+    background: var(--glass-strong);
+    color: var(--text);
+}
+
+.vis-mode-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+
+.vis-toggle-btn {
+    padding: 6px 12px;
+    background: var(--glass);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-sm);
+    color: var(--text3);
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: auto;
+}
+
+.vis-toggle-btn:hover {
+    background: var(--glass-strong);
+    color: var(--text);
+}
+
+@media (max-width: 768px) {
+    .music-visualizer-panel {
+        width: 100%;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+    }
+    #music-visualizer {
+        height: 80px;
+    }
+    .music-queue-delete {
+        opacity: 1;
+    }
+}
+</style>
+
+<script src="{{ asset('/js/audio_fx.js') }}"></script>
+<script src="{{ asset('/js/music_inline.js') }}"></script>
+<script src="/js/vendor/vue.global.prod.js"></script>
+<script>
+/* music 页 Vue 挂载（置于 music_inline.js 之后，用显式 template 接管挂载点内容，
+ * 避免原生初始渲染先写入 innerHTML 导致 Vue 误把其当模板）。
+ * 列表/队列渲染交给 Vue：Vue 通过 window.MusicVueSync 拉取原生全局状态
+ * （musicList/currentIndex/playQueue/queueCurrentIndex），music_inline.js 的
+ * renderMusicTable/renderQueue 发现 MusicVueSync 后改为委托，杜绝双写；
+ * 播放/收藏/队列动作仍调用原生全局函数。delimiters ${} 避开 Jinja；
+ * 仅接管表格 tbody 与队列面板，底栏/歌词/可视化/音效保持原生。
+ */
+(function () {
+    var tableApp = Vue.createApp({
+        delimiters: ['${', '}'],
+        template: `
+<tr v-if="tracks.length === 0"><td colspan="5" style="text-align:center;padding:40px;color:var(--text3);">暂无音乐文件</td></tr>
+<tr v-for="(m, idx) in tracks" :key="m.path" :class="{ 'music-playing': playIndex === idx }" v-on:click="playTrack(idx)" style="cursor:pointer;">
+    <td style="width:40px;color:var(--text3);font-size:12px;">
+        <img v-if="playIndex === idx" src="/icons/ic_music.svg" alt="" class="icon-sm">
+        <span v-else>\${idx + 1}</span>
+    </td>
+    <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:0;" :title="m.name">\${m.name}</td>
+    <td style="width:60px;font-size:12px;color:var(--text3);">\${m.duration ? fmt(m.duration) : '—'}</td>
+    <td style="width:40px;text-align:center;">
+        <button class="music-favorite-btn" :class="{ active: m.is_favorite }" v-on:click.stop="toggleFav(m)" :title="m.is_favorite ? '取消收藏' : '收藏'"><img src="/icons/ic_star.svg" alt="" class="icon-sm"></button>
+    </td>
+    <td style="width:40px;text-align:center;">
+        <button class="music-favorite-btn" v-on:click.stop="addQueue(m)" title="添加到队列"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </td>
+</tr>`,
+        data: function () { return { tracks: [], playIndex: -1 }; },
+        methods: {
+            syncTable: function () {
+                var list = (typeof musicList !== 'undefined' ? musicList : []);
+                this.tracks = list.map(function (m) { return m; });
+                this.playIndex = (typeof currentIndex !== 'undefined' ? currentIndex : -1);
+            },
+            playTrack: function (idx) { if (typeof playMusic === 'function') playMusic(idx); },
+            toggleFav: function (m) { if (typeof toggleMusicFavorite === 'function') toggleMusicFavorite(m.path, m.name); },
+            addQueue: function (m) { if (typeof addToQueue === 'function') addToQueue(m); },
+            fmt: function (s) {
+                if (!s || !isFinite(s)) return '—';
+                var mm = Math.floor(s / 60), ss = Math.floor(s % 60);
+                return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+            }
+        },
+        mounted: function () {
+            this.syncTable();
+            if (typeof window.MusicVueSync === 'undefined') window.MusicVueSync = {};
+            window.MusicVueSync.table = this.syncTable.bind(this);
+        }
+    });
+    tableApp.mount('#music-tbody');
+
+    var queueApp = Vue.createApp({
+        delimiters: ['${', '}'],
+        template: `
+<div v-if="queue.length === 0" class="music-queue-empty">暂无歌曲</div>
+<div v-for="(m, idx) in queue" :key="idx" class="music-queue-item" :class="{ active: queueIdx === idx }" draggable="true"
+     v-on:dragstart="dgStart(idx, $event)" v-on:dragenter="dgEnter($event)" v-on:dragover="dgOver($event)"
+     v-on:dragleave="dgLeave($event)" v-on:drop="dgDrop(idx, $event)" v-on:click="playQueueTrack(idx)">
+    <div class="music-queue-icon">
+        <img v-if="queueIdx === idx" src="/icons/ic_music.svg" alt="" class="icon-sm">
+        <span v-else>\${idx + 1}</span>
+    </div>
+    <div class="music-queue-info">
+        <div class="music-queue-title" :title="m.name">\${m.name}</div>
+        <div class="music-queue-duration">\${m.duration ? fmt(m.duration) : '—'}</div>
+    </div>
+    <button class="music-queue-delete" v-on:click.stop="removeQueueItem(idx)" title="移除"><img src="/icons/ic_close.svg" alt="" class="icon-sm"></button>
+</div>`,
+        data: function () { return { queue: [], queueIdx: -1 }; },
+        methods: {
+            syncQueue: function () {
+                this.queue = (typeof playQueue !== 'undefined' ? playQueue : []).map(function (m) { return m; });
+                this.queueIdx = (typeof queueCurrentIndex !== 'undefined' ? queueCurrentIndex : -1);
+            },
+            playQueueTrack: function (idx) { if (typeof playQueueMusic === 'function') playQueueMusic(idx); },
+            removeQueueItem: function (idx) { if (typeof removeFromQueue === 'function') removeFromQueue(idx); },
+            dgStart: function (idx, e) { if (typeof dragStart === 'function') dragStart(e, idx); },
+            dgEnter: function (e) { if (typeof dragEnter === 'function') dragEnter(e); },
+            dgOver: function (e) { if (typeof dragOver === 'function') dragOver(e); },
+            dgLeave: function (e) { if (typeof dragLeave === 'function') dragLeave(e); },
+            dgDrop: function (idx, e) { if (typeof drop === 'function') drop(e, idx); },
+            fmt: function (s) {
+                if (!s || !isFinite(s)) return '—';
+                var mm = Math.floor(s / 60), ss = Math.floor(s % 60);
+                return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+            }
+        },
+        mounted: function () {
+            this.syncQueue();
+            if (typeof window.MusicVueSync === 'undefined') window.MusicVueSync = {};
+            window.MusicVueSync.queue = this.syncQueue.bind(this);
+        }
+    });
+    queueApp.mount('#music-queue-content');
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.player_mobile_videojs.json",
+  "compilerOptions": { "noEmitOnError": false }
+}

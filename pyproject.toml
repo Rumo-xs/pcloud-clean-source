@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "private-cloud"
+version = "2.0.0"
+description = "私有云媒体管理系统"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.1.0",
+    "Flask-Session>=0.8.0",
+    "Flask-Compress>=1.17",
+    "SQLAlchemy>=2.0.36",
+    "requests>=2.32.3",
+    "Pillow>=11.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]

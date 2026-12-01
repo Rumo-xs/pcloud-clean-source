@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html class="theme-dark" lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分享验证 - Smedia</title>
+    <link rel="stylesheet" href="{{ asset('/css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('/css/aurora_interactive.css') }}">
+    <link href="{{ asset('/css/glass_global.css') }}" rel="stylesheet">
+    <style>
+        .share-verify-card {
+            max-width: 440px;
+            margin: 36px auto;
+            padding: 40px 36px;
+            background: var(--card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-lg);
+            text-align: center;
+        }
+        .share-verify-icon {
+            font-size: 52px;
+            margin-bottom: 12px;
+        }
+        .share-verify-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 6px;
+            word-break: break-all;
+        }
+        .share-verify-meta {
+            font-size: 13px;
+            color: var(--text2);
+            margin-bottom: 24px;
+        }
+        .share-verify-input {
+            width: 100%;
+            padding: 14px 16px;
+            font-size: 16px;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        .share-verify-input:focus {
+            border-color: var(--accent);
+        }
+        .share-verify-input::placeholder {
+            color: var(--text3);
+        }
+        .share-verify-error {
+            color: var(--danger);
+            font-size: 14px;
+            margin-top: 8px;
+            display: none;
+        }
+        .share-verify-download {
+            display: none;
+            margin-top: 16px;
+        }
+        .share-verify-download a {
+            display: inline-block;
+            padding: 14px 48px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .share-verify-download a:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(99,102,241,0.4);
+        }
+        .btn-verify {
+            width: 100%;
+            padding: 14px;
+            margin-top: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-verify:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(99,102,241,0.4);
+        }
+        .btn-verify:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        /* ===== 玻璃顶栏 ===== */
+        .share-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.035));
+            backdrop-filter: blur(24px) saturate(190%);
+            -webkit-backdrop-filter: blur(24px) saturate(190%);
+            border-bottom: 1px solid var(--border);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 20px rgba(0,0,0,0.18);
+        }
+        .share-topbar::after {
+            content: '';
+            position: absolute;
+            left: 8%; right: 8%; bottom: -1px; height: 1px;
+            background: linear-gradient(90deg, transparent 0%, rgba(var(--accent-rgb),0.65) 30%, rgba(124,111,247,0.55) 70%, transparent 100%);
+            opacity: 0.8; pointer-events: none;
+        }
+        html.theme-light .share-topbar {
+            background: linear-gradient(180deg, rgba(255,255,255,0.72), rgba(255,255,255,0.48));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 6px 20px rgba(30,64,124,0.10);
+        }
+        .share-topbar-logo {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 16px; font-weight: 600; color: var(--text);
+        }
+        .share-topbar-logo img { width: 20px; height: 20px; }
+        .share-topbar-title {
+            margin-left: auto;
+            font-size: 13px; color: var(--text2);
+        }
+    </style>
+</head>
+<body>
+    <header class="share-topbar">
+        <span class="share-topbar-logo"><img src="/icons/ic_cloud.svg" alt=""> Smedia</span>
+        <span class="share-topbar-title">文件分享验证</span>
+    </header>
+    <div class="login-page">
+        <div class="share-verify-card">
+            <div class="share-verify-icon"><img src="/icons/ic_lock.svg" alt="" class="icon-xl"></div>
+            <div class="share-verify-title" id="file-name">加载中...</div>
+            <div class="share-verify-meta" id="file-meta"></div>
+            <input class="share-verify-input" id="password-input" type="text" placeholder="输入分享密码" autofocus>
+            <div class="share-verify-error" id="verify-error">密码错误，请重试</div>
+            <button class="btn-verify" id="verify-btn" onclick="verifyPassword()">验证密码</button>
+            <div class="share-verify-download" id="download-area">
+                <a id="download-link" href="#"><img src="/icons/ic_download.svg" alt="" class="icon-md"> 下载文件</a>
+            </div>
+        </div>
+    </div>
+
+<script src="{{ asset('/js/utils.js') }}"></script>
+<script src="{{ asset('/js/share_verify_inline.js') }}"></script>
+</body>
+</html>

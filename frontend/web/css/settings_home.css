@@ -1,0 +1,134 @@
+/* settings_home.css — 手机设置中心分组总览 */
+:root {
+    --sh-radius-card: 16px;
+    --sh-radius-row: 10px;
+    --sh-row-height: 58px;
+    --sh-space: 14px;
+}
+
+.settings-home-page .topnav { display: none !important; }
+.settings-home-page .main-area { padding: 0 !important; }
+.settings-home-page .page-content {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.settings-home {
+    min-height: 100dvh;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) var(--sh-space) calc(86px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+    color: var(--text);
+}
+.sh-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.sh-header h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.6px; }
+.sh-local { color: var(--text3); font-size: 12px; }
+
+.sh-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 13px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+}
+.sh-search img { width: 18px; height: 18px; opacity: .55; }
+.sh-search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px;
+}
+.sh-search input::placeholder { color: var(--text3); }
+
+.sh-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--sh-radius-card);
+    background: var(--card);
+}
+.sh-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+}
+.sh-avatar img { width: 24px; height: 24px; opacity: .8; }
+.sh-account-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.sh-account-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.sh-account-copy span { color: var(--text3); font-size: 12px; }
+.sh-account-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+
+.sh-group { margin-top: 18px; }
+.sh-group > h2 { margin: 0 4px 8px; color: var(--text3); font-size: 12px; font-weight: 600; }
+.sh-card {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--sh-radius-card);
+    background: var(--card);
+}
+.sh-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--sh-row-height);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+    transition: background-color .15s ease;
+}
+.sh-row:last-child { border-bottom: 0; }
+.sh-row:active { background: var(--glass-hover); }
+.sh-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sh-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: var(--sh-radius-row);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 17px;
+}
+.sh-icon img { width: 20px; height: 20px; }
+.sh-label { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+.sh-chevron {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-top: 1.5px solid var(--text3);
+    border-right: 1.5px solid var(--text3);
+    transform: rotate(45deg);
+}
+.sh-row[hidden], .sh-group[hidden], .sh-empty[hidden] { display: none !important; }
+.sh-empty { padding: 48px 16px; color: var(--text3); text-align: center; font-size: 14px; }
+.sh-footer { padding: 26px 0 8px; color: var(--text3); text-align: center; font-size: 11px; }
+
+@media (min-width: 769px) {
+    .settings-home { max-width: 720px; margin: 0 auto; }
+}
