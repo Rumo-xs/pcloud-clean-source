@@ -1,27 +1,50 @@
 # pcloud-clean-source
 
-> 脱敏后的作品集源码副本 —— 原项目为个人云媒体多端平台。
+> 脱敏后的求职作品集源码仓 —— 原项目是一个把 AI 装进用户侧的多端媒体平台。
 
-## 这是什么
+## 一句话
 
-本仓库只保留可公开展示的核心源码，用于求职作品集与面试 Demo。原始项目是 Python 3.12 + Flask + Jinja2 + TypeScript + Flutter WebView 的多端媒体平台，集成 AI 刮削、多厂商机器翻译、FunASR/Whisper 语音识别、TTS、WebRTC GPU 推流与 WebGPU 超分等能力。
+`pcloud` 解决的是"用户如何消费 AI 能力"：把语音识别、机器翻译、语音合成、智能刮削、AI 校对和实时画质增强做成一套可在 PC 与手机上运行的产品，而不是停留在实验脚本里。
+
+## AI 能力亮点
+
+| 能力 | 做了什么 | 可核验结果 |
+|---|---|---|
+| 智能刮削 | 用模型结构化解析替代人工比对与站点抓取，输出不符合约定就重新解析并打标记 | 同批 8 个文件从 **0/8 成功**变为 **8/8 成功、7.4 秒**；906 条记录复查，59 条失效项全部恢复 |
+| 语音转写与校对 | 本地 FunASR / Whisper 识别打底，云端服务兜底，再由模型按段落改写纠错 | 单章 **30–60 秒**完成，替代人工逐句听写 |
+| 多厂商翻译 | 百度 / 火山 / 有道 / DeepSeek / 通义 / GLM / 豆包 / GPT-4o-mini 等统一接入，失败自动降级 | 一家不可用自动切换，用户无感 |
+| 实时画质增强 | PC 独显跑 WebGPU 超分，编码后推流，手机端不承担 AI 算力 | 2Hz 采样增量小于 0.3ms/帧@1080p，局域网端到端 **50–100ms** |
+| 资源约束下的工程取舍 | 针对 6GB 显存设备关闭零拷贝并做节流 | 显存 **847→484 MB（-43%）**，GPU 利用率 9%→34% |
+
+## 目录导航
+
+- `backend/` —— Flask 服务、AI 引擎、任务调度、WebRTC 推流与超分模块
+- `frontend/web/` —— 运行时页面与脚本（小说 / 漫画阅读、字幕、播放器）
+- `frontend_src/` —— TypeScript 事实源与构建门禁
+- `docs/` —— 架构说明与实测报告
+- `scripts/`、`build_tools/` —— 启动脚本、打包与构建工具
+- `mobile/SmediaMobile/lib/` —— Flutter WebView 客户端，UDP 广播自动发现
+
+## 快速浏览
+
+不含任何业务数据和第三方凭据，clone 后可直接阅读源码与文档。若要看 AI 能力的实现入口：
+
+- 多厂商翻译：`backend/core/core/engine/translator_provider.py`
+- 语音识别：`backend/core/core/engine/asr_engine.py`
+- AI 校对：`backend/api/mtxt/services/ai_proofread_service.py`
+- 智能刮削：`backend/core/core/guaxiao/smart_scraper.py`
+- 超分推流：`backend/superres_stream/`、`backend/webrtc_stream/`
 
 ## 脱敏说明
 
-- 已移除：业务数据与媒体库、模型权重、安装包、构建产物、虚拟环境、插件证据、会话记忆、二进制与媒体文件、git 历史。
+- 已移除：业务数据与媒体库、模型权重、安装包、构建产物、虚拟环境、插件证据、会话记忆、二进制与媒体文件、原仓库 git 历史。
 - 已替换：密钥 / 口令 / 手机号 / 账号昵称 / 本机绝对路径 / 第三方临时签名 URL → 占位符。
 - 已处理：不适内容所在行 → `[REDACTED: 不适内容已移除]`；领域术语中性化。
 - 校验：密钥 / 手机号 / 绝对路径 / 弱口令 / 不适术语残留扫描 **0 命中**。
 
-详细规则与复现脚本随求职材料单独交付。
+本仓库只包含可公开的核心源码，原始项目的运行依赖与数据需自行准备。复现脱敏的规则脚本随求职材料单独交付。
 
-## 目录
+## 配套材料
 
-- `backend/` —— Flask 服务、AI 引擎、任务调度、WebRTC / 超分模块
-- `frontend/web/` —— 运行时页面与脚本
-- `frontend_src/` —— TypeScript 事实源与构建门禁
-- `docs/`、`scripts/`、`build_tools/`、`mobile/SmediaMobile/lib/` —— 文档、脚本、打包工具、移动端壳
-
-## 复现脱敏
-
-见工具脚本 `tools/make_clean_source.py`（本仓库不包含该脚本，随求职材料单独交付）。
+- 简历：`简历_AI应用方向_v2.docx`
+- 岗位匹配与项目亮点分析：`01_岗位匹配与项目亮点分析.md`
