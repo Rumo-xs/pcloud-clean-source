@@ -1,0 +1,22 @@
+name: smedia_mobile
+description: Smedia 手机端外壳（WebView + 局域网自动发现）
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  webview_flutter: ^4.7.0        # 官方 WebView
+  shared_preferences: ^2.2.2     # 兼容旧数据（新代码走 state_store 文件）
+  path_provider: ^2.1.0          # 拿应用私有目录，用于同步落盘
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
